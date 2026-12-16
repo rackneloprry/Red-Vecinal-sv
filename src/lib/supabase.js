@@ -33,5 +33,11 @@ export function mensajeError(error) {
   if (/row-level security/i.test(m)) return 'No tenés permiso para hacer esto.'
   if (/JWT|session/i.test(m)) return 'Tu sesión venció. Volvé a intentar.'
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Sin conexión. Revisá tu señal e intentá de nuevo.'
+  if (/email rate limit|over_email_send_rate_limit/i.test(m)) return 'Se enviaron demasiados correos en poco tiempo. Esperá unos minutos (hasta 1 hora) e intentá una sola vez. Si recordás tu contraseña, usá “Entrar”.'
+  if (/for security purposes, you can only request this after (\d+) seconds/i.test(m)) return `Por seguridad, esperá ${m.match(/after (\d+) seconds/i)[1]} segundos antes de pedir otro correo.`
+  if (/already registered|already been registered/i.test(m)) return 'Ese correo ya tiene cuenta. Usá “Entrar” u “Olvidé mi clave”.'
+  if (/Email not confirmed/i.test(m)) return 'Todavía no confirmaste tu correo. Revisá tu bandeja (y spam).'
+  if (/Password should be at least/i.test(m)) return 'La contraseña debe tener al menos 8 caracteres.'
+  if (/Unsupported provider|provider is not enabled/i.test(m)) return 'El acceso con Google todavía no está activado. Usá tu correo.'
   return m
 }

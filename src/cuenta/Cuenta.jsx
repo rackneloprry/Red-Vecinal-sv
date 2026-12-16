@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, LogIn, LogOut, Store, Bike, Route, ShieldCheck, Mail, KeyRound, UserRound, Clock, CheckCircle2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { supabase, q } from '../lib/supabase.js'
+import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { Boton, Campo, inputClase, ErrorCaja, Segmentado, Cargando, cx } from '../components/ui.jsx'
 import RegistrarComercio from '../mostrador/RegistrarComercio.jsx'
@@ -54,7 +54,7 @@ function Acceso() {
         setEnviado('Te enviamos un enlace para crear una contraseña nueva.')
       }
     } catch (err) {
-      setError(/Invalid login/i.test(err.message) ? 'Correo o contraseña incorrectos.' : err.message)
+      setError(/Invalid login/i.test(err.message) ? 'Correo o contraseña incorrectos.' : mensajeError(err))
     } finally { setCargando(false) }
   }
 
@@ -65,7 +65,7 @@ function Acceso() {
     const r = esAnonimo ? await supabase.auth.linkIdentity(opciones) : await supabase.auth.signInWithOAuth(opciones)
     if (r.error) {
       const r2 = await supabase.auth.signInWithOAuth(opciones)
-      if (r2.error) setError(r2.error.message)
+      if (r2.error) setError(mensajeError(r2.error))
     }
   }
 
@@ -104,7 +104,7 @@ function DefinirClave({ onListo }) {
       e.preventDefault(); setCargando(true); setError(null)
       const { error: err } = await supabase.auth.updateUser({ password: clave })
       setCargando(false)
-      if (err) setError(err.message); else { avisar('Contraseña guardada'); onListo() }
+      if (err) setError(mensajeError(err)); else { avisar('Contraseña guardada'); onListo() }
     }}>
       <p className="flex items-center gap-2 font-bold"><KeyRound className="h-5 w-5 text-vecinal-700" /> Definí tu contraseña</p>
       <input type="password" className={inputClase} value={clave} onChange={(e) => setClave(e.target.value)} minLength={8} required autoComplete="new-password" placeholder="Mínimo 8 caracteres" />
