@@ -1,0 +1,124 @@
+/**
+ * Pruebas del esquema en un PostgreSQL embebido (PGlite) que simula Auth, Storage y RLS de Supabase.
+ * Uso: npm run test:db
+ */
+import { PGlite } from '@electric-sql/pglite'
+import { readFileSync } from 'node:fs'
+const db = new PGlite()
+const schema = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')
+await db.exec(readFileSync(new URL('./stub-supabase.sql', import.meta.url), 'utf8'))
+await db.exec(schema); console.log('✔ schema')
+await db.exec(schema); console.log('✔ schema re-ejecutado')
+await db.exec(`grant usage on schema public, auth, storage to anon, authenticated;
+ grant all on all tables in schema public to anon, authenticated; grant execute on all functions in schema auth to anon, authenticated;
+ grant all on all tables in schema storage to authenticated;`)
+
+const U = { admin: '00000000-0000-0000-0000-00000000000a', dueno: '00000000-0000-0000-0000-00000000000d', cli: '00000000-0000-0000-0000-00000000000c',
+  rep: '00000000-0000-0000-0000-00000000000e', otro: '00000000-0000-0000-0000-00000000000f' }
+await db.exec(`insert into auth.users(id,email,raw_user_meta_data,is_anonymous) values
+ ('${U.admin}','admin@x.sv','{"nombre":"Coordi"}',false),('${U.dueno}','tortilla@x.sv','{"nombre":"Doña Toña"}',false),
+ ('${U.cli}',null,'{}',true),('${U.rep}','rep@x.sv','{"nombre":"Kevin"}',false),('${U.otro}',null,'{}',true);
+ update perfiles set rol='admin' where id='${U.admin}';`)
+console.log('✔ perfiles auto:', (await db.query('select count(*)::int n from perfiles')).rows[0].n)
+
+async function como(uid, sql, params) {
+  const anon = uid === U.cli || uid === U.otro
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub','${uid}',false), set_config('request.jwt.claims','${JSON.stringify({ sub: uid, is_anonymous: anon })}',false); set role authenticated;`)
+  try { return await db.query(sql, params) } finally { await db.exec('reset role') }
+}
+async function falla(desc, uid, sql, params) {
+  try { await como(uid, sql, params); console.log('✘ DEBIÓ FALLAR:', desc) } catch (e) { console.log('✔ bloqueado:', desc, '→', e.message.slice(0, 90)) }
+}
+
+// Dueño registra comercio (pendiente) y no puede auto-aprobarse
+const com = (await como(U.dueno, `insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_tienda,acepta_transferencia,envio_gratis_minimo)
+  values ($1,'Tortillería Doña Toña','c10-1','Pasaje 3','comida','tortillas','abierto',true,5) returning id`, [U.dueno])).rows[0].id
+await falla('cliente anónimo crea comercio', U.cli, `insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria) values ($1,'X tienda','c10-1','P','comida','tortillas')`, [U.cli])
+await como(U.dueno, `update comercios set estado_aprobacion='activo' where id=$1`, [com])
+console.log('✔ auto-aprobación ignorada:', (await db.query('select estado_aprobacion from comercios')).rows[0].estado_aprobacion)
+console.log('✔ cliente NO ve comercio pendiente:', (await como(U.cli, 'select count(*)::int n from comercios')).rows[0].n === 0)
+await como(U.admin, `select admin_estado_comercio($1,'activo')`, [com])
+console.log('✔ aprobado; rol dueño =', (await db.query(`select rol from perfiles where id='${U.dueno}'`)).rows[0].rol)
+await como(U.dueno, `update perfiles set rol='admin' where id=$1`, [U.dueno])
+const rolTras = (await db.query(`select rol from perfiles where id='${U.dueno}'`)).rows[0].rol
+console.log(rolTras === 'comercio' ? '✔' : '✘', 'dueño no puede hacerse admin (rol sigue:', rolTras + ')')
+
+const p1 = (await como(U.dueno, `insert into productos_servicios(comercio_id,nombre,precio,stock) values ($1,'Tortillas $1.00',1.00,3) returning id`, [com])).rows[0].id
+const p2 = (await como(U.dueno, `insert into productos_servicios(comercio_id,nombre,precio,es_combo,incluye_envio_gratis) values ($1,'Combo familiar',4.00,true,true) returning id`, [com])).rows[0].id
+await falla('cliente crea producto', U.cli, `insert into productos_servicios(comercio_id,nombre,precio) values ($1,'hack',0)`, [com])
+
+const pedir = (uid, extra) => como(uid, `select * from crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo_entrega: 'domicilio', colonia_id: 'c10-1', pasaje: 'Pasaje 2', casa: '14', metodo_pago: 'efectivo', paga_con: 5, cliente_nombre: 'Niña Carmen', items: [{ producto_id: p1, cantidad: 2 }], ...extra })])
+let r = (await pedir(U.cli)).rows[0]
+console.log('✔ pedido local:', { subtotal: r.subtotal, envio: r.costo_envio_cliente, subsidio: r.subsidio_envio_comercio, total: r.total, vuelto: r.vuelto, quien: r.quien_reparte, codigo: r.codigo_retiro, eta: r.eta_minutos })
+console.log('  stock restante:', (await db.query(`select stock from productos_servicios where id='${p1}'`)).rows[0].stock)
+await falla('sobreventa (pide 2, queda 1)', U.cli, `select crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P2', casa: '1', metodo_pago: 'efectivo', items: [{ producto_id: p1, cantidad: 2 }] })])
+r = (await pedir(U.otro, { colonia_id: 'cenizal', items: [{ producto_id: p2, cantidad: 2 }], paga_con: 10 })).rows[0]
+console.log('✔ inter-colonia con combo gratis pero candado solo_local:', { envio: r.costo_envio_cliente, subsidio: r.subsidio_envio_comercio, anillo: r.anillo, total: r.total, eta: r.eta_minutos })
+r = (await pedir(U.otro, { colonia_id: 'c10-1', items: [{ producto_id: p2, cantidad: 2 }], paga_con: null })).rows[0]
+console.log('✔ local ≥ mínimo $5 → envío gratis subsidiado:', { envio: r.costo_envio_cliente, subsidio: r.subsidio_envio_comercio, total: r.total })
+await falla('transferencia sin comprobante', U.cli, `select crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P2', casa: '1', metodo_pago: 'transferencia', items: [{ producto_id: p2, cantidad: 1 }] })])
+await falla('paga con menos que el total', U.cli, `select crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P2', casa: '1', metodo_pago: 'efectivo', paga_con: 1, items: [{ producto_id: p2, cantidad: 1 }] })])
+console.log('✔ pedidos_activos (trigger):', (await db.query('select pedidos_activos from comercios')).rows[0].pedidos_activos)
+
+// Privacidad de pedidos
+console.log('✔ cliente ve solo sus pedidos:', (await como(U.cli, 'select count(*)::int n from pedidos')).rows[0].n, '/ otro:', (await como(U.otro, 'select count(*)::int n from pedidos')).rows[0].n, '/ dueño:', (await como(U.dueno, 'select count(*)::int n from pedidos')).rows[0].n)
+await como(U.cli, `update pedidos set total=0 where cliente_id=$1`, [U.cli])
+const totalTras = (await db.query(`select total from pedidos where cliente_id='${U.cli}'`)).rows[0].total
+console.log(totalTras === '2.35' ? '✔' : '✘', 'cliente no puede editar su pedido directo (total sigue:', totalTras + ')')
+
+// Repartidor
+const pid = (await db.query(`select id from pedidos where cliente_id='${U.cli}'`)).rows[0].id
+await falla('cliente sin rol toma entrega', U.cli, 'select tomar_entrega($1)', [pid])
+await como(U.admin, `select admin_rol_perfil($1,'repartidor')`, [U.rep])
+console.log('✔ repartidor ve cola:', (await como(U.rep, 'select count(*)::int n from pedidos')).rows[0].n)
+await como(U.rep, 'select tomar_entrega($1)', [pid])
+await falla('repartidor en_camino antes de listo', U.rep, `select actualizar_estado_pedido($1,'en_camino')`, [pid])
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pid])
+await como(U.dueno, `select actualizar_estado_pedido($1,'listo')`, [pid])
+await como(U.rep, `select actualizar_estado_pedido($1,'en_camino')`, [pid])
+await como(U.rep, `select actualizar_estado_pedido($1,'entregado')`, [pid])
+console.log('✔ flujo domicilio:', (await db.query(`select estado, listo_at is not null l, entregado_at is not null e from pedidos where id='${pid}'`)).rows[0])
+// Cancelación devuelve stock
+const pc = (await db.query(`select id from pedidos where cliente_id='${U.otro}' order by created_at limit 1`)).rows[0].id
+const antes = (await db.query(`select stock from productos_servicios where id='${p2}'`)).rows[0].stock
+await como(U.otro, `select actualizar_estado_pedido($1,'cancelado','me equivoqué')`, [pc])
+console.log('✔ cliente cancela pedido recibido; carga ahora:', (await db.query('select pedidos_activos from comercios')).rows[0].pedidos_activos, 'stock combo (ilimitado):', antes)
+
+// Citas
+const serv = (await como(U.dueno, `insert into productos_servicios(comercio_id,nombre,precio,tipo,duracion_min) values ($1,'Corte',3,'servicio',30) returning id`, [com])).rows[0].id
+await como(U.dueno, `update comercios set agenda_activa=true where id=$1`, [com])
+const manana = new Date(Date.now() + 86400000 * 2); const fecha = manana.toISOString().slice(0, 10); const dow = new Date(fecha + 'T12:00:00Z').getUTCDay()
+await como(U.dueno, `insert into disponibilidad_servicios(comercio_id,dia_semana,hora_inicio,hora_fin,modalidades) values ($1,$2,'09:00','12:00','{en_local,a_domicilio}')`, [com, dow])
+const cita = (await como(U.cli, `select * from agendar_cita($1::jsonb)`, [JSON.stringify({ servicio_id: serv, fecha, hora_inicio: '10:00', modalidad: 'en_local', cliente_nombre: 'Carmen' })])).rows[0]
+console.log('✔ cita agendada', cita.hora_inicio, '-', cita.hora_fin, '| ocupada pública:', (await como(U.otro, 'select count(*)::int n from agenda_ocupada')).rows[0].n)
+await falla('cita traslapada 10:15', U.otro, `select agendar_cita($1::jsonb)`, [JSON.stringify({ servicio_id: serv, fecha, hora_inicio: '10:15', modalidad: 'en_local' })])
+await falla('cita fuera de horario 13:00', U.otro, `select agendar_cita($1::jsonb)`, [JSON.stringify({ servicio_id: serv, fecha, hora_inicio: '13:00', modalidad: 'en_local' })])
+console.log('✔ otro no ve la cita ajena:', (await como(U.otro, 'select count(*)::int n from citas')).rows[0].n === 0)
+await como(U.cli, `select actualizar_estado_cita($1,'cancelada')`, [cita.id])
+console.log('✔ cancelada libera hora:', (await db.query('select count(*)::int n from agenda_ocupada')).rows[0].n === 0)
+
+// Garaje + mensajes
+await falla('anónimo publica en garaje', U.cli, `insert into venta_garaje(vendedor_id,vendedor_alias,titulo,categoria,precio,colonia_id) values ($1,'Yo','Silla vieja','muebles',5,'c10-1')`, [U.cli])
+const art = (await como(U.rep, `insert into venta_garaje(vendedor_id,vendedor_alias,titulo,categoria,acepta_cambio,colonia_id) values ($1,'Kevin','Bicicleta rin 26','otros',true,'c10-2') returning id`, [U.rep])).rows[0].id
+await como(U.cli, `insert into mensajes_garaje(articulo_id,comprador_id,remitente_id,texto) values ($1,$2,$2,'¿Aún la tenés?')`, [art, U.cli])
+await como(U.rep, `insert into mensajes_garaje(articulo_id,comprador_id,remitente_id,texto) values ($1,$2,$3,'Sí, vecina')`, [art, U.cli, U.rep])
+console.log('✔ chat: comprador', (await como(U.cli, 'select count(*)::int n from mensajes_garaje')).rows[0].n, 'vendedor', (await como(U.rep, 'select count(*)::int n from mensajes_garaje')).rows[0].n, 'tercero', (await como(U.otro, 'select count(*)::int n from mensajes_garaje')).rows[0].n)
+await falla('tercero se mete al chat', U.otro, `insert into mensajes_garaje(articulo_id,comprador_id,remitente_id,texto) values ($1,$2,$3,'hola')`, [art, U.cli, U.otro])
+
+// Rutas + paradas
+const ruta = (await como(U.rep, `insert into rutas_ambulantes(owner_id,nombre,oficio,avalado_por,colonias,hora_inicio,hora_fin,paradas) values ($1,'Don Beto','Zapatero','Tienda Doña Toña','{c10-1,c10-2}','08:00','11:00','{Entrada Calle Principal}') returning id`, [U.rep])).rows[0].id
+await falla('parada en ruta no aprobada', U.cli, `insert into solicitudes_parada(ruta_id,cliente_id,colonia_id,pasaje) values ($1,$2,'c10-1','Pasaje 2')`, [ruta, U.cli])
+await como(U.admin, `select admin_estado_ruta($1,'activo')`, [ruta])
+await como(U.cli, `insert into solicitudes_parada(ruta_id,cliente_id,colonia_id,pasaje) values ($1,$2,'c10-1','Pasaje 2')`, [ruta, U.cli])
+console.log('✔ ambulante ve solicitud:', (await como(U.rep, 'select count(*)::int n from solicitudes_parada')).rows[0].n)
+
+// Compras consolidadas
+await como(U.dueno, `insert into compras_consolidadas(comercio_id,colonia_id,insumo,unidad,cantidad) values ($1,'c10-1','Harina de maíz','fardos',8)`, [com])
+await falla('compra con colonia falsa', U.dueno, `insert into compras_consolidadas(comercio_id,colonia_id,insumo,unidad,cantidad) values ($1,'cenizal','Leche','cajas',8)`, [com])
+console.log('✔ demanda:', (await como(U.dueno, 'select * from demanda_consolidada()')).rows)
+await falla('cliente lee demanda', U.cli, 'select * from demanda_consolidada()')
+console.log('✔ admin_perfiles (sin anónimos):', (await como(U.admin, 'select email, rol from admin_perfiles()')).rows.map(x => x.email + ':' + x.rol).join(', '))
+// Storage
+await como(U.cli, `insert into storage.objects(bucket_id,name) values ('imagenes-red',$1)`, [`${U.cli}/comprobantes/a.webp`])
+await falla('subir a carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('imagenes-red',$1)`, [`${U.dueno}/x.webp`])
+console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)

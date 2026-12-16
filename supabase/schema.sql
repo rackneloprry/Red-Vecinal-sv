@@ -1,0 +1,1105 @@
+-- =============================================================================
+-- RED VECINAL · Esquema de producción para Supabase
+-- Ejecutar UNA vez en: Supabase → SQL Editor → New query → pegar todo → Run.
+-- Es re-ejecutable (usa IF NOT EXISTS / OR REPLACE / ON CONFLICT).
+--
+-- Contenido:
+--   1. Extensiones y utilidades
+--   2. Colonias (precarga de las 4 colonias base)
+--   3. Perfiles y roles (cliente, comercio, repartidor, admin)
+--   4. Comercios y productos/servicios (stock, combos, envío gratis)
+--   5. Pedidos + RPC atómica crear_pedido_con_stock y flujo de estados
+--   6. Citas (disponibilidad, agenda ocupada en vivo, RPC agendar_cita)
+--   7. Venta de garaje + mensajería interna
+--   8. Rutas ambulantes + solicitudes de parada
+--   9. Compras consolidadas
+--  10. Administración (aprobaciones y roles)
+--  11. Storage (bucket imagenes-red)
+--  12. Realtime
+-- =============================================================================
+
+-- gen_random_uuid() viene incluido en PostgreSQL 13+ (Supabase usa 15+).
+
+-- =============================================================================
+-- 1. UTILIDADES
+-- =============================================================================
+create or replace function public.set_updated_at() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+
+-- Cuenta "real" = sesión iniciada que NO es anónima (los vecinos navegan con
+-- sesión anónima de Supabase para poder pedir sin registrarse).
+create or replace function public.es_cuenta_real() returns boolean
+language sql stable as $$
+  select auth.uid() is not null
+     and coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) = false
+$$;
+
+-- =============================================================================
+-- 2. COLONIAS
+-- =============================================================================
+create table if not exists public.colonias (
+  id        text primary key,
+  nombre    text not null,
+  corto     text not null,
+  etiqueta  text not null,
+  grupo     text not null,           -- mismo grupo = "entre etapas"
+  pasajes   text[] not null default '{}',
+  vecinas   text[] not null default '{}',
+  orden     int not null default 0
+);
+
+insert into public.colonias (id, nombre, corto, etiqueta, grupo, pasajes, vecinas, orden) values
+  ('c10-1', 'Col. 10 de Octubre - 1ª Etapa', '10 de Octubre 1ª Etapa', '1ª Etapa', 'col10',
+   array['Pasaje 1','Pasaje 2','Pasaje 3','Pasaje 4','Pasaje 5','Pasaje 6','Calle Principal','Calle B Oriente','Calle C','Calle Cinco'],
+   array['c10-2','cenizal','urb10'], 1),
+  ('c10-2', 'Col. 10 de Octubre - 2ª Etapa', '10 de Octubre 2ª Etapa', '2ª Etapa', 'col10',
+   array['Pasaje 1','Pasaje 2','Pasaje 3','Pasaje 4','Pasaje 5','Pasaje 6','Calle Principal','Calle B Oriente','Calle C','Calle Cinco'],
+   array['c10-1','cenizal','urb10'], 2),
+  ('cenizal', 'El Cenizal', 'El Cenizal', 'El Cenizal', 'cenizal',
+   array['Avenida Cenizal','Calle Principal','Calle B Oriente','Calle C','Calle Cinco','Pasaje 1','Pasaje 2','Pasaje 3','Pasaje 4','Pasaje 5','Pasaje 6'],
+   array['c10-1','c10-2','urb10'], 3),
+  ('urb10', 'Urb. 10 de Octubre', 'Urb. 10 de Octubre', 'Urb. 10 de Oct.', 'urb10',
+   array['Calle Principal','Calle B Oriente','Calle C','Calle Cinco','Pasaje 1','Pasaje 2','Pasaje 3','Pasaje 4','Pasaje 5','Pasaje 6'],
+   array['c10-1','c10-2','cenizal'], 4)
+on conflict (id) do update set
+  nombre = excluded.nombre, corto = excluded.corto, etiqueta = excluded.etiqueta, grupo = excluded.grupo,
+  pasajes = excluded.pasajes, vecinas = excluded.vecinas, orden = excluded.orden;
+
+-- Anillo de proximidad entre dos colonias: local | etapa | inter
+create or replace function public.anillo_entre(p_cliente text, p_comercio text) returns text
+language sql stable as $$
+  select case
+    when p_cliente = p_comercio then 'local'
+    when (select grupo from public.colonias where id = p_cliente) = (select grupo from public.colonias where id = p_comercio) then 'etapa'
+    else 'inter'
+  end
+$$;
+
+create or replace function public.tarifa_envio(p_anillo text) returns numeric
+language sql immutable as $$
+  select case p_anillo when 'local' then 0.35 when 'etapa' then 0.50 else 0.75 end::numeric
+$$;
+
+create or replace function public.minutos_reparto(p_anillo text) returns int
+language sql immutable as $$
+  select case p_anillo when 'local' then 8 when 'etapa' then 12 else 18 end
+$$;
+
+-- =============================================================================
+-- 3. PERFILES Y ROLES
+-- =============================================================================
+create table if not exists public.perfiles (
+  id             uuid primary key references auth.users(id) on delete cascade,
+  nombre         text,
+  telefono       text,
+  rol            text not null default 'cliente' check (rol in ('cliente','comercio','repartidor','admin')),
+  estado         text not null default 'activo' check (estado in ('activo','pausado')),
+  solicitud_rol  text check (solicitud_rol in ('repartidor')),
+  colonia_id     text references public.colonias(id),
+  pasaje         text,
+  casa           text,
+  referencia     text,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+
+create or replace function public.es_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfiles where id = auth.uid() and rol = 'admin' and estado = 'activo')
+$$;
+
+create or replace function public.es_repartidor() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfiles where id = auth.uid() and rol in ('repartidor','admin') and estado = 'activo')
+$$;
+
+-- Perfil automático para cada usuario nuevo (incluye sesiones anónimas)
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.perfiles (id, nombre)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'nombre', new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute function public.handle_new_user();
+
+insert into public.perfiles (id) select id from auth.users on conflict (id) do nothing;
+
+-- Un usuario no puede cambiarse su propio rol/estado (solo admin o el SQL Editor)
+create or replace function public.proteger_perfil() returns trigger
+language plpgsql as $$
+begin
+  if auth.uid() is not null and not public.es_admin() then
+    new.rol := old.rol;
+    new.estado := old.estado;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists perfiles_proteger on public.perfiles;
+create trigger perfiles_proteger before update on public.perfiles
+for each row execute function public.proteger_perfil();
+drop trigger if exists perfiles_updated on public.perfiles;
+create trigger perfiles_updated before update on public.perfiles
+for each row execute function public.set_updated_at();
+
+-- =============================================================================
+-- 4. COMERCIOS Y PRODUCTOS
+-- =============================================================================
+create table if not exists public.comercios (
+  id                        uuid primary key default gen_random_uuid(),
+  owner_id                  uuid not null references public.perfiles(id) on delete cascade,
+  nombre                    text not null check (char_length(nombre) between 3 and 80),
+  descripcion               text,
+  telefono                  text,
+  logo_url                  text,
+  colonia_id                text not null references public.colonias(id),
+  pasaje                    text not null,
+  casa                      text,
+  categoria                 text not null check (categoria in ('comida','servicios')),
+  subcategoria              text not null check (subcategoria in (
+                              'tortillas','pan_tarde','tienditas','pupuserias','comida_preparada',
+                              'ropa','barberia','unas','costura','pasteles')),
+  estado_aprobacion         text not null default 'pendiente' check (estado_aprobacion in ('pendiente','activo','pausado')),
+  estado_tienda             text not null default 'cerrado' check (estado_tienda in ('abierto','tanda','preventa','agotado','cerrado')),
+  preventa_horario          text default '11:00 AM - 12:30 PM',
+  horario                   text,
+  -- ETA honesta
+  tiempo_base_min           int not null default 10 check (tiempo_base_min between 0 and 240),
+  min_por_pedido            numeric(4,1) not null default 2 check (min_por_pedido between 0 and 60),
+  nivel_fila                text not null default 'normal' check (nivel_fila in ('normal','fila','lleno')),
+  pedidos_activos           int not null default 0,          -- mantenido por trigger
+  -- Entregas
+  acepta_domicilio          boolean not null default true,
+  acepta_retiro             boolean not null default true,
+  tiene_reparto_propio      boolean not null default false,
+  envio_gratis_siempre      boolean not null default false,
+  envio_gratis_minimo       numeric(10,2) check (envio_gratis_minimo is null or envio_gratis_minimo > 0),
+  envio_gratis_solo_local   boolean not null default true,   -- candado que protege el margen
+  -- Pagos
+  acepta_efectivo           boolean not null default true,
+  acepta_transferencia      boolean not null default false,
+  datos_transferencia       text,                            -- cuenta bancaria / Chivo / Nequi
+  -- Agenda de citas
+  agenda_activa             boolean not null default false,
+  created_at                timestamptz not null default now(),
+  updated_at                timestamptz not null default now()
+);
+create index if not exists comercios_colonia_idx on public.comercios (colonia_id, categoria, subcategoria) where estado_aprobacion = 'activo';
+create index if not exists comercios_owner_idx on public.comercios (owner_id);
+
+create or replace function public.es_dueno_comercio(p_comercio uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.comercios where id = p_comercio and owner_id = auth.uid())
+$$;
+
+create or replace function public.proteger_comercio() returns trigger
+language plpgsql as $$
+begin
+  if auth.uid() is not null and not public.es_admin() then
+    new.estado_aprobacion := old.estado_aprobacion;
+    new.owner_id := old.owner_id;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists comercios_proteger on public.comercios;
+create trigger comercios_proteger before update on public.comercios
+for each row execute function public.proteger_comercio();
+drop trigger if exists comercios_updated on public.comercios;
+create trigger comercios_updated before update on public.comercios
+for each row execute function public.set_updated_at();
+
+create table if not exists public.productos_servicios (
+  id                    uuid primary key default gen_random_uuid(),
+  comercio_id           uuid not null references public.comercios(id) on delete cascade,
+  nombre                text not null check (char_length(nombre) between 2 and 100),
+  descripcion           text,
+  precio                numeric(10,2) not null check (precio >= 0),
+  tipo                  text not null default 'producto' check (tipo in ('producto','servicio')),
+  duracion_min          int check (duracion_min is null or duracion_min between 5 and 480),
+  imagen_url            text,
+  stock                 int check (stock is null or stock >= 0),   -- NULL = ilimitado
+  es_combo              boolean not null default false,
+  incluye_envio_gratis  boolean not null default false,
+  activo                boolean not null default true,
+  orden                 int not null default 0,
+  created_at            timestamptz not null default now()
+);
+create index if not exists productos_comercio_idx on public.productos_servicios (comercio_id, orden);
+
+-- =============================================================================
+-- 5. PEDIDOS
+-- =============================================================================
+create table if not exists public.pedidos (
+  id                       uuid primary key default gen_random_uuid(),
+  comercio_id              uuid not null references public.comercios(id),
+  cliente_id               uuid not null references public.perfiles(id),
+  cliente_nombre           text,
+  cliente_telefono         text,
+  colonia_id               text not null references public.colonias(id),
+  pasaje                   text not null,
+  casa                     text not null,
+  referencia               text,
+  tipo_entrega             text not null check (tipo_entrega in ('domicilio','retiro')),
+  momento                  text not null default 'asap' check (momento in ('asap','programado')),
+  hora_programada          timestamptz,
+  codigo_retiro            text not null,
+  estado                   text not null default 'recibido'
+                           check (estado in ('recibido','preparando','listo','en_camino','entregado','cancelado')),
+  anillo                   text not null check (anillo in ('local','etapa','inter')),
+  tarifa_envio_base        numeric(10,2) not null default 0,
+  costo_envio_cliente      numeric(10,2) not null default 0,
+  subsidio_envio_comercio  numeric(10,2) not null default 0,
+  quien_reparte            text not null check (quien_reparte in ('repartidor_red','comercio_propio','cliente_retira')),
+  repartidor_id            uuid references public.perfiles(id),
+  repartidor_nombre        text,
+  subtotal                 numeric(10,2) not null,
+  total                    numeric(10,2) not null,
+  metodo_pago              text not null check (metodo_pago in ('efectivo','transferencia')),
+  paga_con                 numeric(10,2),
+  vuelto                   numeric(10,2),
+  comprobante_url          text,
+  pago_verificado          boolean not null default false,
+  eta_minutos              int,
+  eta_listo_at             timestamptz,
+  eta_entrega_at           timestamptz,
+  nota                     text,
+  motivo_cancelacion       text,
+  preparando_at            timestamptz,
+  listo_at                 timestamptz,
+  en_camino_at             timestamptz,
+  entregado_at             timestamptz,
+  cancelado_at             timestamptz,
+  created_at               timestamptz not null default now(),
+  constraint programado_tiene_hora check (momento = 'asap' or hora_programada is not null)
+);
+create index if not exists pedidos_comercio_idx on public.pedidos (comercio_id, created_at desc);
+create index if not exists pedidos_cliente_idx on public.pedidos (cliente_id, created_at desc);
+create index if not exists pedidos_reparto_idx on public.pedidos (estado) where quien_reparte = 'repartidor_red';
+
+create table if not exists public.pedido_items (
+  id               uuid primary key default gen_random_uuid(),
+  pedido_id        uuid not null references public.pedidos(id) on delete cascade,
+  producto_id      uuid references public.productos_servicios(id) on delete set null,
+  nombre           text not null,
+  precio_unitario  numeric(10,2) not null,
+  cantidad         int not null check (cantidad > 0),
+  subtotal         numeric(10,2) not null
+);
+create index if not exists pedido_items_pedido_idx on public.pedido_items (pedido_id);
+
+-- Mantiene comercios.pedidos_activos (alimenta la ETA honesta que ven los vecinos)
+create or replace function public.recalcular_carga() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_comercio uuid := coalesce(new.comercio_id, old.comercio_id);
+begin
+  update public.comercios c set pedidos_activos = (
+    select count(*) from public.pedidos p
+    where p.comercio_id = v_comercio
+      and p.estado in ('recibido','preparando')
+      and (p.momento = 'asap' or p.hora_programada <= now() + interval '30 minutes')
+  ) where c.id = v_comercio;
+  return null;
+end $$;
+
+drop trigger if exists pedidos_carga on public.pedidos;
+create trigger pedidos_carga after insert or update of estado on public.pedidos
+for each row execute function public.recalcular_carga();
+
+-- ---------------------------------------------------------------------------
+-- RPC: crear_pedido_con_stock
+-- Valida todo en servidor: precios, stock (sin sobreventa), reglas de envío
+-- gratis, candado envio_gratis_solo_local, quién reparte, vuelto y ETA.
+-- payload = {
+--   comercio_id, tipo_entrega: 'domicilio'|'retiro', momento: 'asap'|'programado',
+--   hora_programada?, colonia_id, pasaje, casa, referencia?, cliente_nombre?,
+--   cliente_telefono?, metodo_pago: 'efectivo'|'transferencia', paga_con?,
+--   comprobante_url?, nota?, items: [{producto_id, cantidad}]
+-- }
+-- ---------------------------------------------------------------------------
+create or replace function public.crear_pedido_con_stock(payload jsonb) returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid          uuid := auth.uid();
+  v_com          public.comercios;
+  v_tipo         text := payload ->> 'tipo_entrega';
+  v_momento      text := coalesce(payload ->> 'momento', 'asap');
+  v_hora         timestamptz := nullif(payload ->> 'hora_programada', '')::timestamptz;
+  v_colonia      text := payload ->> 'colonia_id';
+  v_metodo       text := payload ->> 'metodo_pago';
+  v_paga_con     numeric := nullif(payload ->> 'paga_con', '')::numeric;
+  v_item         jsonb;
+  v_prod         public.productos_servicios;
+  v_cant         int;
+  v_subtotal     numeric := 0;
+  v_hay_combo_gratis boolean := false;
+  v_anillo       text;
+  v_tarifa       numeric := 0;
+  v_gratis       boolean := false;
+  v_costo        numeric := 0;
+  v_subsidio     numeric := 0;
+  v_quien        text;
+  v_total        numeric;
+  v_eta_recoger  int;
+  v_eta          int;
+  v_listo_at     timestamptz;
+  v_codigo       text;
+  v_pedido       public.pedidos;
+  v_lineas       jsonb := '[]'::jsonb;
+begin
+  if v_uid is null then raise exception 'Necesitás una sesión para pedir'; end if;
+  if v_tipo not in ('domicilio','retiro') then raise exception 'Tipo de entrega inválido'; end if;
+  if v_momento not in ('asap','programado') then raise exception 'Momento inválido'; end if;
+  if v_metodo not in ('efectivo','transferencia') then raise exception 'Método de pago inválido'; end if;
+  if coalesce(trim(payload ->> 'pasaje'), '') = '' or coalesce(trim(payload ->> 'casa'), '') = '' then
+    raise exception 'Falta tu pasaje y número de casa';
+  end if;
+  if not exists (select 1 from colonias where id = v_colonia) then raise exception 'Colonia inválida'; end if;
+  if jsonb_typeof(payload -> 'items') <> 'array' or jsonb_array_length(payload -> 'items') = 0 then
+    raise exception 'El pedido no tiene productos';
+  end if;
+
+  select * into v_com from comercios where id = (payload ->> 'comercio_id')::uuid;
+  if not found or v_com.estado_aprobacion <> 'activo' then raise exception 'Comercio no disponible'; end if;
+  if v_momento = 'asap' and v_com.estado_tienda in ('cerrado','agotado') then
+    raise exception '% está % ahora. Podés programar tu pedido.', v_com.nombre, v_com.estado_tienda;
+  end if;
+  if v_momento = 'programado' and (v_hora is null or v_hora < now() + interval '15 minutes') then
+    raise exception 'La hora programada debe ser al menos 15 minutos después de ahora';
+  end if;
+  if v_tipo = 'domicilio' and not v_com.acepta_domicilio then raise exception 'Este comercio no hace envíos a domicilio'; end if;
+  if v_tipo = 'retiro' and not v_com.acepta_retiro then raise exception 'Este comercio no acepta retiro en local'; end if;
+  if v_metodo = 'efectivo' and not v_com.acepta_efectivo then raise exception 'Este comercio no acepta efectivo'; end if;
+  if v_metodo = 'transferencia' and not v_com.acepta_transferencia then raise exception 'Este comercio no acepta transferencias'; end if;
+
+  -- Productos: bloqueo de fila + descuento atómico de stock (sin sobreventa)
+  for v_item in select * from jsonb_array_elements(payload -> 'items') loop
+    v_cant := (v_item ->> 'cantidad')::int;
+    if v_cant is null or v_cant < 1 or v_cant > 99 then raise exception 'Cantidad inválida'; end if;
+
+    select * into v_prod from productos_servicios
+     where id = (v_item ->> 'producto_id')::uuid and comercio_id = v_com.id
+     for update;
+    if not found or not v_prod.activo or v_prod.tipo <> 'producto' then
+      raise exception 'Un producto ya no está disponible';
+    end if;
+    if v_prod.stock is not null then
+      if v_prod.stock < v_cant then
+        raise exception 'Solo quedan % de "%"', v_prod.stock, v_prod.nombre;
+      end if;
+      update productos_servicios set stock = stock - v_cant where id = v_prod.id;
+    end if;
+
+    v_subtotal := v_subtotal + v_prod.precio * v_cant;
+    if v_prod.incluye_envio_gratis then v_hay_combo_gratis := true; end if;
+    v_lineas := v_lineas || jsonb_build_object('producto_id', v_prod.id, 'nombre', v_prod.nombre,
+                  'precio', v_prod.precio, 'cantidad', v_cant);
+  end loop;
+
+  -- Envío y reglas de envío gratis (validadas aquí, nunca en el cliente)
+  v_anillo := anillo_entre(v_colonia, v_com.colonia_id);
+  if v_tipo = 'domicilio' then
+    v_tarifa := tarifa_envio(v_anillo);
+    v_gratis := (v_com.envio_gratis_siempre
+                 or (v_com.envio_gratis_minimo is not null and v_subtotal >= v_com.envio_gratis_minimo)
+                 or v_hay_combo_gratis)
+                and (not v_com.envio_gratis_solo_local or v_anillo = 'local');
+    if v_gratis then v_costo := 0; v_subsidio := v_tarifa; else v_costo := v_tarifa; v_subsidio := 0; end if;
+    v_quien := case when v_com.tiene_reparto_propio then 'comercio_propio' else 'repartidor_red' end;
+  else
+    v_quien := 'cliente_retira';
+  end if;
+
+  v_total := v_subtotal + v_costo;
+
+  if v_metodo = 'efectivo' and v_paga_con is not null and v_paga_con < v_total then
+    raise exception 'El monto con que pagás ($%) es menor al total ($%)', v_paga_con, v_total;
+  end if;
+  if v_metodo = 'transferencia' and coalesce(payload ->> 'comprobante_url', '') = '' then
+    raise exception 'Subí la foto del comprobante de transferencia';
+  end if;
+
+  -- ETA honesta: tiempo base + cola real + ajuste manual de fila (+ reparto)
+  v_eta_recoger := v_com.tiempo_base_min
+                   + ceil(v_com.pedidos_activos * v_com.min_por_pedido)::int
+                   + case v_com.nivel_fila when 'fila' then 10 when 'lleno' then 20 else 0 end;
+  v_eta := v_eta_recoger + case when v_tipo = 'domicilio' then minutos_reparto(v_anillo) else 0 end;
+  v_listo_at := case when v_momento = 'programado'
+                     then v_hora - make_interval(mins => case when v_tipo = 'domicilio' then minutos_reparto(v_anillo) else 0 end)
+                     else now() + make_interval(mins => v_eta_recoger) end;
+
+  -- Código de retiro de 4 caracteres fáciles de dictar (sin 0/O, 1/I/L, 5/S, 2/Z, 8/B)
+  select string_agg(substr('ACDEFGHJKMNPQRTUVWXY34679', 1 + floor(random() * 25)::int, 1), '')
+    into v_codigo from generate_series(1, 4);
+
+  insert into pedidos (
+    comercio_id, cliente_id, cliente_nombre, cliente_telefono, colonia_id, pasaje, casa, referencia,
+    tipo_entrega, momento, hora_programada, codigo_retiro, anillo, tarifa_envio_base, costo_envio_cliente,
+    subsidio_envio_comercio, quien_reparte, subtotal, total, metodo_pago, paga_con, vuelto,
+    comprobante_url, eta_minutos, eta_listo_at, eta_entrega_at, nota
+  ) values (
+    v_com.id, v_uid, nullif(trim(payload ->> 'cliente_nombre'), ''), nullif(trim(payload ->> 'cliente_telefono'), ''),
+    v_colonia, trim(payload ->> 'pasaje'), trim(payload ->> 'casa'), nullif(trim(payload ->> 'referencia'), ''),
+    v_tipo, v_momento, case when v_momento = 'programado' then v_hora end, v_codigo, v_anillo, v_tarifa, v_costo,
+    v_subsidio, v_quien, v_subtotal, v_total, v_metodo,
+    case when v_metodo = 'efectivo' then v_paga_con end,
+    case when v_metodo = 'efectivo' and v_paga_con is not null then v_paga_con - v_total end,
+    nullif(payload ->> 'comprobante_url', ''), v_eta, v_listo_at,
+    case when v_tipo = 'domicilio' then v_listo_at + make_interval(mins => minutos_reparto(v_anillo)) else v_listo_at end,
+    nullif(trim(payload ->> 'nota'), '')
+  ) returning * into v_pedido;
+
+  insert into pedido_items (pedido_id, producto_id, nombre, precio_unitario, cantidad, subtotal)
+  select v_pedido.id, (l ->> 'producto_id')::uuid, l ->> 'nombre', (l ->> 'precio')::numeric,
+         (l ->> 'cantidad')::int, (l ->> 'precio')::numeric * (l ->> 'cantidad')::int
+  from jsonb_array_elements(v_lineas) l;
+
+  -- Guarda la dirección en el perfil para autocompletar la próxima vez
+  update perfiles set colonia_id = v_colonia, pasaje = trim(payload ->> 'pasaje'), casa = trim(payload ->> 'casa'),
+         referencia = coalesce(nullif(trim(payload ->> 'referencia'), ''), referencia),
+         nombre = coalesce(nombre, nullif(trim(payload ->> 'cliente_nombre'), ''))
+   where id = v_uid;
+
+  return v_pedido;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- RPC: actualizar_estado_pedido (transiciones válidas por rol)
+-- ---------------------------------------------------------------------------
+create or replace function public.actualizar_estado_pedido(p_pedido uuid, p_estado text, p_motivo text default null)
+returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare
+  v_p       public.pedidos;
+  v_uid     uuid := auth.uid();
+  v_dueno   boolean;
+  v_admin   boolean := public.es_admin();
+  v_rep     boolean;
+  v_ok      boolean := false;
+begin
+  select * into v_p from pedidos where id = p_pedido for update;
+  if not found then raise exception 'Pedido no encontrado'; end if;
+  if v_p.estado in ('entregado','cancelado') then raise exception 'El pedido ya está cerrado'; end if;
+
+  v_dueno := exists (select 1 from comercios where id = v_p.comercio_id and owner_id = v_uid);
+  v_rep := v_p.quien_reparte = 'repartidor_red' and v_p.repartidor_id = v_uid;
+
+  v_ok := v_admin or case p_estado
+    when 'preparando' then v_dueno and v_p.estado = 'recibido'
+    when 'listo'      then v_dueno and v_p.estado in ('recibido','preparando')
+    when 'en_camino'  then v_p.estado = 'listo' and (
+                             (v_dueno and v_p.quien_reparte = 'comercio_propio') or v_rep)
+    when 'entregado'  then (v_dueno and v_p.quien_reparte = 'cliente_retira' and v_p.estado = 'listo')
+                        or (v_dueno and v_p.quien_reparte = 'comercio_propio' and v_p.estado = 'en_camino')
+                        or (v_rep and v_p.estado = 'en_camino')
+    when 'cancelado'  then v_dueno or (v_p.cliente_id = v_uid and v_p.estado = 'recibido')
+    else false
+  end;
+  if not v_ok then raise exception 'No podés cambiar este pedido a "%"', p_estado; end if;
+
+  if p_estado = 'cancelado' then
+    -- Devuelve el stock reservado
+    update productos_servicios ps set stock = ps.stock + i.cantidad
+      from pedido_items i
+     where i.pedido_id = v_p.id and i.producto_id = ps.id and ps.stock is not null;
+  end if;
+
+  update pedidos set
+    estado = p_estado,
+    preparando_at = case when p_estado = 'preparando' then now() else preparando_at end,
+    listo_at      = case when p_estado = 'listo' then now() else listo_at end,
+    en_camino_at  = case when p_estado = 'en_camino' then now() else en_camino_at end,
+    entregado_at  = case when p_estado = 'entregado' then now() else entregado_at end,
+    cancelado_at  = case when p_estado = 'cancelado' then now() else cancelado_at end,
+    motivo_cancelacion = case when p_estado = 'cancelado' then nullif(trim(p_motivo), '') else motivo_cancelacion end,
+    eta_entrega_at = case
+      when p_estado = 'listo' and tipo_entrega = 'domicilio' then now() + make_interval(mins => minutos_reparto(anillo))
+      when p_estado = 'listo' then now()
+      when p_estado = 'en_camino' then now() + make_interval(mins => minutos_reparto(anillo))
+      else eta_entrega_at end
+  where id = v_p.id
+  returning * into v_p;
+  return v_p;
+end $$;
+
+-- Repartidor de la red toma una entrega (atómico: nadie más puede tomarla)
+create or replace function public.tomar_entrega(p_pedido uuid) returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare v_p public.pedidos;
+begin
+  if not public.es_repartidor() then raise exception 'Solo repartidores activos'; end if;
+  update pedidos set repartidor_id = auth.uid(),
+         repartidor_nombre = coalesce((select nombre from perfiles where id = auth.uid()), 'Repartidor del barrio')
+   where id = p_pedido and repartidor_id is null and quien_reparte = 'repartidor_red'
+     and tipo_entrega = 'domicilio' and estado in ('recibido','preparando','listo')
+  returning * into v_p;
+  if not found then raise exception 'Otro repartidor ya tomó esta entrega'; end if;
+  return v_p;
+end $$;
+
+create or replace function public.soltar_entrega(p_pedido uuid) returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare v_p public.pedidos;
+begin
+  update pedidos set repartidor_id = null, repartidor_nombre = null
+   where id = p_pedido and repartidor_id = auth.uid() and estado in ('recibido','preparando','listo')
+  returning * into v_p;
+  if not found then raise exception 'No podés soltar esta entrega'; end if;
+  return v_p;
+end $$;
+
+create or replace function public.marcar_pago_verificado(p_pedido uuid, p_ok boolean) returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare v_p public.pedidos;
+begin
+  update pedidos p set pago_verificado = p_ok
+   where p.id = p_pedido and (public.es_admin() or exists (select 1 from comercios c where c.id = p.comercio_id and c.owner_id = auth.uid()))
+  returning * into v_p;
+  if not found then raise exception 'Sin permiso'; end if;
+  return v_p;
+end $$;
+
+-- Inventario: +10, +25, agotado o ilimitado (atómico)
+create or replace function public.ajustar_stock(p_producto uuid, p_modo text, p_cantidad int default 0)
+returns public.productos_servicios
+language plpgsql security definer set search_path = public as $$
+declare v_r public.productos_servicios;
+begin
+  update productos_servicios ps set stock = case p_modo
+      when 'sumar' then greatest(coalesce(ps.stock, 0) + p_cantidad, 0)
+      when 'fijar' then greatest(p_cantidad, 0)
+      when 'agotado' then 0
+      when 'ilimitado' then null
+      else ps.stock end
+   where ps.id = p_producto
+     and (public.es_admin() or exists (select 1 from comercios c where c.id = ps.comercio_id and c.owner_id = auth.uid()))
+  returning * into v_r;
+  if not found then raise exception 'Sin permiso o producto inexistente'; end if;
+  return v_r;
+end $$;
+
+-- =============================================================================
+-- 6. CITAS
+-- =============================================================================
+create table if not exists public.disponibilidad_servicios (
+  id           uuid primary key default gen_random_uuid(),
+  comercio_id  uuid not null references public.comercios(id) on delete cascade,
+  dia_semana   smallint not null check (dia_semana between 0 and 6),   -- 0 = domingo
+  hora_inicio  time not null,
+  hora_fin     time not null,
+  modalidades  text[] not null default '{en_local}',
+  activo       boolean not null default true,
+  constraint bloque_valido check (hora_fin > hora_inicio),
+  constraint modalidades_validas check (modalidades <@ array['en_local','a_domicilio'] and cardinality(modalidades) > 0)
+);
+create index if not exists disponibilidad_comercio_idx on public.disponibilidad_servicios (comercio_id, dia_semana);
+
+create table if not exists public.citas (
+  id                uuid primary key default gen_random_uuid(),
+  comercio_id       uuid not null references public.comercios(id) on delete cascade,
+  servicio_id       uuid references public.productos_servicios(id) on delete set null,
+  servicio_nombre   text not null,
+  cliente_id        uuid not null references public.perfiles(id),
+  cliente_nombre    text,
+  cliente_telefono  text,
+  fecha             date not null,
+  hora_inicio       time not null,
+  hora_fin          time not null,
+  modalidad         text not null check (modalidad in ('en_local','a_domicilio')),
+  colonia_id        text references public.colonias(id),
+  pasaje            text,
+  casa              text,
+  referencia        text,
+  precio            numeric(10,2) not null,
+  nota              text,
+  estado            text not null default 'pendiente'
+                    check (estado in ('pendiente','confirmada','en_atencion','completada','cancelada')),
+  cancelada_por     text,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+create index if not exists citas_comercio_fecha_idx on public.citas (comercio_id, fecha);
+create index if not exists citas_cliente_idx on public.citas (cliente_id, fecha desc);
+
+-- Horas ocupadas públicas (sin datos personales) para ocultarlas en vivo
+create table if not exists public.agenda_ocupada (
+  cita_id      uuid primary key references public.citas(id) on delete cascade,
+  comercio_id  uuid not null references public.comercios(id) on delete cascade,
+  fecha        date not null,
+  hora_inicio  time not null,
+  hora_fin     time not null
+);
+create index if not exists agenda_ocupada_idx on public.agenda_ocupada (comercio_id, fecha);
+
+create or replace function public.sincronizar_agenda() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.estado in ('pendiente','confirmada','en_atencion') then
+    insert into agenda_ocupada (cita_id, comercio_id, fecha, hora_inicio, hora_fin)
+    values (new.id, new.comercio_id, new.fecha, new.hora_inicio, new.hora_fin)
+    on conflict (cita_id) do update set fecha = excluded.fecha, hora_inicio = excluded.hora_inicio, hora_fin = excluded.hora_fin;
+  else
+    delete from agenda_ocupada where cita_id = new.id;
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists citas_agenda on public.citas;
+create trigger citas_agenda after insert or update on public.citas
+for each row execute function public.sincronizar_agenda();
+drop trigger if exists citas_updated on public.citas;
+create trigger citas_updated before update on public.citas
+for each row execute function public.set_updated_at();
+
+-- payload = { servicio_id, fecha 'YYYY-MM-DD', hora_inicio 'HH:MM', modalidad,
+--             cliente_nombre?, cliente_telefono?, colonia_id?, pasaje?, casa?, referencia?, nota? }
+create or replace function public.agendar_cita(payload jsonb) returns public.citas
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid     uuid := auth.uid();
+  v_serv    public.productos_servicios;
+  v_com     public.comercios;
+  v_fecha   date := (payload ->> 'fecha')::date;
+  v_inicio  time := (payload ->> 'hora_inicio')::time;
+  v_fin     time;
+  v_mod     text := payload ->> 'modalidad';
+  v_cita    public.citas;
+begin
+  if v_uid is null then raise exception 'Necesitás una sesión para agendar'; end if;
+  select * into v_serv from productos_servicios where id = (payload ->> 'servicio_id')::uuid and activo and tipo = 'servicio';
+  if not found then raise exception 'Servicio no disponible'; end if;
+  select * into v_com from comercios where id = v_serv.comercio_id;
+  if v_com.estado_aprobacion <> 'activo' or not v_com.agenda_activa then raise exception 'Este negocio no tiene agenda abierta'; end if;
+  if v_mod not in ('en_local','a_domicilio') then raise exception 'Modalidad inválida'; end if;
+  if v_mod = 'a_domicilio' and (coalesce(payload ->> 'pasaje', '') = '' or coalesce(payload ->> 'casa', '') = '') then
+    raise exception 'Para servicio a domicilio necesitamos tu pasaje y casa';
+  end if;
+
+  v_fin := v_inicio + make_interval(mins => coalesce(v_serv.duracion_min, 30));
+  if v_fin <= v_inicio then raise exception 'El servicio no cabe en ese día'; end if;
+  if ((v_fecha + v_inicio) at time zone 'America/El_Salvador') < now() + interval '15 minutes' then
+    raise exception 'Elegí una hora futura';
+  end if;
+  if v_fecha > current_date + 60 then raise exception 'Solo se agenda hasta 60 días adelante'; end if;
+
+  if not exists (
+    select 1 from disponibilidad_servicios d
+     where d.comercio_id = v_com.id and d.activo
+       and d.dia_semana = extract(dow from v_fecha)::int
+       and v_inicio >= d.hora_inicio and v_fin <= d.hora_fin
+       and v_mod = any (d.modalidades)
+  ) then
+    raise exception 'Ese horario no está disponible';
+  end if;
+
+  -- Candado por negocio y día: evita dos citas simultáneas en el mismo bloque
+  perform pg_advisory_xact_lock(hashtextextended(v_com.id::text || v_fecha::text, 0));
+  if exists (
+    select 1 from agenda_ocupada a
+     where a.comercio_id = v_com.id and a.fecha = v_fecha
+       and a.hora_inicio < v_fin and a.hora_fin > v_inicio
+  ) then
+    raise exception 'Alguien acaba de reservar ese horario. Elegí otro.';
+  end if;
+
+  insert into citas (comercio_id, servicio_id, servicio_nombre, cliente_id, cliente_nombre, cliente_telefono,
+                     fecha, hora_inicio, hora_fin, modalidad, colonia_id, pasaje, casa, referencia, precio, nota)
+  values (v_com.id, v_serv.id, v_serv.nombre, v_uid, nullif(trim(payload ->> 'cliente_nombre'), ''),
+          nullif(trim(payload ->> 'cliente_telefono'), ''), v_fecha, v_inicio, v_fin, v_mod,
+          nullif(payload ->> 'colonia_id', ''), nullif(trim(payload ->> 'pasaje'), ''), nullif(trim(payload ->> 'casa'), ''),
+          nullif(trim(payload ->> 'referencia'), ''), v_serv.precio, nullif(trim(payload ->> 'nota'), ''))
+  returning * into v_cita;
+  return v_cita;
+end $$;
+
+create or replace function public.actualizar_estado_cita(p_cita uuid, p_estado text) returns public.citas
+language plpgsql security definer set search_path = public as $$
+declare
+  v_c     public.citas;
+  v_dueno boolean;
+  v_ok    boolean;
+begin
+  select * into v_c from citas where id = p_cita for update;
+  if not found then raise exception 'Cita no encontrada'; end if;
+  if v_c.estado in ('completada','cancelada') then raise exception 'La cita ya está cerrada'; end if;
+  v_dueno := exists (select 1 from comercios where id = v_c.comercio_id and owner_id = auth.uid()) or public.es_admin();
+
+  v_ok := case p_estado
+    when 'confirmada'  then v_dueno and v_c.estado = 'pendiente'
+    when 'en_atencion' then v_dueno and v_c.estado in ('pendiente','confirmada')
+    when 'completada'  then v_dueno and v_c.estado in ('confirmada','en_atencion')
+    when 'cancelada'   then v_dueno or (v_c.cliente_id = auth.uid() and v_c.estado in ('pendiente','confirmada'))
+    else false end;
+  if not v_ok then raise exception 'No podés cambiar esta cita a "%"', p_estado; end if;
+
+  update citas set estado = p_estado,
+         cancelada_por = case when p_estado = 'cancelada' then case when v_dueno then 'comercio' else 'cliente' end end
+   where id = p_cita returning * into v_c;
+  return v_c;
+end $$;
+
+-- =============================================================================
+-- 7. VENTA DE GARAJE + MENSAJERÍA
+-- =============================================================================
+create table if not exists public.venta_garaje (
+  id               uuid primary key default gen_random_uuid(),
+  vendedor_id      uuid not null default auth.uid() references public.perfiles(id) on delete cascade,
+  vendedor_alias   text not null check (char_length(vendedor_alias) between 2 and 40),
+  titulo           text not null check (char_length(titulo) between 3 and 80),
+  descripcion      text check (char_length(descripcion) <= 500),
+  categoria        text not null check (categoria in ('muebles','hogar','herramientas','ropa','electronica','otros')),
+  estado_articulo  text,
+  precio           numeric(10,2) check (precio is null or precio > 0),
+  acepta_cambio    boolean not null default false,
+  colonia_id       text not null references public.colonias(id),   -- solo colonia/etapa (privacidad)
+  fotos            text[] not null default '{}',
+  estado           text not null default 'activo' check (estado in ('activo','vendido','pausado')),
+  created_at       timestamptz not null default now(),
+  constraint precio_o_cambio check (precio is not null or acepta_cambio),
+  constraint max_fotos check (cardinality(fotos) <= 4)
+);
+create index if not exists garaje_colonia_idx on public.venta_garaje (colonia_id, created_at desc) where estado = 'activo';
+
+create table if not exists public.mensajes_garaje (
+  id              uuid primary key default gen_random_uuid(),
+  articulo_id     uuid not null references public.venta_garaje(id) on delete cascade,
+  comprador_id    uuid not null references public.perfiles(id) on delete cascade,  -- identifica la conversación
+  remitente_id    uuid not null default auth.uid() references public.perfiles(id) on delete cascade,
+  remitente_alias text,
+  texto           text not null check (char_length(texto) between 1 and 600),
+  leido           boolean not null default false,
+  created_at      timestamptz not null default now()
+);
+create index if not exists mensajes_conv_idx on public.mensajes_garaje (articulo_id, comprador_id, created_at);
+
+create or replace function public.es_vendedor_articulo(p_articulo uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.venta_garaje where id = p_articulo and vendedor_id = auth.uid())
+$$;
+
+-- =============================================================================
+-- 8. RUTAS AMBULANTES + SOLICITUDES DE PARADA
+-- =============================================================================
+create table if not exists public.rutas_ambulantes (
+  id                 uuid primary key default gen_random_uuid(),
+  owner_id           uuid not null default auth.uid() references public.perfiles(id) on delete cascade,
+  nombre             text not null,
+  oficio             text not null,
+  descripcion        text,
+  foto_url           text,
+  avalado_por        text not null,          -- comercio o vecino que da el aval
+  colonias           text[] not null check (cardinality(colonias) > 0),
+  dias               smallint[] not null default '{1,2,3,4,5,6}',
+  hora_inicio        time not null,
+  hora_fin           time not null,
+  paradas            text[] not null default '{}',
+  estado_aprobacion  text not null default 'pendiente' check (estado_aprobacion in ('pendiente','activo','pausado')),
+  en_ruta            boolean not null default false,   -- interruptor en vivo del ambulante
+  parada_actual      text,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now(),
+  constraint horario_ruta check (hora_fin > hora_inicio)
+);
+create index if not exists rutas_colonias_idx on public.rutas_ambulantes using gin (colonias);
+
+create or replace function public.proteger_ruta() returns trigger
+language plpgsql as $$
+begin
+  if auth.uid() is not null and not public.es_admin() then
+    new.estado_aprobacion := old.estado_aprobacion;
+    new.owner_id := old.owner_id;
+    new.avalado_por := old.avalado_por;   -- el aval lo valida el coordinador
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists rutas_proteger on public.rutas_ambulantes;
+create trigger rutas_proteger before update on public.rutas_ambulantes
+for each row execute function public.proteger_ruta();
+drop trigger if exists rutas_updated on public.rutas_ambulantes;
+create trigger rutas_updated before update on public.rutas_ambulantes
+for each row execute function public.set_updated_at();
+
+create table if not exists public.solicitudes_parada (
+  id              uuid primary key default gen_random_uuid(),
+  ruta_id         uuid not null references public.rutas_ambulantes(id) on delete cascade,
+  cliente_id      uuid not null default auth.uid() references public.perfiles(id) on delete cascade,
+  cliente_nombre  text,
+  colonia_id      text not null references public.colonias(id),
+  pasaje          text not null,
+  casa            text,
+  nota            text check (char_length(nota) <= 300),
+  estado          text not null default 'pendiente' check (estado in ('pendiente','aceptada','atendida','rechazada','cancelada')),
+  created_at      timestamptz not null default now()
+);
+create index if not exists solicitudes_ruta_idx on public.solicitudes_parada (ruta_id, created_at desc);
+
+create or replace function public.es_dueno_ruta(p_ruta uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.rutas_ambulantes where id = p_ruta and owner_id = auth.uid())
+$$;
+
+-- =============================================================================
+-- 9. COMPRAS CONSOLIDADAS
+-- =============================================================================
+create table if not exists public.compras_consolidadas (
+  id           uuid primary key default gen_random_uuid(),
+  comercio_id  uuid not null references public.comercios(id) on delete cascade,
+  colonia_id   text not null references public.colonias(id),
+  insumo       text not null check (char_length(insumo) between 2 and 80),
+  unidad       text not null,
+  cantidad     int not null check (cantidad > 0),
+  estado       text not null default 'pendiente' check (estado in ('pendiente','enviado','comprado')),
+  created_at   timestamptz not null default now()
+);
+create index if not exists compras_pend_idx on public.compras_consolidadas (colonia_id, insumo) where estado = 'pendiente';
+
+-- Demanda agrupada de toda la red (solo comercios activos y admin)
+create or replace function public.demanda_consolidada()
+returns table (grupo text, colonia_id text, insumo text, unidad text, total bigint, tiendas bigint)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.es_admin() or exists (select 1 from comercios where owner_id = auth.uid() and estado_aprobacion = 'activo')) then
+    raise exception 'Solo comercios activos';
+  end if;
+  return query
+    select col.grupo, cc.colonia_id, lower(trim(cc.insumo)) as insumo, cc.unidad,
+           sum(cc.cantidad)::bigint, count(distinct cc.comercio_id)::bigint
+      from compras_consolidadas cc join colonias col on col.id = cc.colonia_id
+     where cc.estado = 'pendiente'
+     group by col.grupo, cc.colonia_id, lower(trim(cc.insumo)), cc.unidad
+     order by col.grupo, sum(cc.cantidad) desc;
+end $$;
+
+-- =============================================================================
+-- 10. ADMINISTRACIÓN
+-- =============================================================================
+create or replace function public.admin_estado_comercio(p_comercio uuid, p_estado text) returns public.comercios
+language plpgsql security definer set search_path = public as $$
+declare v_c public.comercios;
+begin
+  if not public.es_admin() then raise exception 'Solo coordinadores'; end if;
+  update comercios set estado_aprobacion = p_estado where id = p_comercio returning * into v_c;
+  if p_estado = 'activo' then
+    update perfiles set rol = 'comercio' where id = v_c.owner_id and rol = 'cliente';
+  end if;
+  return v_c;
+end $$;
+
+create or replace function public.admin_estado_ruta(p_ruta uuid, p_estado text, p_avalado_por text default null)
+returns public.rutas_ambulantes
+language plpgsql security definer set search_path = public as $$
+declare v_r public.rutas_ambulantes;
+begin
+  if not public.es_admin() then raise exception 'Solo coordinadores'; end if;
+  update rutas_ambulantes set estado_aprobacion = p_estado,
+         avalado_por = coalesce(nullif(trim(p_avalado_por), ''), avalado_por),
+         en_ruta = case when p_estado = 'activo' then en_ruta else false end
+   where id = p_ruta returning * into v_r;
+  return v_r;
+end $$;
+
+create or replace function public.admin_rol_perfil(p_perfil uuid, p_rol text, p_estado text default 'activo')
+returns public.perfiles
+language plpgsql security definer set search_path = public as $$
+declare v_p public.perfiles;
+begin
+  if not public.es_admin() then raise exception 'Solo coordinadores'; end if;
+  if p_perfil = auth.uid() and p_rol <> 'admin' then raise exception 'No podés quitarte el rol de admin a vos mismo'; end if;
+  update perfiles set rol = p_rol, estado = p_estado, solicitud_rol = null where id = p_perfil returning * into v_p;
+  return v_p;
+end $$;
+
+-- Correo de perfiles para el panel de admin (auth.users no es visible desde el cliente)
+create or replace function public.admin_perfiles()
+returns table (id uuid, email text, nombre text, telefono text, rol text, estado text, solicitud_rol text, colonia_id text, created_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.es_admin() then raise exception 'Solo coordinadores'; end if;
+  return query
+    select p.id, u.email::text, p.nombre, p.telefono, p.rol, p.estado, p.solicitud_rol, p.colonia_id, p.created_at
+      from perfiles p join auth.users u on u.id = p.id
+     where coalesce(u.is_anonymous, false) = false
+     order by (p.solicitud_rol is not null) desc, p.created_at desc;
+end $$;
+
+-- =============================================================================
+-- ROW LEVEL SECURITY
+-- =============================================================================
+alter table public.colonias                 enable row level security;
+alter table public.perfiles                 enable row level security;
+alter table public.comercios                enable row level security;
+alter table public.productos_servicios      enable row level security;
+alter table public.pedidos                  enable row level security;
+alter table public.pedido_items             enable row level security;
+alter table public.disponibilidad_servicios enable row level security;
+alter table public.citas                    enable row level security;
+alter table public.agenda_ocupada           enable row level security;
+alter table public.venta_garaje             enable row level security;
+alter table public.mensajes_garaje          enable row level security;
+alter table public.rutas_ambulantes         enable row level security;
+alter table public.solicitudes_parada       enable row level security;
+alter table public.compras_consolidadas     enable row level security;
+
+-- Limpia políticas previas para poder re-ejecutar el script
+do $$
+declare r record;
+begin
+  for r in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in (
+    'colonias','perfiles','comercios','productos_servicios','pedidos','pedido_items','disponibilidad_servicios',
+    'citas','agenda_ocupada','venta_garaje','mensajes_garaje','rutas_ambulantes','solicitudes_parada','compras_consolidadas')
+  loop
+    execute format('drop policy %I on public.%I', r.policyname, r.tablename);
+  end loop;
+end $$;
+
+-- Colonias: lectura pública
+create policy colonias_leer on public.colonias for select using (true);
+
+-- Perfiles: cada quien el suyo; admin todos; dueños ven el nombre de sus clientes vía pedidos (ya copiado en pedidos)
+create policy perfiles_leer on public.perfiles for select using (id = auth.uid() or public.es_admin());
+create policy perfiles_editar on public.perfiles for update using (id = auth.uid() or public.es_admin()) with check (id = auth.uid() or public.es_admin());
+
+-- Comercios
+create policy comercios_leer on public.comercios for select
+  using (estado_aprobacion = 'activo' or owner_id = auth.uid() or public.es_admin());
+create policy comercios_crear on public.comercios for insert
+  with check (owner_id = auth.uid() and public.es_cuenta_real() and estado_aprobacion = 'pendiente');
+create policy comercios_editar on public.comercios for update
+  using (owner_id = auth.uid() or public.es_admin()) with check (owner_id = auth.uid() or public.es_admin());
+create policy comercios_borrar on public.comercios for delete using (public.es_admin());
+
+-- Productos y servicios
+create policy productos_leer on public.productos_servicios for select
+  using (exists (select 1 from public.comercios c where c.id = comercio_id));
+create policy productos_crear on public.productos_servicios for insert
+  with check (public.es_dueno_comercio(comercio_id) or public.es_admin());
+create policy productos_editar on public.productos_servicios for update
+  using (public.es_dueno_comercio(comercio_id) or public.es_admin());
+create policy productos_borrar on public.productos_servicios for delete
+  using (public.es_dueno_comercio(comercio_id) or public.es_admin());
+
+-- Pedidos: se crean y cambian SOLO por RPC. Lectura por cliente, dueño, repartidor de la red o admin.
+create policy pedidos_leer on public.pedidos for select using (
+  cliente_id = auth.uid()
+  or public.es_dueno_comercio(comercio_id)
+  or public.es_admin()
+  or (public.es_repartidor() and quien_reparte = 'repartidor_red' and tipo_entrega = 'domicilio'
+      and (repartidor_id is null or repartidor_id = auth.uid()))
+);
+create policy pedido_items_leer on public.pedido_items for select
+  using (exists (select 1 from public.pedidos p where p.id = pedido_id));
+
+-- Disponibilidad: pública; edita el dueño
+create policy disp_leer on public.disponibilidad_servicios for select using (true);
+create policy disp_crear on public.disponibilidad_servicios for insert with check (public.es_dueno_comercio(comercio_id) or public.es_admin());
+create policy disp_editar on public.disponibilidad_servicios for update using (public.es_dueno_comercio(comercio_id) or public.es_admin());
+create policy disp_borrar on public.disponibilidad_servicios for delete using (public.es_dueno_comercio(comercio_id) or public.es_admin());
+
+-- Citas: se crean y cambian por RPC
+create policy citas_leer on public.citas for select
+  using (cliente_id = auth.uid() or public.es_dueno_comercio(comercio_id) or public.es_admin());
+create policy agenda_ocupada_leer on public.agenda_ocupada for select using (true);
+
+-- Venta de garaje
+create policy garaje_leer on public.venta_garaje for select
+  using (estado in ('activo','vendido') or vendedor_id = auth.uid() or public.es_admin());
+create policy garaje_crear on public.venta_garaje for insert
+  with check (vendedor_id = auth.uid() and public.es_cuenta_real());
+create policy garaje_editar on public.venta_garaje for update
+  using (vendedor_id = auth.uid() or public.es_admin());
+create policy garaje_borrar on public.venta_garaje for delete
+  using (vendedor_id = auth.uid() or public.es_admin());
+
+-- Mensajes: solo comprador y vendedor de esa conversación
+create policy mensajes_leer on public.mensajes_garaje for select
+  using (comprador_id = auth.uid() or public.es_vendedor_articulo(articulo_id) or public.es_admin());
+create policy mensajes_crear on public.mensajes_garaje for insert with check (
+  remitente_id = auth.uid()
+  and (
+    (comprador_id = auth.uid() and not public.es_vendedor_articulo(articulo_id))
+    or (public.es_vendedor_articulo(articulo_id) and comprador_id <> auth.uid())
+  )
+);
+create policy mensajes_marcar on public.mensajes_garaje for update
+  using (comprador_id = auth.uid() or public.es_vendedor_articulo(articulo_id));
+
+-- Rutas ambulantes
+create policy rutas_leer on public.rutas_ambulantes for select
+  using (estado_aprobacion = 'activo' or owner_id = auth.uid() or public.es_admin());
+create policy rutas_crear on public.rutas_ambulantes for insert
+  with check (owner_id = auth.uid() and public.es_cuenta_real() and estado_aprobacion = 'pendiente');
+create policy rutas_editar on public.rutas_ambulantes for update
+  using (owner_id = auth.uid() or public.es_admin());
+
+-- Solicitudes de parada
+create policy paradas_leer on public.solicitudes_parada for select
+  using (cliente_id = auth.uid() or public.es_dueno_ruta(ruta_id) or public.es_admin());
+create policy paradas_crear on public.solicitudes_parada for insert with check (
+  cliente_id = auth.uid()
+  and exists (select 1 from public.rutas_ambulantes r where r.id = ruta_id and r.estado_aprobacion = 'activo')
+);
+create policy paradas_editar on public.solicitudes_parada for update
+  using (cliente_id = auth.uid() or public.es_dueno_ruta(ruta_id) or public.es_admin());
+
+-- Compras consolidadas
+create policy compras_leer on public.compras_consolidadas for select
+  using (public.es_dueno_comercio(comercio_id) or public.es_admin());
+create policy compras_crear on public.compras_consolidadas for insert
+  with check (public.es_dueno_comercio(comercio_id) and estado = 'pendiente'
+              and colonia_id = (select c.colonia_id from public.comercios c where c.id = comercio_id));
+create policy compras_borrar on public.compras_consolidadas for delete
+  using ((public.es_dueno_comercio(comercio_id) and estado = 'pendiente') or public.es_admin());
+create policy compras_editar on public.compras_consolidadas for update using (public.es_admin());
+
+-- Permisos de ejecución de RPC solo para sesiones (anónimas o reales)
+revoke execute on function public.crear_pedido_con_stock(jsonb) from anon, public;
+revoke execute on function public.agendar_cita(jsonb) from anon, public;
+grant execute on function public.crear_pedido_con_stock(jsonb) to authenticated;
+grant execute on function public.agendar_cita(jsonb) to authenticated;
+
+-- =============================================================================
+-- 11. STORAGE: bucket imagenes-red
+-- Rutas: {auth.uid()}/{carpeta}/{archivo}.webp  (cada usuario solo escribe en su carpeta)
+-- =============================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('imagenes-red', 'imagenes-red', true, 1048576, array['image/webp','image/jpeg'])
+on conflict (id) do update set public = true, file_size_limit = 1048576, allowed_mime_types = array['image/webp','image/jpeg'];
+
+drop policy if exists "imagenes_red_leer" on storage.objects;
+drop policy if exists "imagenes_red_subir" on storage.objects;
+drop policy if exists "imagenes_red_borrar" on storage.objects;
+create policy "imagenes_red_leer" on storage.objects for select using (bucket_id = 'imagenes-red');
+create policy "imagenes_red_subir" on storage.objects for insert to authenticated
+  with check (bucket_id = 'imagenes-red' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "imagenes_red_borrar" on storage.objects for delete to authenticated
+  using (bucket_id = 'imagenes-red' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- =============================================================================
+-- 12. REALTIME
+-- =============================================================================
+do $$
+declare t text;
+begin
+  foreach t in array array['pedidos','comercios','citas','agenda_ocupada','rutas_ambulantes','solicitudes_parada',
+                           'productos_servicios','venta_garaje','mensajes_garaje'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
+
+-- =============================================================================
+-- LISTO. Siguiente paso: crear tu usuario y convertirlo en admin (ver README):
+--   update public.perfiles set rol = 'admin'
+--    where id = (select id from auth.users where email = 'tu-correo@ejemplo.com');
+-- =============================================================================
