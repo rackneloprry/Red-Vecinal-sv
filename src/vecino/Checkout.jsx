@@ -4,11 +4,12 @@
  * cálculo de vuelto o transferencia con comprobante. El servidor valida todo.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Minus, Plus, Trash2, Footprints, Bike, AlertTriangle, Banknote, Smartphone, Copy, MapPin, Gift, CalendarClock, Zap } from 'lucide-react'
+import { Minus, Plus, Trash2, Footprints, Bike, AlertTriangle, Banknote, Smartphone, Copy, MapPin, Gift, CalendarClock, Zap, BookOpen } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
 import { usd, hoyLocal, localAIso } from '../lib/formato.js'
-import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon } from '../lib/negocio.js'
+import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon, disponibleFiado } from '../lib/negocio.js'
+import { useFiado } from './Fiado.jsx'
 import { copiarTexto } from '../lib/alertas.js'
 import { Hoja, Boton, ErrorCaja, SubirFoto, Campo, inputClase, EtiquetaProximidad, cx } from '../components/ui.jsx'
 
@@ -26,7 +27,8 @@ function OpcionEntrega({ activa, onClick, icono: Icono, titulo, precio, eta, des
 }
 
 export default function Checkout({ catalogo, onCerrar, onCreado }) {
-  const { carrito, cambiarCantidad, vaciarCarrito, ubicacion, anillo, coloniaPorId, avisar } = useApp()
+  const { carrito, cambiarCantidad, vaciarCarrito, ubicacion, anillo, coloniaPorId, avisar, cuentaReal } = useApp()
+  const { cuentas } = useFiado()
   const comercio = catalogo.comercios.find((c) => c.id === carrito.comercio_id)
   const productos = catalogo.porComercio[carrito.comercio_id] ?? []
 
@@ -45,7 +47,9 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
   const permiteFuturo = comercio?.subcategoria === 'pasteles' || comercio?.categoria === 'servicios'
   const [fechaProg, setFechaProg] = useState(hoyLocal(permiteFuturo ? 1 : 0))
   const [horaProg, setHoraProg] = useState('')
-  const metodos = [comercio?.acepta_efectivo && 'efectivo', comercio?.acepta_transferencia && 'transferencia'].filter(Boolean)
+  // Fiado: solo con sesión iniciada y libreta activa en este comercio
+  const cuentaFiado = cuentaReal && comercio?.acepta_fiado && cuentas[comercio.id]?.estado === 'activo' ? cuentas[comercio.id] : null
+  const metodos = [comercio?.acepta_efectivo && 'efectivo', comercio?.acepta_transferencia && 'transferencia', cuentaFiado && 'fiado'].filter(Boolean)
   const [metodo, setMetodo] = useState(metodos[0] ?? 'efectivo')
   const [pagaCon, setPagaCon] = useState(null)
   const [pagaOtro, setPagaOtro] = useState('')
@@ -76,7 +80,9 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
 
   const horaProgramadaIso = momento === 'programado' && horaProg ? localAIso(fechaProg, horaProg) : null
   const validoProgramado = momento === 'asap' || (horaProgramadaIso && new Date(horaProgramadaIso).getTime() > Date.now() + 15 * 60000)
-  const listo = items.length > 0 && validoProgramado && (metodo !== 'transferencia' || comprobante) && (vuelto == null || vuelto >= 0)
+  const disponible = cuentaFiado ? disponibleFiado(cuentaFiado) : 0
+  const faltaFiado = metodo === 'fiado' ? +(total - disponible).toFixed(2) : 0
+  const listo = items.length > 0 && validoProgramado && (metodo !== 'transferencia' || comprobante) && (vuelto == null || vuelto >= 0) && faltaFiado <= 0
 
   if (!comercio) {
     return <Hoja abierta onCerrar={onCerrar} titulo="Tu pedido"><p className="py-8 text-center text-sm text-stone-500">Este comercio ya no está disponible.</p><Boton variante="contorno" className="w-full" onClick={() => { vaciarCarrito(); onCerrar() }}>Vaciar carrito</Boton></Hoja>
@@ -204,6 +210,16 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
               </button>
             ))}
           </div>
+          {cuentaFiado && (
+            <button type="button" onClick={() => setMetodo('fiado')}
+              className={cx('mt-2 flex w-full items-center gap-2 rounded-2xl border-2 p-3 text-left text-sm font-semibold', metodo === 'fiado' ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-stone-200 text-stone-700')}>
+              <BookOpen className="h-5 w-5 text-amber-700" />
+              <span className="flex-1">📒 Pagar con Fiado <span className="font-normal">(Disponible: {usd(disponible)})</span></span>
+            </button>
+          )}
+          {metodo === 'fiado' && (faltaFiado > 0
+            ? <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200">Te faltan <b>{usd(faltaFiado)}</b> de crédito. Quitá productos o elegí otro método de pago.</p>
+            : <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">Se carga {usd(total)} a tu libreta. Te quedarán {usd(disponible - total)} disponibles. No le pagás nada al repartidor.</p>)}
           {metodo === 'efectivo' && (
             <div className="mt-3">
               <p className="mb-1.5 text-xs font-semibold text-stone-600">¿Con cuánto pagás?</p>

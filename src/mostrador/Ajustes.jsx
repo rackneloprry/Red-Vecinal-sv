@@ -29,6 +29,7 @@ export default function Ajustes({ comercio, onActualizar }) {
       acepta_domicilio: f.acepta_domicilio, acepta_retiro: f.acepta_retiro, tiene_reparto_propio: f.tiene_reparto_propio,
       envio_gratis_siempre: f.envio_gratis_siempre, envio_gratis_minimo: minimo && minimo > 0 ? minimo : null, envio_gratis_solo_local: f.envio_gratis_solo_local,
       acepta_efectivo: f.acepta_efectivo, acepta_transferencia: f.acepta_transferencia, datos_transferencia: f.datos_transferencia || null,
+      acepta_fiado: f.acepta_fiado,
     })
     setGuardando(false)
     if (ok) avisar('Ajustes guardados')
@@ -67,6 +68,8 @@ export default function Ajustes({ comercio, onActualizar }) {
         <Interruptor id="ef" activo={f.acepta_efectivo} onChange={set('acepta_efectivo')} etiqueta="Efectivo contra entrega" />
         <Interruptor id="tr" activo={f.acepta_transferencia} onChange={set('acepta_transferencia')} etiqueta="Transferencia / Chivo / Nequi" />
         {f.acepta_transferencia && <Campo etiqueta="Datos para transferir" ayuda="Banco, tipo y número de cuenta, nombre; o tu usuario de Chivo."><textarea className={cx(inputClase, 'min-h-[80px]')} value={f.datos_transferencia ?? ''} onChange={set('datos_transferencia')} maxLength={300} /></Campo>}
+        <Interruptor id="fiado" activo={f.acepta_fiado} onChange={set('acepta_fiado')} etiqueta="Acepto fiado a clientes aprobados" />
+        {f.acepta_fiado && <p className="text-xs text-stone-500">Gestioná solicitudes, límites y abonos en la pestaña “Fiado”.</p>}
       </Seccion>
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"><Boton tamano="lg" className="w-full shadow-lg" cargando={guardando} onClick={guardar}><Save className="h-5 w-5" /> Guardar ajustes</Boton></div>
     </div>

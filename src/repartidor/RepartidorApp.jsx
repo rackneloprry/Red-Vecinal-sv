@@ -9,12 +9,13 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, hora, haceCuanto, hoyLocal, localAIso, minutosHasta } from '../lib/formato.js'
-import { ESTADO_PEDIDO } from '../lib/negocio.js'
+import { ESTADO_PEDIDO, envioLiquidable } from '../lib/negocio.js'
 import { desbloquearAudio, sonarTimbre, mantenerPantalla } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, cx } from '../components/ui.jsx'
 
 function Tarjeta({ p, mio, coloniaPorId, onAccion }) {
   const cobrar = p.metodo_pago === 'efectivo'
+  const fiado = p.metodo_pago === 'fiado'
   return (
     <article className={cx('rounded-2xl bg-white p-4 shadow-card ring-2', p.estado === 'listo' ? 'ring-vecinal-500' : 'ring-transparent')}>
       <div className="flex items-start justify-between gap-2">
@@ -37,6 +38,8 @@ function Tarjeta({ p, mio, coloniaPorId, onAccion }) {
             <p className="flex items-center gap-1.5 text-sm font-bold"><Banknote className="h-4 w-4 text-vecinal-700" />Cobrar {usd(p.total)} en efectivo</p>
             <p className="text-sm text-stone-600">{p.paga_con ? <>Paga con <b>{usd(p.paga_con)}</b> → llevá <b className="text-comal-600">{usd(p.vuelto)}</b> de vuelto</> : 'Paga exacto'}</p>
           </>
+        ) : fiado ? (
+          <p className="rounded-lg bg-amber-100 px-2 py-2 text-sm font-black text-amber-900">📒 PEDIDO FIADO — No cobrar al cliente (Envío liquidado por el comercio)</p>
         ) : (
           <p className="flex items-center gap-1.5 text-sm font-bold text-vecinal-800"><Smartphone className="h-4 w-4" />Ya pagó por transferencia{p.pago_verificado ? ' (verificada)' : ' (el negocio la está verificando)'}: no cobrar</p>
         )}
@@ -102,7 +105,7 @@ export default function RepartidorApp() {
       const k = p.comercios?.nombre ?? 'Comercio'
       porComercio[k] ??= 0
       // efectivo: entregás al comercio subtotal - subsidio; transferencia: el comercio te debe la tarifa
-      porComercio[k] += p.metodo_pago === 'efectivo' ? Number(p.subtotal) - Number(p.subsidio_envio_comercio) : -Number(p.tarifa_envio_base)
+      porComercio[k] += p.metodo_pago === 'efectivo' ? Number(p.subtotal) - Number(p.subsidio_envio_comercio) : -envioLiquidable(p)
     }
     return { entregas: l.length, ganancia: l.reduce((s, p) => s + Number(p.tarifa_envio_base), 0), porComercio }
   }, [hoy.data])
@@ -143,7 +146,7 @@ export default function RepartidorApp() {
                   <li key={n} className="flex justify-between text-sm"><span>{n}</span><b className={v >= 0 ? 'text-stone-900' : 'text-vecinal-700'}>{v >= 0 ? `Entregarle ${usd(v)}` : `Te debe ${usd(-v)}`}</b></li>
                 ))}</ul>
               )}
-              <p className="mt-2 text-xs text-stone-500">Efectivo: entregás al negocio el subtotal (menos el envío que cubrió). Transferencia: el negocio te paga la tarifa.</p>
+              <p className="mt-2 text-xs text-stone-500">Efectivo: entregás al negocio el subtotal (menos el envío que cubrió). Transferencia o fiado: el negocio te paga la tarifa.</p>
             </div>
           </div>
         ) : cola.cargando && !cola.data ? <Cargando /> : grupos.length === 0 ? (

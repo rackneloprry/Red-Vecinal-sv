@@ -2,12 +2,12 @@
  * Estadísticas reales del día/semana y Central de Compras en Bloque.
  */
 import { useMemo, useState } from 'react'
-import { TrendingUp, Banknote, Smartphone, Gift, Bike, Clock, Plus, Trash2, ShoppingCart, Users } from 'lucide-react'
+import { TrendingUp, Banknote, Gift, Bike, Clock, Plus, Trash2, ShoppingCart, Users, BookOpen, HandCoins, Wallet } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { usd, hoyLocal, localAIso } from '../lib/formato.js'
-import { INSUMOS_FRECUENTES } from '../lib/negocio.js'
+import { INSUMOS_FRECUENTES, envioLiquidable } from '../lib/negocio.js'
 import { Boton, Segmentado, Cargando, ErrorCaja, Vacio, Campo, inputClase, cx } from '../components/ui.jsx'
 
 const horaLocal = (iso) => Number(new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'America/El_Salvador', hour: '2-digit', hour12: false }).slice(0, 2)) % 24
@@ -26,11 +26,17 @@ function Kpi({ icono: Icono, etiqueta, valor, nota, tono = 'bg-white' }) {
 function Estadisticas({ comercio }) {
   const [periodo, setPeriodo] = useState('hoy')
   const desde = localAIso(hoyLocal(periodo === 'hoy' ? 0 : -6), '00:00')
-  const datos = useConsulta(() => q(supabase.from('pedidos').select('*, pedido_items(*)').eq('comercio_id', comercio.id).gte('created_at', desde).order('created_at')), [comercio.id, desde],
-    { tablas: [{ tabla: 'pedidos', filtro: `comercio_id=eq.${comercio.id}` }] })
+  const datos = useConsulta(async () => {
+    const [pedidos, movimientos] = await Promise.all([
+      q(supabase.from('pedidos').select('*, pedido_items(*)').eq('comercio_id', comercio.id).gte('created_at', desde).order('created_at')),
+      q(supabase.from('movimientos_fiado').select('tipo, monto, metodo_abono, created_at, cuentas_fiado!inner(comercio_id)').eq('cuentas_fiado.comercio_id', comercio.id).gte('created_at', desde)),
+    ])
+    return { pedidos, movimientos }
+  }, [comercio.id, desde], { tablas: [{ tabla: 'pedidos', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'movimientos_fiado' }] })
 
   const s = useMemo(() => {
-    const todos = datos.data ?? []
+    const todos = datos.data?.pedidos ?? []
+    const movs = datos.data?.movimientos ?? []
     const ent = todos.filter((p) => p.estado === 'entregado')
     const sum = (arr, k) => arr.reduce((a, p) => a + Number(p[k] ?? 0), 0)
     const ef = ent.filter((p) => p.metodo_pago === 'efectivo')
@@ -40,7 +46,9 @@ function Estadisticas({ comercio }) {
     // transferencia → el dinero llegó a vos y le debés la tarifa completa.
     const red = ent.filter((p) => p.quien_reparte === 'repartidor_red')
     const repATi = red.filter((p) => p.metodo_pago === 'efectivo').reduce((a, p) => a + Number(p.subtotal) - Number(p.subsidio_envio_comercio), 0)
-    const tiARep = red.filter((p) => p.metodo_pago === 'transferencia').reduce((a, p) => a + Number(p.tarifa_envio_base), 0)
+    // transferencia o fiado → el cliente no le pagó al repartidor: vos le liquidás la tarifa
+    const tiARep = red.filter((p) => p.metodo_pago !== 'efectivo').reduce((a, p) => a + envioLiquidable(p), 0)
+    const sumaMov = (tipos, metodo) => movs.filter((m) => tipos.includes(m.tipo) && (!metodo || m.metodo_abono === metodo)).reduce((a, m) => a + Number(m.monto), 0)
     const horas = Array(24).fill(0)
     for (const p of todos.filter((x) => x.estado !== 'cancelado')) horas[horaLocal(p.created_at)] += 1
     const max = Math.max(...horas)
@@ -49,6 +57,9 @@ function Estadisticas({ comercio }) {
     return {
       total: sum(ent, 'subtotal'), pedidos: ent.length, cancelados: todos.filter((p) => p.estado === 'cancelado').length, abiertos: todos.filter((p) => !['entregado', 'cancelado'].includes(p.estado)).length,
       efectivo: sum(ef, 'total'), transferencia: sum(tr, 'total'), subsidios: sum(ent, 'subsidio_envio_comercio'),
+      // Fiado: ventas = cargos (app + presenciales) menos anulaciones; abonos = dinero que entró de la calle
+      ventasFiado: sumaMov(['cargo_pedido', 'cargo_manual']) - sumaMov(['anulacion']),
+      abonos: sumaMov(['abono']), abonosEf: sumaMov(['abono'], 'efectivo'), abonosTr: sumaMov(['abono'], 'transferencia'),
       neto: repATi - tiARep, horas, max, pico: max ? horas.indexOf(max) : null,
       top: Object.values(prods).sort((a, b) => b.c - a.c).slice(0, 5),
     }
@@ -62,8 +73,16 @@ function Estadisticas({ comercio }) {
       <div className="grid grid-cols-2 gap-2">
         <Kpi icono={TrendingUp} etiqueta="Total vendido" valor={usd(s.total)} nota={`${s.pedidos} entregados · ${s.abiertos} en curso · ${s.cancelados} cancelados`} tono="bg-vecinal-50" />
         <Kpi icono={Clock} etiqueta="Hora pico" valor={s.pico != null ? rango(s.pico).split(' - ')[0] : '—'} nota={s.pico != null ? rango(s.pico) : 'Sin pedidos'} />
-        <Kpi icono={Banknote} etiqueta="Cobrado en efectivo" valor={usd(s.efectivo)} />
-        <Kpi icono={Smartphone} etiqueta="Por transferencia" valor={usd(s.transferencia)} />
+      </div>
+      <h3 className="pt-1 text-xs font-bold uppercase tracking-wide text-stone-500">Dinero vs fiado</h3>
+      <div className="grid grid-cols-2 gap-2">
+        <Kpi icono={Wallet} etiqueta="Ingresos recibidos" valor={usd(s.efectivo + s.transferencia)} nota="Efectivo + transferencia (pedidos entregados)" tono="bg-vecinal-50" />
+        <Kpi icono={BookOpen} etiqueta="Ventas al fiado" valor={usd(s.ventasFiado)} nota="Cargado a libretas (app + tienda)" tono="bg-amber-50" />
+        <Kpi icono={HandCoins} etiqueta={periodo === 'hoy' ? 'Abonos cobrados hoy' : 'Abonos cobrados (7 días)'} valor={usd(s.abonos)} nota={`Efectivo ${usd(s.abonosEf)} · Transf. ${usd(s.abonosTr)}`} />
+        <Kpi icono={Banknote} etiqueta="Cobrado en efectivo" valor={usd(s.efectivo)} nota={`Transferencia ${usd(s.transferencia)}`} />
+      </div>
+      <h3 className="pt-1 text-xs font-bold uppercase tracking-wide text-stone-500">Envíos</h3>
+      <div className="grid grid-cols-2 gap-2">
         <Kpi icono={Gift} etiqueta="Subsidios de envío" valor={usd(s.subsidios)} nota="Envíos gratis que asumiste" tono="bg-fuchsia-50" />
         <Kpi icono={Bike} etiqueta={s.neto >= 0 ? 'Repartidores te entregan' : 'Debés a repartidores'} valor={usd(Math.abs(s.neto))} nota="Neto a liquidar con la Red" tono="bg-violet-50" />
       </div>

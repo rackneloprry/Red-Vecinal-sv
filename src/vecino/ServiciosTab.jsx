@@ -8,6 +8,7 @@ import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import { FilaProducto, InsigniaGratis, LineaEta } from './TarjetaComercio.jsx'
 import AgendarCita from './AgendarCita.jsx'
+import { BotonFiado } from './Fiado.jsx'
 import { Chips, Vacio, Boton, EtiquetaProximidad, EstadoTienda, cx } from '../components/ui.jsx'
 import { SUBCATEGORIAS, insigniaEnvioGratis } from '../lib/negocio.js'
 import { usd } from '../lib/formato.js'
@@ -61,6 +62,7 @@ function TarjetaServicio({ comercio, productos, onAgregar, onAgendar }) {
         <>
           <LineaEta comercio={comercio} anillo={comercio.anillo} />
           <ul className="mt-2 divide-y divide-stone-100">{articulos.map((p) => <FilaProducto key={p.id} p={p} onAgregar={(x) => onAgregar(comercio, x)} />)}</ul>
+          <BotonFiado comercio={comercio} />
         </>
       )}
     </article>

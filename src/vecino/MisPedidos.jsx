@@ -11,6 +11,7 @@ import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, hora, fechaHora, fechaLarga, horaTexto, minutosHasta } from '../lib/formato.js'
 import { ESTADO_CITA } from '../lib/negocio.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Confirmar, cx } from '../components/ui.jsx'
+import { MiLibreta } from './Fiado.jsx'
 
 function pasosPedido(p) {
   if (p.tipo_entrega === 'retiro') return [['recibido', 'Recibido'], ['preparando', 'Preparando'], ['listo', `¡Listo para retirar! (#${p.codigo_retiro})`], ['entregado', 'Entregado']]
@@ -71,7 +72,7 @@ function TarjetaPedido({ p, destacado, onCancelar }) {
       <ul className="mt-3 space-y-0.5 border-t border-stone-100 pt-2 text-sm text-stone-600">
         {p.pedido_items?.map((i) => <li key={i.id} className="flex justify-between"><span>{i.cantidad} × {i.nombre}</span><span>{usd(i.subtotal)}</span></li>)}
         {p.tipo_entrega === 'domicilio' && <li className="flex justify-between"><span>Envío</span><span>{Number(p.costo_envio_cliente) === 0 ? 'Gratis' : usd(p.costo_envio_cliente)}</span></li>}
-        <li className="flex justify-between font-bold text-stone-900"><span>Total ({p.metodo_pago === 'efectivo' ? `efectivo${p.vuelto != null ? `, vuelto ${usd(p.vuelto)}` : ''}` : 'transferencia'})</span><span>{usd(p.total)}</span></li>
+        <li className="flex justify-between font-bold text-stone-900"><span>Total ({p.metodo_pago === 'efectivo' ? `efectivo${p.vuelto != null ? `, vuelto ${usd(p.vuelto)}` : ''}` : p.metodo_pago === 'fiado' ? '📒 a tu libreta de fiado' : 'transferencia'})</span><span>{usd(p.total)}</span></li>
       </ul>
       {p.estado === 'recibido' && <Boton variante="contorno" tamano="sm" className="mt-3 w-full text-red-600" onClick={() => onCancelar(p)}><XCircle className="h-4 w-4" /> Cancelar pedido</Boton>}
     </article>
@@ -102,7 +103,7 @@ export default function MisPedidos() {
   const { sesion, avisar } = useApp()
   const uid = sesion?.user?.id
   const [params] = useSearchParams()
-  const [vista, setVista] = useState(params.get('cita') ? 'citas' : 'pedidos')
+  const [vista, setVista] = useState(params.get('cita') ? 'citas' : params.get('vista') === 'libreta' ? 'libreta' : 'pedidos')
   const [cancelar, setCancelar] = useState(null)
   const [cancelando, setCancelando] = useState(false)
   const estadosPrevios = useRef({})
@@ -152,7 +153,7 @@ export default function MisPedidos() {
         <h1 className="flex-1 font-bold">Mis pedidos y citas</h1>
       </header>
       <main className="space-y-3 px-4 py-4 pb-12">
-        <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Citas', cuenta: (citas.data ?? []).filter((c) => ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)).length }]} />
+        <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Citas', cuenta: (citas.data ?? []).filter((c) => ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)).length }, { id: 'libreta', nombre: '📒 Libreta' }]} />
         {vista === 'pedidos' && (
           <>
             <ErrorCaja error={pedidos.error} onReintentar={pedidos.recargar} />
@@ -167,6 +168,7 @@ export default function MisPedidos() {
               )}
           </>
         )}
+        {vista === 'libreta' && <MiLibreta />}
         {vista === 'citas' && (
           <>
             <ErrorCaja error={citas.error} onReintentar={citas.recargar} />

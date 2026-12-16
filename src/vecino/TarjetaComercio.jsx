@@ -8,6 +8,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { usd } from '../lib/formato.js'
 import { etaRecoger, etaDomicilio, insigniaEnvioGratis, NIVEL_FILA, SUBCATEGORIAS } from '../lib/negocio.js'
 import { EstadoTienda, EtiquetaProximidad, cx } from '../components/ui.jsx'
+import { BotonFiado } from './Fiado.jsx'
 
 export function InsigniaGratis({ texto }) {
   if (!texto) return null
@@ -99,6 +100,7 @@ export default function TarjetaComercio({ comercio, productos, onAgregar }) {
         {comercio.horario && <p className="mt-1 flex items-center gap-1 text-xs text-stone-500"><Clock className="h-3 w-3" /> {comercio.horario}</p>}
         <LineaEta comercio={comercio} anillo={a} />
         <AvisoFila comercio={comercio} />
+        <BotonFiado comercio={comercio} />
         {(cerrado || comercio.estado_tienda === 'agotado') && (
           <p className="mt-2 rounded-xl bg-stone-100 px-3 py-2 text-xs font-medium text-stone-600">
             {cerrado ? 'Cerrado ahora.' : 'Se acabó la tanda.'} Podés dejar tu pedido programado para más tarde.

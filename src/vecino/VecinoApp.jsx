@@ -17,6 +17,7 @@ import ServiciosTab from './ServiciosTab.jsx'
 import GarajeTab from './GarajeTab.jsx'
 import RutasTab from './RutasTab.jsx'
 import Checkout from './Checkout.jsx'
+import { FiadoProvider } from './Fiado.jsx'
 
 const PESTANAS = [
   { id: 'comida', nombre: 'Comida', largo: 'Comida y Diario', icono: UtensilsCrossed },
@@ -92,6 +93,7 @@ export default function VecinoApp() {
   const col = coloniaPorId[ubicacion.colonia_id]
 
   return (
+    <FiadoProvider>
     <div className="mx-auto min-h-dvh max-w-md bg-stone-100 sm:border-x sm:border-stone-200 sm:shadow-xl">
       <header className="sticky top-0 z-30 bg-vecinal-800 pt-[env(safe-area-inset-top)] text-white shadow-md">
         <div className="flex items-center gap-2 px-4 pb-2 pt-3">
@@ -154,6 +156,7 @@ export default function VecinoApp() {
           onCreado={(pedido) => { setCheckout(false); navigate(`/mis-pedidos?nuevo=${pedido.id}`) }} />
       )}
     </div>
+    </FiadoProvider>
   )
 }
 

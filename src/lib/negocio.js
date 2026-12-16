@@ -131,3 +131,30 @@ export const INSUMOS_FRECUENTES = [
   { insumo: 'Insumos de uñas (gel, acetona)', unidad: 'kits' },
   { insumo: 'Insumos de barbería (navajas, talco)', unidad: 'kits' },
 ]
+
+// ---------------------------------------------------------------------------
+// Fiado (libreta de crédito)
+// ---------------------------------------------------------------------------
+export const FRECUENCIAS_PAGO = {
+  semanal: 'Semanal',
+  quincenal: 'Quincenal',
+  mensual: 'Mensual',
+  libre: 'Libre',
+}
+
+export const TIPO_MOVIMIENTO = {
+  cargo_pedido: { texto: 'Compra en la app', signo: '+' },
+  cargo_manual: { texto: 'Compra en tienda', signo: '+' },
+  abono: { texto: 'Abono', signo: '−' },
+  anulacion: { texto: 'Pedido cancelado', signo: '−' },
+}
+
+/** Crédito disponible de una libreta (nunca negativo). */
+export const disponibleFiado = (c) => Math.max(0, Number(c?.limite_credito ?? 0) - Number(c?.saldo_actual ?? 0))
+
+/** Porcentaje usado del límite (0-100). */
+export const usoFiado = (c) => (Number(c?.limite_credito) > 0 ? Math.min(100, (Number(c.saldo_actual) / Number(c.limite_credito)) * 100) : 0)
+
+/** Lo que el comercio le debe al repartidor de la Red por un pedido (transferencia o fiado). */
+export const envioLiquidable = (p) =>
+  Number(p.envio_liquidable_comercio) || (p.quien_reparte === 'repartidor_red' && p.metodo_pago !== 'efectivo' ? Number(p.tarifa_envio_base) : 0)

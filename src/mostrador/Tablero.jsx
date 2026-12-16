@@ -19,7 +19,7 @@ function textoVoz(p, items) {
   const prog = p.momento === 'programado' ? `Programado para las ${hora(p.hora_programada)}.` : ''
   const pago = p.metodo_pago === 'efectivo'
     ? (p.paga_con ? `Paga con ${Number(p.paga_con)} dólares, vuelto ${usd(p.vuelto).replace('$', '')}.` : 'Paga en efectivo exacto.')
-    : 'Pagó por transferencia.'
+    : p.metodo_pago === 'fiado' ? `Al fiado, a la libreta de ${p.cliente_nombre || 'el cliente'}.` : 'Pagó por transferencia.'
   return `Nuevo pedido. ${prog} ${entrega}. ${prods}. Total ${usd(p.total).replace('$', '')} dólares. ${pago}`
 }
 
@@ -104,12 +104,15 @@ function Ticket({ p, onAccion, onCancelar, onPago, destacado }) {
           <p className="text-lg font-black text-stone-900">{usd(p.total)}</p>
           {p.metodo_pago === 'efectivo' ? (
             <p className="flex items-center justify-end gap-1"><Banknote className="h-3.5 w-3.5" />{p.paga_con ? `Paga con ${usd(p.paga_con)} · vuelto ${usd(p.vuelto)}` : 'Efectivo exacto'}</p>
+          ) : p.metodo_pago === 'fiado' ? (
+            <p className="font-bold text-amber-800">📒 Al fiado (ya cargado a su libreta)</p>
           ) : (
             <button type="button" onClick={() => setVerComprobante(true)} className={cx('ml-auto flex items-center gap-1 font-semibold', p.pago_verificado ? 'text-vecinal-700' : 'text-amber-700')}>
               <Smartphone className="h-3.5 w-3.5" />{p.pago_verificado ? 'Transferencia verificada' : 'Ver comprobante'}
             </button>
           )}
           {Number(p.subsidio_envio_comercio) > 0 && <p className="text-fuchsia-700">Envío gratis: asumís {usd(p.subsidio_envio_comercio)}</p>}
+          {Number(p.envio_liquidable_comercio) > 0 && <p className="text-violet-700">Liquidás al repartidor {usd(p.envio_liquidable_comercio)}</p>}
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
