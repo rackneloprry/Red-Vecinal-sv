@@ -66,7 +66,11 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
 - Realtime en `pedidos`, `comercios`, `citas`, `rutas_ambulantes`, `agenda_ocupada`, `solicitudes_parada`, `productos_servicios`, `venta_garaje` y `mensajes_garaje`.
 
 ### Actualizar un proyecto que ya existe
-Cuando el repositorio trae cambios en `supabase/schema.sql` (por ejemplo, el módulo de fiado), volvé a ejecutar el archivo completo en el SQL Editor. Es seguro: no borra datos. Solo crea lo nuevo, actualiza las funciones y vuelve a aplicar las reglas de seguridad.
+- **Instalación nueva:** con `schema.sql` alcanza, porque ya trae todo.
+- **Proyecto existente:** ejecutá, en orden, las migraciones de `supabase/migraciones/` que todavía no aplicaste. Todas se pueden re-ejecutar sin riesgo:
+  - `001_fiado.sql`: módulo de fiado.
+  - `002_endurecer_seguridad.sql`: `search_path` fijo y RPC cerradas para quien no tiene sesión.
+- También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
 ## 3. Crear el primer usuario `admin`
 
@@ -146,6 +150,7 @@ Para instalarla como app: en Android, Chrome → menú ⋮ → **Instalar app**.
 red-vecinal-sv/
 ├── supabase/
 │   ├── schema.sql                 # Todo el backend: tablas, RLS, RPC, storage, realtime
+│   ├── migraciones/               # Cambios incrementales para proyectos ya instalados
 │   └── pruebas/                   # npm run test:db (PGlite + simulación de auth/storage)
 ├── public/                        # manifest, service worker, íconos
 ├── vercel.json
