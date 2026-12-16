@@ -18,7 +18,8 @@ Storage y Realtime).
 | **Vecino**: Comida y Diario, Barrio y Servicios, Venta de Garaje, Rutas Hoy | `/` | Cualquiera, sin crear cuenta |
 | **Mis pedidos y citas** en vivo | `/mis-pedidos` | Cualquiera |
 | **Mi cuenta**: entrar, registrarse, registrar negocio, ser repartidor o ambulante | `/cuenta` | Cualquiera |
-| **Modo Mostrador**: pedidos, inventario, agenda, números y ajustes | `/mostrador` | Dueño de un comercio aprobado |
+| **Mi Libreta de Fiado**: saldo, crédito disponible e historial | `/mis-pedidos?vista=libreta` | Vecino con cuenta |
+| **Modo Mostrador**: pedidos, inventario, agenda, **fiado**, números y ajustes | `/mostrador` | Dueño de un comercio aprobado |
 | **Modo Repartidor**: cola por pasaje | `/repartidor` | Rol `repartidor` |
 | **Mi ruta de ambulante**: solicitudes de parada en vivo | `/ambulante` | Dueño de una ruta aprobada |
 | **Panel de Coordinador** | `/admin` | Rol `admin` |
@@ -30,6 +31,11 @@ Storage y Realtime).
   - `eta_domicilio = eta_recoger + reparto` (+8 misma colonia, +12 entre etapas, +18 inter-colonia).
 - **RPC `crear_pedido_con_stock`.** Descuenta el stock de forma atómica, sin sobreventa. Usa los precios de la base de datos, aplica las reglas de envío gratis y el candado `envio_gratis_solo_local`. Calcula `costo_envio_cliente` y `subsidio_envio_comercio`, asigna `quien_reparte` y el vuelto, y genera el `codigo_retiro`.
 - **Citas sin traslapes.** La RPC `agendar_cita` usa un candado por negocio y día. Las horas ocupadas se ocultan en vivo mediante `agenda_ocupada`, una tabla pública sin datos personales.
+- **Fiado (libreta de crédito).** El comercio activa *Acepto fiado a clientes aprobados* y el vecino con cuenta pide *crédito de confianza*. El comercio aprueba con un límite y una frecuencia de pago (semanal, quincenal, mensual o libre).
+  - `crear_pedido_con_stock` acepta `metodo_pago = 'fiado'` solo si la libreta está **activa** y `saldo + total ≤ límite`. Si no, rechaza con un mensaje que dice exactamente cuánto falta.
+  - Al pagar con fiado se carga el saldo, se registra el movimiento con el desglose y, si reparte la Red, la tarifa queda en `envio_liquidable_comercio`: el repartidor nunca cobra al cliente.
+  - `registrar_movimiento_fiado` apunta **compras presenciales** (con o sin respetar el límite) y **abonos** (en efectivo o transferencia, sin bajar de $0).
+  - Si se cancela un pedido fiado, el cargo se anula solo.
 - **Imágenes comprimidas en el navegador.** Máximo 800 px, WebP (o JPEG) con calidad 0.7, antes de subirlas al bucket `imagenes-red`.
 
 ---
@@ -53,10 +59,14 @@ Storage y Realtime).
 2. Pegá todo `supabase/schema.sql` y presioná **Run**.
 
 El script crea todo esto, y se puede volver a ejecutar sin romper nada:
-- Las 14 tablas, con las 4 colonias base precargadas (sin comercios de ejemplo).
+- Las 16 tablas, con las 4 colonias base precargadas (sin comercios de ejemplo).
 - Las funciones RPC, los triggers y las políticas RLS por rol.
+- Las tablas del fiado (`cuentas_fiado` y `movimientos_fiado`): solo lectura desde la app, y todo cambio pasa por RPC.
 - El bucket público `imagenes-red`: máximo 1 MB por archivo, WebP o JPEG, y cada usuario solo escribe en su propia carpeta.
 - Realtime en `pedidos`, `comercios`, `citas`, `rutas_ambulantes`, `agenda_ocupada`, `solicitudes_parada`, `productos_servicios`, `venta_garaje` y `mensajes_garaje`.
+
+### Actualizar un proyecto que ya existe
+Cuando el repositorio trae cambios en `supabase/schema.sql` (por ejemplo, el módulo de fiado), volvé a ejecutar el archivo completo en el SQL Editor. Es seguro: no borra datos. Solo crea lo nuevo, actualiza las funciones y vuelve a aplicar las reglas de seguridad.
 
 ## 3. Crear el primer usuario `admin`
 
@@ -113,12 +123,13 @@ Para instalarla como app: en Android, Chrome → menú ⋮ → **Instalar app**.
 | Rol (`perfiles.rol`) | Puede |
 |---|---|
 | `cliente` | Pedir, agendar, solicitar paradas y chatear. Con cuenta real: publicar en garaje y registrar un negocio o una ruta |
-| `comercio` | Lo anterior + gestionar **sus** comercios, pedidos, inventario, agenda y compras en bloque |
+| `comercio` | Lo anterior + gestionar **sus** comercios, pedidos, inventario, agenda, **libretas de fiado** y compras en bloque |
 | `repartidor` | Ver y tomar **solo** pedidos `domicilio` + `repartidor_red`, y marcarlos en camino o entregados |
 | `admin` | Todo, incluyendo aprobaciones, roles y exportar compras |
 
 - **Cambios de rol y aprobaciones.** Un usuario no puede cambiar su propio `rol`, `estado` ni la aprobación de su negocio o ruta. Los triggers lo revierten, y solo el admin (vía RPC) o el SQL Editor pueden hacerlo.
 - **Pedidos y citas.** Se crean y cambian **solo** por RPC, con transiciones válidas por rol.
+- **Fiado.** El vecino solo ve sus libretas; el comercio solo las de su negocio. Nadie puede cambiar un saldo directamente.
 - **Privacidad.** Garaje muestra solo la colonia. Los chats los ven solo comprador y vendedor. La dirección del pedido la ven el negocio y el repartidor asignado.
 
 ## Seguridad y límites conocidos
@@ -149,9 +160,9 @@ red-vecinal-sv/
     │   ├── alertas.js             # Timbre, voz, wakeLock, copiar
     │   └── formato.js             # Moneda, fechas y horas de El Salvador
     ├── components/ui.jsx          # Botones, hojas, chips, subir foto, etiquetas
-    ├── vecino/                    # 4 pestañas, checkout, citas, garaje+chat, rutas, mis pedidos
+    ├── vecino/                    # 4 pestañas, checkout, citas, garaje+chat, rutas, mis pedidos, fiado
     ├── cuenta/                    # Acceso (correo/Google), roles y solicitudes
-    ├── mostrador/                 # KDS, inventario, agenda, ajustes, números, compras en bloque
+    ├── mostrador/                 # KDS, inventario, agenda, libreta de fiado, ajustes, números, compras
     ├── repartidor/                # Cola por pasaje y liquidación
     ├── ambulante/                 # Ruta en vivo y solicitudes de parada
     └── admin/                     # Aprobaciones, monitoreo y exportación
