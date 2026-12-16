@@ -1,0 +1,160 @@
+/**
+ * Contexto global: sesión (anónima o real), perfil con rol, colonias,
+ * ubicación del vecino, carrito y avisos.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { supabase, q } from '../lib/supabase.js'
+import { leerPref, guardarPref } from '../lib/prefs.js'
+import { anilloEntre } from '../lib/negocio.js'
+
+const Ctx = createContext(null)
+const CARRITO_VACIO = { comercio_id: null, items: [] }
+
+export function AppProvider({ children }) {
+  const [sesion, setSesion] = useState(null)
+  const [perfil, setPerfil] = useState(null)
+  const [listo, setListo] = useState(false)
+  const [errorSesion, setErrorSesion] = useState(null)
+  const [colonias, setColonias] = useState([])
+  const [ubicacion, setUbicacionState] = useState(() => leerPref('ubicacion', null))
+  const [verVecinas, setVerVecinasState] = useState(() => leerPref('vecinas', false))
+  const [carrito, setCarritoState] = useState(() => leerPref('carrito', CARRITO_VACIO))
+  const [toast, setToast] = useState(null)
+
+  const avisar = useCallback((mensaje, tipo = 'ok') => setToast({ mensaje, tipo, id: Date.now() }), [])
+  useEffect(() => {
+    if (!toast) return undefined
+    const t = setTimeout(() => setToast(null), toast.tipo === 'error' ? 4500 : 2800)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  const cargarPerfil = useCallback(async (uid) => {
+    if (!uid) { setPerfil(null); return null }
+    const p = await q(supabase.from('perfiles').select('*').eq('id', uid).maybeSingle())
+    setPerfil(p)
+    return p
+  }, [])
+
+  // Sesión: si no hay, se crea una anónima para que el vecino pida sin registrarse.
+  useEffect(() => {
+    let activo = true
+    async function iniciar() {
+      try {
+        const [{ data: { session } }, cols] = await Promise.all([
+          supabase.auth.getSession(),
+          q(supabase.from('colonias').select('*').order('orden')),
+        ])
+        if (!activo) return
+        setColonias(cols)
+        let s = session
+        if (!s) {
+          const { data, error } = await supabase.auth.signInAnonymously()
+          if (error) setErrorSesion('El acceso de invitados está desactivado en Supabase (Authentication → Sign In / Providers → Allow anonymous sign-ins).')
+          s = data?.session ?? null
+        }
+        if (!activo) return
+        setSesion(s)
+        if (s) await cargarPerfil(s.user.id)
+      } catch (e) {
+        setErrorSesion(e.message)
+      } finally {
+        if (activo) setListo(true)
+      }
+    }
+    iniciar()
+    const { data: sub } = supabase.auth.onAuthStateChange((_evento, s) => {
+      setSesion(s)
+      if (s) setTimeout(() => cargarPerfil(s.user.id), 0)
+      else setPerfil(null)
+    })
+    return () => { activo = false; sub.subscription.unsubscribe() }
+  }, [cargarPerfil])
+
+  // Cambios de rol en vivo (ej. el admin aprueba al repartidor)
+  const uid = sesion?.user?.id
+  useEffect(() => {
+    if (!uid) return undefined
+    const canal = supabase.channel(`perfil-${uid}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfiles', filter: `id=eq.${uid}` }, (p) => setPerfil(p.new))
+      .subscribe()
+    return () => { supabase.removeChannel(canal) }
+  }, [uid])
+
+  const esAnonimo = Boolean(sesion?.user?.is_anonymous)
+  const cuentaReal = Boolean(sesion && !esAnonimo)
+
+  const cerrarSesion = useCallback(async () => {
+    await supabase.auth.signOut()
+    setPerfil(null)
+    const { data } = await supabase.auth.signInAnonymously()
+    setSesion(data?.session ?? null)
+    if (data?.session) await cargarPerfil(data.session.user.id)
+  }, [cargarPerfil])
+
+  const setUbicacion = useCallback((u) => {
+    setUbicacionState(u)
+    guardarPref('ubicacion', u)
+    // Si hay sesión, también queda en el perfil para el historial
+    if (uid && u) supabase.from('perfiles').update({ colonia_id: u.colonia_id, pasaje: u.pasaje, casa: u.casa, referencia: u.referencia || null, nombre: u.nombre || null, telefono: u.telefono || null }).eq('id', uid).then(() => {})
+  }, [uid])
+
+  // Si el vecino inició sesión en otro teléfono, recupera su dirección del perfil
+  useEffect(() => {
+    if (!ubicacion && perfil?.colonia_id && perfil?.pasaje && perfil?.casa) {
+      const u = { colonia_id: perfil.colonia_id, pasaje: perfil.pasaje, casa: perfil.casa, referencia: perfil.referencia ?? '', nombre: perfil.nombre ?? '', telefono: perfil.telefono ?? '' }
+      setUbicacionState(u)
+      guardarPref('ubicacion', u)
+    }
+  }, [perfil, ubicacion])
+
+  const setVerVecinas = useCallback((v) => { setVerVecinasState(v); guardarPref('vecinas', v) }, [])
+
+  // ---------- carrito ----------
+  const setCarrito = useCallback((c) => { setCarritoState(c); guardarPref('carrito', c) }, [])
+  const vaciarCarrito = useCallback(() => setCarrito(CARRITO_VACIO), [setCarrito])
+
+  /** Devuelve false si el carrito es de otro comercio (la UI pregunta antes de reemplazar). */
+  const agregar = useCallback((comercio, producto, { reemplazar = false } = {}) => {
+    if (carrito.comercio_id && carrito.comercio_id !== comercio.id && carrito.items.length && !reemplazar) return false
+    const base = carrito.comercio_id === comercio.id ? carrito.items : []
+    const existe = base.find((i) => i.producto_id === producto.id)
+    if (producto.stock != null && (existe?.cantidad ?? 0) + 1 > producto.stock) {
+      avisar(`Solo quedan ${producto.stock}`, 'error')
+      return true
+    }
+    const items = existe
+      ? base.map((i) => (i.producto_id === producto.id ? { ...i, cantidad: i.cantidad + 1 } : i))
+      : [...base, { producto_id: producto.id, nombre: producto.nombre, precio: Number(producto.precio), cantidad: 1, incluye_envio_gratis: producto.incluye_envio_gratis, stock: producto.stock }]
+    setCarrito({ comercio_id: comercio.id, items })
+    return true
+  }, [carrito, setCarrito, avisar])
+
+  const cambiarCantidad = useCallback((productoId, delta) => {
+    const items = carrito.items
+      .map((i) => {
+        if (i.producto_id !== productoId) return i
+        const nueva = i.cantidad + delta
+        if (i.stock != null && nueva > i.stock) return i
+        return { ...i, cantidad: nueva }
+      })
+      .filter((i) => i.cantidad > 0)
+    setCarrito(items.length ? { ...carrito, items } : CARRITO_VACIO)
+  }, [carrito, setCarrito])
+
+  const anillo = useCallback((coloniaComercio) => anilloEntre(colonias, ubicacion?.colonia_id, coloniaComercio), [colonias, ubicacion?.colonia_id])
+  const coloniaPorId = useMemo(() => Object.fromEntries(colonias.map((c) => [c.id, c])), [colonias])
+
+  const valor = {
+    listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
+    colonias, coloniaPorId, ubicacion, setUbicacion, verVecinas, setVerVecinas, anillo,
+    carrito, setCarrito, vaciarCarrito, agregar, cambiarCantidad,
+    toast, avisar,
+  }
+  return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
+}
+
+export function useApp() {
+  const c = useContext(Ctx)
+  if (!c) throw new Error('useApp fuera de AppProvider')
+  return c
+}

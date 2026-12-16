@@ -1,0 +1,133 @@
+/**
+ * Reglas de negocio que el cliente usa para MOSTRAR estimaciones.
+ * La verdad final siempre la calcula el servidor (RPC crear_pedido_con_stock),
+ * con exactamente las mismas fórmulas.
+ */
+
+export const TARIFAS = { local: 0.35, etapa: 0.5, inter: 0.75 }
+export const MIN_REPARTO = { local: 8, etapa: 12, inter: 18 }
+export const AJUSTE_FILA = { normal: 0, fila: 10, lleno: 20 }
+
+export const SUBCATEGORIAS = {
+  tortillas: { nombre: 'Tortillas', categoria: 'comida', emoji: '🫓' },
+  pan_tarde: { nombre: 'Pan de la tarde', categoria: 'comida', emoji: '🥖' },
+  tienditas: { nombre: 'Tienditas', categoria: 'comida', emoji: '🏪' },
+  pupuserias: { nombre: 'Pupuserías', categoria: 'comida', emoji: '🫔' },
+  comida_preparada: { nombre: 'Comida preparada', categoria: 'comida', emoji: '🍲' },
+  ropa: { nombre: 'Ropa y calzado', categoria: 'servicios', emoji: '👟' },
+  barberia: { nombre: 'Barbería y cortes', categoria: 'servicios', emoji: '💈' },
+  unas: { nombre: 'Manicura y pedicura', categoria: 'servicios', emoji: '💅' },
+  costura: { nombre: 'Costura', categoria: 'servicios', emoji: '🧵' },
+  pasteles: { nombre: 'Pasteles por encargo', categoria: 'servicios', emoji: '🎂' },
+}
+
+export function anilloEntre(colonias, coloniaCliente, coloniaComercio) {
+  if (!coloniaCliente || !coloniaComercio) return null
+  if (coloniaCliente === coloniaComercio) return 'local'
+  const a = colonias.find((c) => c.id === coloniaCliente)
+  const b = colonias.find((c) => c.id === coloniaComercio)
+  if (a && b && a.grupo === b.grupo) return 'etapa'
+  return 'inter'
+}
+
+/** Minutos para tener el pedido listo en el local. */
+export function etaRecoger(comercio) {
+  return (
+    Number(comercio.tiempo_base_min ?? 10) +
+    Math.ceil(Number(comercio.pedidos_activos ?? 0) * Number(comercio.min_por_pedido ?? 2)) +
+    (AJUSTE_FILA[comercio.nivel_fila] ?? 0)
+  )
+}
+
+export function etaDomicilio(comercio, anillo) {
+  return etaRecoger(comercio) + (MIN_REPARTO[anillo] ?? 18)
+}
+
+/** ¿Aplica envío gratis? Mismo criterio que el servidor. */
+export function aplicaEnvioGratis(comercio, anillo, subtotal, hayComboGratis) {
+  const califica =
+    comercio.envio_gratis_siempre ||
+    (comercio.envio_gratis_minimo != null && subtotal >= Number(comercio.envio_gratis_minimo)) ||
+    hayComboGratis
+  return Boolean(califica && (!comercio.envio_gratis_solo_local || anillo === 'local'))
+}
+
+/** Insignia de envío gratis para mostrar en tarjetas. */
+export function insigniaEnvioGratis(comercio, productos = []) {
+  if (comercio.envio_gratis_siempre) return 'Envío gratis'
+  if (comercio.envio_gratis_minimo != null) return `Envío gratis desde $${Number(comercio.envio_gratis_minimo).toFixed(2)}`
+  if (productos.some((p) => p.activo && p.incluye_envio_gratis)) return 'Combo con envío gratis'
+  return null
+}
+
+export function calcularEnvio({ comercio, anillo, subtotal, hayComboGratis, tipoEntrega }) {
+  if (tipoEntrega !== 'domicilio') return { tarifa: 0, costoCliente: 0, subsidio: 0, gratis: false }
+  const tarifa = TARIFAS[anillo] ?? TARIFAS.inter
+  const gratis = aplicaEnvioGratis(comercio, anillo, subtotal, hayComboGratis)
+  return { tarifa, costoCliente: gratis ? 0 : tarifa, subsidio: gratis ? tarifa : 0, gratis }
+}
+
+/** Billetes típicos para "¿Con cuánto pagás?" */
+export function opcionesPagaCon(total) {
+  const billetes = [1, 5, 10, 20]
+  const opciones = new Set([Math.ceil(total * 4) / 4])
+  for (const b of billetes) if (b >= total) opciones.add(b)
+  opciones.add(Math.ceil(total / 5) * 5)
+  return [...opciones].filter((x) => x >= total).sort((a, b) => a - b).slice(0, 4)
+}
+
+export const ESTADO_TIENDA = {
+  tanda: { texto: '¡Salió tanda caliente!', clase: 'bg-comal-500 text-white', pulso: true },
+  preventa: { texto: 'Preventa mediodía', clase: 'bg-maiz-100 text-maiz-700 ring-1 ring-inset ring-maiz-300' },
+  abierto: { texto: 'Abierto', clase: 'bg-vecinal-100 text-vecinal-800' },
+  agotado: { texto: 'Agotado', clase: 'bg-stone-200 text-stone-600' },
+  cerrado: { texto: 'Cerrado', clase: 'bg-stone-800 text-stone-100' },
+}
+
+export const NIVEL_FILA = {
+  normal: { texto: 'Ritmo normal', aviso: null },
+  fila: { texto: 'Con fila (+10 min)', aviso: 'Hay fila en el local ahorita.' },
+  lleno: { texto: 'Muy lleno (+20 min)', aviso: 'El local está muy lleno.' },
+}
+
+export const ESTADO_PEDIDO = {
+  recibido: 'Recibido',
+  preparando: 'Preparando',
+  listo: 'Listo',
+  en_camino: 'En camino',
+  entregado: 'Entregado',
+  cancelado: 'Cancelado',
+}
+
+export const ESTADO_CITA = {
+  pendiente: 'Pendiente',
+  confirmada: 'Confirmada',
+  en_atencion: 'En atención',
+  completada: 'Completada',
+  cancelada: 'Cancelada',
+}
+
+export const CATEGORIAS_GARAJE = [
+  { id: 'muebles', nombre: 'Muebles', emoji: '🛋️' },
+  { id: 'hogar', nombre: 'Hogar', emoji: '🏠' },
+  { id: 'electronica', nombre: 'Electrónica', emoji: '📺' },
+  { id: 'herramientas', nombre: 'Herramientas', emoji: '🔧' },
+  { id: 'ropa', nombre: 'Ropa', emoji: '👕' },
+  { id: 'otros', nombre: 'Otros', emoji: '📦' },
+]
+
+/** Insumos frecuentes para la Central de Compras (el comercio puede escribir otros). */
+export const INSUMOS_FRECUENTES = [
+  { insumo: 'Leche (caja 12 L)', unidad: 'cajas' },
+  { insumo: 'Fardo de agua en bolsa', unidad: 'fardos' },
+  { insumo: 'Gaseosas 2.5 L (fardo)', unidad: 'fardos' },
+  { insumo: 'Harina de maíz (fardo 20 lb)', unidad: 'fardos' },
+  { insumo: 'Maíz blanco', unidad: 'quintales' },
+  { insumo: 'Aceite vegetal (caja)', unidad: 'cajas' },
+  { insumo: 'Frijol rojo', unidad: 'quintales' },
+  { insumo: 'Azúcar (fardo 20 lb)', unidad: 'fardos' },
+  { insumo: 'Empaques / bolsas para llevar', unidad: 'paquetes' },
+  { insumo: 'Platos y vasos desechables', unidad: 'paquetes' },
+  { insumo: 'Insumos de uñas (gel, acetona)', unidad: 'kits' },
+  { insumo: 'Insumos de barbería (navajas, talco)', unidad: 'kits' },
+]
