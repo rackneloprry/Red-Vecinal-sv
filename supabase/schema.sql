@@ -13,6 +13,7 @@
 --   7. Venta de garaje + mensajería interna
 --   8. Rutas ambulantes + solicitudes de parada
 --   9. Compras consolidadas
+--   9b. Fiado (libreta de crédito digital)
 --  10. Administración (aprobaciones y roles)
 --  11. Storage (bucket imagenes-red)
 --  12. Realtime
@@ -188,11 +189,15 @@ create table if not exists public.comercios (
   acepta_efectivo           boolean not null default true,
   acepta_transferencia      boolean not null default false,
   datos_transferencia       text,                            -- cuenta bancaria / Chivo / Nequi
+  acepta_fiado              boolean not null default false,  -- libreta de crédito para clientes aprobados
   -- Agenda de citas
   agenda_activa             boolean not null default false,
   created_at                timestamptz not null default now(),
   updated_at                timestamptz not null default now()
 );
+-- Migración para proyectos creados antes del módulo de fiado
+alter table public.comercios add column if not exists acepta_fiado boolean not null default false;
+
 create index if not exists comercios_colonia_idx on public.comercios (colonia_id, categoria, subcategoria) where estado_aprobacion = 'activo';
 create index if not exists comercios_owner_idx on public.comercios (owner_id);
 
@@ -264,11 +269,12 @@ create table if not exists public.pedidos (
   repartidor_nombre        text,
   subtotal                 numeric(10,2) not null,
   total                    numeric(10,2) not null,
-  metodo_pago              text not null check (metodo_pago in ('efectivo','transferencia')),
+  metodo_pago              text not null,
   paga_con                 numeric(10,2),
   vuelto                   numeric(10,2),
   comprobante_url          text,
   pago_verificado          boolean not null default false,
+  envio_liquidable_comercio numeric(10,2) not null default 0,  -- tarifa que el comercio paga al repartidor (transferencia/fiado)
   eta_minutos              int,
   eta_listo_at             timestamptz,
   eta_entrega_at           timestamptz,
@@ -282,6 +288,11 @@ create table if not exists public.pedidos (
   created_at               timestamptz not null default now(),
   constraint programado_tiene_hora check (momento = 'asap' or hora_programada is not null)
 );
+-- Migración: métodos de pago con fiado y liquidación de envío
+alter table public.pedidos add column if not exists envio_liquidable_comercio numeric(10,2) not null default 0;
+alter table public.pedidos drop constraint if exists pedidos_metodo_pago_check;
+alter table public.pedidos add constraint pedidos_metodo_pago_check check (metodo_pago in ('efectivo','transferencia','fiado'));
+
 create index if not exists pedidos_comercio_idx on public.pedidos (comercio_id, created_at desc);
 create index if not exists pedidos_cliente_idx on public.pedidos (cliente_id, created_at desc);
 create index if not exists pedidos_reparto_idx on public.pedidos (estado) where quien_reparte = 'repartidor_red';
@@ -296,6 +307,51 @@ create table if not exists public.pedido_items (
   subtotal         numeric(10,2) not null
 );
 create index if not exists pedido_items_pedido_idx on public.pedido_items (pedido_id);
+
+-- ---------------------------------------------------------------------------
+-- FIADO: tablas (se definen aquí porque crear_pedido_con_stock las usa)
+-- Las RPC del fiado están en la sección 9b.
+-- ---------------------------------------------------------------------------
+create table if not exists public.cuentas_fiado (
+  id                uuid primary key default gen_random_uuid(),
+  comercio_id       uuid not null references public.comercios(id) on delete cascade,
+  cliente_id        uuid not null references public.perfiles(id) on delete cascade,
+  -- Copia de los datos del vecino al solicitar (el comercio no puede leer perfiles ajenos)
+  cliente_nombre    text,
+  cliente_telefono  text,
+  colonia_id        text references public.colonias(id),
+  pasaje            text,
+  casa              text,
+  mensaje_cliente   text check (char_length(mensaje_cliente) <= 300),
+  limite_credito    numeric(10,2) not null default 0 check (limite_credito >= 0),
+  saldo_actual      numeric(10,2) not null default 0 check (saldo_actual >= 0),
+  estado            text not null default 'pendiente' check (estado in ('pendiente','activo','pausado','rechazado')),
+  frecuencia_pago   text not null default 'libre' check (frecuencia_pago in ('semanal','quincenal','mensual','libre')),
+  notas_comercio    text,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  constraint cuenta_unica_por_comercio unique (comercio_id, cliente_id)
+);
+create index if not exists cuentas_fiado_cliente_idx on public.cuentas_fiado (cliente_id);
+
+create table if not exists public.movimientos_fiado (
+  id                uuid primary key default gen_random_uuid(),
+  cuenta_fiado_id   uuid not null references public.cuentas_fiado(id) on delete cascade,
+  pedido_id         uuid references public.pedidos(id) on delete set null,
+  tipo              text not null check (tipo in ('cargo_pedido','cargo_manual','abono','anulacion')),
+  monto             numeric(10,2) not null check (monto > 0),
+  metodo_abono      text check (metodo_abono in ('efectivo','transferencia')),
+  descripcion       text,
+  saldo_resultante  numeric(10,2) not null,
+  registrado_por    uuid references public.perfiles(id),
+  created_at        timestamptz not null default now(),
+  constraint metodo_solo_en_abono check ((tipo = 'abono') = (metodo_abono is not null))
+);
+create index if not exists movimientos_fiado_cuenta_idx on public.movimientos_fiado (cuenta_fiado_id, created_at desc);
+
+drop trigger if exists cuentas_fiado_updated on public.cuentas_fiado;
+create trigger cuentas_fiado_updated before update on public.cuentas_fiado
+for each row execute function public.set_updated_at();
 
 -- Mantiene comercios.pedidos_activos (alimenta la ETA honesta que ven los vecinos)
 create or replace function public.recalcular_carga() returns trigger
@@ -322,7 +378,7 @@ for each row execute function public.recalcular_carga();
 -- payload = {
 --   comercio_id, tipo_entrega: 'domicilio'|'retiro', momento: 'asap'|'programado',
 --   hora_programada?, colonia_id, pasaje, casa, referencia?, cliente_nombre?,
---   cliente_telefono?, metodo_pago: 'efectivo'|'transferencia', paga_con?,
+--   cliente_telefono?, metodo_pago: 'efectivo'|'transferencia'|'fiado', paga_con?,
 --   comprobante_url?, nota?, items: [{producto_id, cantidad}]
 -- }
 -- ---------------------------------------------------------------------------
@@ -355,11 +411,14 @@ declare
   v_codigo       text;
   v_pedido       public.pedidos;
   v_lineas       jsonb := '[]'::jsonb;
+  v_cuenta       public.cuentas_fiado;
+  v_disponible   numeric;
+  v_detalle      text;
 begin
   if v_uid is null then raise exception 'Necesitás una sesión para pedir'; end if;
   if v_tipo not in ('domicilio','retiro') then raise exception 'Tipo de entrega inválido'; end if;
   if v_momento not in ('asap','programado') then raise exception 'Momento inválido'; end if;
-  if v_metodo not in ('efectivo','transferencia') then raise exception 'Método de pago inválido'; end if;
+  if v_metodo not in ('efectivo','transferencia','fiado') then raise exception 'Método de pago inválido'; end if;
   if coalesce(trim(payload ->> 'pasaje'), '') = '' or coalesce(trim(payload ->> 'casa'), '') = '' then
     raise exception 'Falta tu pasaje y número de casa';
   end if;
@@ -380,6 +439,15 @@ begin
   if v_tipo = 'retiro' and not v_com.acepta_retiro then raise exception 'Este comercio no acepta retiro en local'; end if;
   if v_metodo = 'efectivo' and not v_com.acepta_efectivo then raise exception 'Este comercio no acepta efectivo'; end if;
   if v_metodo = 'transferencia' and not v_com.acepta_transferencia then raise exception 'Este comercio no acepta transferencias'; end if;
+  if v_metodo = 'fiado' then
+    if not public.es_cuenta_real() then raise exception 'Iniciá sesión para pagar con fiado'; end if;
+    if not v_com.acepta_fiado then raise exception 'Este comercio ya no está dando fiado'; end if;
+    -- Bloquea la cuenta: dos pedidos simultáneos no pueden pasarse del límite
+    select * into v_cuenta from cuentas_fiado where comercio_id = v_com.id and cliente_id = v_uid for update;
+    if not found or v_cuenta.estado <> 'activo' then
+      raise exception 'No tenés crédito activo con %', v_com.nombre;
+    end if;
+  end if;
 
   -- Productos: bloqueo de fila + descuento atómico de stock (sin sobreventa)
   for v_item in select * from jsonb_array_elements(payload -> 'items') loop
@@ -427,6 +495,13 @@ begin
   if v_metodo = 'transferencia' and coalesce(payload ->> 'comprobante_url', '') = '' then
     raise exception 'Subí la foto del comprobante de transferencia';
   end if;
+  if v_metodo = 'fiado' then
+    v_disponible := v_cuenta.limite_credito - v_cuenta.saldo_actual;
+    if v_total > v_disponible then
+      raise exception 'Tu crédito disponible es $% y el pedido es $%. Te faltan $% (podés pagar con otro método).',
+        to_char(greatest(v_disponible, 0), 'FM999990.00'), to_char(v_total, 'FM999990.00'), to_char(v_total - greatest(v_disponible, 0), 'FM999990.00');
+    end if;
+  end if;
 
   -- ETA honesta: tiempo base + cola real + ajuste manual de fila (+ reparto)
   v_eta_recoger := v_com.tiempo_base_min
@@ -445,7 +520,7 @@ begin
     comercio_id, cliente_id, cliente_nombre, cliente_telefono, colonia_id, pasaje, casa, referencia,
     tipo_entrega, momento, hora_programada, codigo_retiro, anillo, tarifa_envio_base, costo_envio_cliente,
     subsidio_envio_comercio, quien_reparte, subtotal, total, metodo_pago, paga_con, vuelto,
-    comprobante_url, eta_minutos, eta_listo_at, eta_entrega_at, nota
+    comprobante_url, envio_liquidable_comercio, eta_minutos, eta_listo_at, eta_entrega_at, nota
   ) values (
     v_com.id, v_uid, nullif(trim(payload ->> 'cliente_nombre'), ''), nullif(trim(payload ->> 'cliente_telefono'), ''),
     v_colonia, trim(payload ->> 'pasaje'), trim(payload ->> 'casa'), nullif(trim(payload ->> 'referencia'), ''),
@@ -453,7 +528,10 @@ begin
     v_subsidio, v_quien, v_subtotal, v_total, v_metodo,
     case when v_metodo = 'efectivo' then v_paga_con end,
     case when v_metodo = 'efectivo' and v_paga_con is not null then v_paga_con - v_total end,
-    nullif(payload ->> 'comprobante_url', ''), v_eta, v_listo_at,
+    case when v_metodo = 'transferencia' then nullif(payload ->> 'comprobante_url', '') end,
+    -- Si el cliente no paga en efectivo al repartidor, el comercio le liquida la tarifa
+    case when v_quien = 'repartidor_red' and v_metodo in ('transferencia','fiado') then v_tarifa else 0 end,
+    v_eta, v_listo_at,
     case when v_tipo = 'domicilio' then v_listo_at + make_interval(mins => minutos_reparto(v_anillo)) else v_listo_at end,
     nullif(trim(payload ->> 'nota'), '')
   ) returning * into v_pedido;
@@ -462,6 +540,18 @@ begin
   select v_pedido.id, (l ->> 'producto_id')::uuid, l ->> 'nombre', (l ->> 'precio')::numeric,
          (l ->> 'cantidad')::int, (l ->> 'precio')::numeric * (l ->> 'cantidad')::int
   from jsonb_array_elements(v_lineas) l;
+
+  -- Fiado: carga el total a la libreta con el desglose del pedido
+  if v_metodo = 'fiado' then
+    select string_agg((l ->> 'cantidad') || '× ' || (l ->> 'nombre'), ', ') into v_detalle from jsonb_array_elements(v_lineas) l;
+    update cuentas_fiado set saldo_actual = saldo_actual + v_total where id = v_cuenta.id
+      returning * into v_cuenta;
+    insert into movimientos_fiado (cuenta_fiado_id, pedido_id, tipo, monto, descripcion, saldo_resultante, registrado_por)
+    values (v_cuenta.id, v_pedido.id, 'cargo_pedido', v_total,
+            'Pedido #' || v_codigo || ': ' || v_detalle ||
+            case when v_costo > 0 then ' + envío $' || to_char(v_costo, 'FM990.00') else '' end,
+            v_cuenta.saldo_actual, v_uid);
+  end if;
 
   -- Guarda la dirección en el perfil para autocompletar la próxima vez
   update perfiles set colonia_id = v_colonia, pasaje = trim(payload ->> 'pasaje'), casa = trim(payload ->> 'casa'),
@@ -485,6 +575,8 @@ declare
   v_admin   boolean := public.es_admin();
   v_rep     boolean;
   v_ok      boolean := false;
+  v_cuenta_id uuid;
+  v_saldo   numeric;
 begin
   select * into v_p from pedidos where id = p_pedido for update;
   if not found then raise exception 'Pedido no encontrado'; end if;
@@ -511,6 +603,16 @@ begin
     update productos_servicios ps set stock = ps.stock + i.cantidad
       from pedido_items i
      where i.pedido_id = v_p.id and i.producto_id = ps.id and ps.stock is not null;
+    -- Si era fiado, se anula el cargo en la libreta
+    if v_p.metodo_pago = 'fiado' then
+      update cuentas_fiado set saldo_actual = greatest(saldo_actual - v_p.total, 0)
+       where comercio_id = v_p.comercio_id and cliente_id = v_p.cliente_id
+      returning id, saldo_actual into v_cuenta_id, v_saldo;
+      if v_cuenta_id is not null then
+        insert into movimientos_fiado (cuenta_fiado_id, pedido_id, tipo, monto, descripcion, saldo_resultante, registrado_por)
+        values (v_cuenta_id, v_p.id, 'anulacion', v_p.total, 'Pedido #' || v_p.codigo_retiro || ' cancelado: se anula el cargo', v_saldo, v_uid);
+      end if;
+    end if;
   end if;
 
   update pedidos set
@@ -881,6 +983,117 @@ begin
 end $$;
 
 -- =============================================================================
+-- 9b. FIADO (libreta de crédito digital)
+-- Las cuentas y movimientos se crean y cambian SOLO por estas RPC.
+-- =============================================================================
+
+-- El vecino (con cuenta iniciada) pide crédito de confianza a un comercio
+create or replace function public.solicitar_fiado(p_comercio uuid, p_mensaje text default null)
+returns public.cuentas_fiado
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_per  public.perfiles;
+  v_com  public.comercios;
+  v_c    public.cuentas_fiado;
+begin
+  if not public.es_cuenta_real() then raise exception 'Iniciá sesión para solicitar crédito'; end if;
+  select * into v_com from comercios where id = p_comercio;
+  if not found or v_com.estado_aprobacion <> 'activo' or not v_com.acepta_fiado then
+    raise exception 'Este comercio no está dando fiado';
+  end if;
+  if v_com.owner_id = v_uid then raise exception 'No podés pedirte fiado a vos mismo'; end if;
+  select * into v_per from perfiles where id = v_uid;
+
+  select * into v_c from cuentas_fiado where comercio_id = p_comercio and cliente_id = v_uid for update;
+  if found then
+    if v_c.estado = 'rechazado' and v_c.updated_at < now() - interval '7 days' then
+      update cuentas_fiado set estado = 'pendiente', mensaje_cliente = nullif(trim(p_mensaje), '')
+       where id = v_c.id returning * into v_c;
+      return v_c;
+    end if;
+    raise exception '%', case v_c.estado
+      when 'pendiente' then 'Tu solicitud ya está en revisión'
+      when 'rechazado' then 'Tu solicitud fue rechazada. Podés volver a intentarlo en unos días.'
+      else 'Ya tenés una libreta con este comercio' end;
+  end if;
+
+  insert into cuentas_fiado (comercio_id, cliente_id, cliente_nombre, cliente_telefono, colonia_id, pasaje, casa, mensaje_cliente)
+  values (p_comercio, v_uid, v_per.nombre, v_per.telefono, v_per.colonia_id, v_per.pasaje, v_per.casa, nullif(trim(p_mensaje), ''))
+  returning * into v_c;
+  return v_c;
+end $$;
+
+-- El comercio aprueba, rechaza, pausa, reactiva o cambia el límite
+create or replace function public.gestionar_cuenta_fiado(
+  p_cuenta uuid, p_estado text, p_limite numeric default null, p_frecuencia text default null, p_notas text default null)
+returns public.cuentas_fiado
+language plpgsql security definer set search_path = public as $$
+declare v_c public.cuentas_fiado;
+begin
+  select * into v_c from cuentas_fiado where id = p_cuenta for update;
+  if not found then raise exception 'Cuenta no encontrada'; end if;
+  if not (public.es_admin() or exists (select 1 from comercios where id = v_c.comercio_id and owner_id = auth.uid())) then
+    raise exception 'Sin permiso';
+  end if;
+  if p_estado not in ('activo','pausado','rechazado') then raise exception 'Estado inválido'; end if;
+  if p_estado = 'rechazado' and v_c.estado <> 'pendiente' then raise exception 'Solo se rechazan solicitudes pendientes. Usá Pausar.'; end if;
+  if p_estado = 'activo' and coalesce(p_limite, v_c.limite_credito) <= 0 then raise exception 'Asigná un límite de crédito mayor a $0'; end if;
+  if p_limite is not null and p_limite < 0 then raise exception 'Límite inválido'; end if;
+
+  update cuentas_fiado set
+    estado = p_estado,
+    limite_credito = coalesce(p_limite, limite_credito),
+    frecuencia_pago = coalesce(nullif(p_frecuencia, ''), frecuencia_pago),
+    notas_comercio = coalesce(p_notas, notas_comercio)
+  where id = p_cuenta returning * into v_c;
+  return v_c;
+end $$;
+
+-- Cargo manual (compra presencial) o abono, en una sola transacción
+create or replace function public.registrar_movimiento_fiado(
+  p_cuenta uuid, p_tipo text, p_monto numeric, p_metodo text default null,
+  p_descripcion text default null, p_validar_limite boolean default true)
+returns public.movimientos_fiado
+language plpgsql security definer set search_path = public as $$
+declare
+  v_c       public.cuentas_fiado;
+  v_monto   numeric := round(p_monto, 2);
+  v_desc    text := nullif(trim(p_descripcion), '');
+  v_m       public.movimientos_fiado;
+begin
+  if p_tipo not in ('cargo_manual','abono') then raise exception 'Tipo de movimiento inválido'; end if;
+  if v_monto is null or v_monto <= 0 then raise exception 'El monto debe ser mayor a $0'; end if;
+
+  select * into v_c from cuentas_fiado where id = p_cuenta for update;
+  if not found then raise exception 'Cuenta no encontrada'; end if;
+  if not (public.es_admin() or exists (select 1 from comercios where id = v_c.comercio_id and owner_id = auth.uid())) then
+    raise exception 'Sin permiso';
+  end if;
+
+  if p_tipo = 'cargo_manual' then
+    if v_c.estado <> 'activo' then raise exception 'La libreta no está activa'; end if;
+    if p_validar_limite and v_c.saldo_actual + v_monto > v_c.limite_credito then
+      raise exception 'Supera el límite: disponible $%', to_char(v_c.limite_credito - v_c.saldo_actual, 'FM999990.00');
+    end if;
+    update cuentas_fiado set saldo_actual = saldo_actual + v_monto where id = v_c.id returning * into v_c;
+  else
+    if coalesce(p_metodo, '') not in ('efectivo','transferencia') then raise exception 'Indicá si el abono fue en efectivo o transferencia'; end if;
+    if v_c.saldo_actual <= 0 then raise exception 'Esta libreta no tiene saldo pendiente'; end if;
+    if v_monto > v_c.saldo_actual then
+      v_desc := coalesce(v_desc || ' · ', '') || 'Ajustado al saldo (entregó $' || to_char(v_monto, 'FM999990.00') || ')';
+      v_monto := v_c.saldo_actual;
+    end if;
+    update cuentas_fiado set saldo_actual = saldo_actual - v_monto where id = v_c.id returning * into v_c;
+  end if;
+
+  insert into movimientos_fiado (cuenta_fiado_id, tipo, monto, metodo_abono, descripcion, saldo_resultante, registrado_por)
+  values (v_c.id, p_tipo, v_monto, case when p_tipo = 'abono' then p_metodo end, v_desc, v_c.saldo_actual, auth.uid())
+  returning * into v_m;
+  return v_m;
+end $$;
+
+-- =============================================================================
 -- 10. ADMINISTRACIÓN
 -- =============================================================================
 create or replace function public.admin_estado_comercio(p_comercio uuid, p_estado text) returns public.comercios
@@ -949,6 +1162,8 @@ alter table public.mensajes_garaje          enable row level security;
 alter table public.rutas_ambulantes         enable row level security;
 alter table public.solicitudes_parada       enable row level security;
 alter table public.compras_consolidadas     enable row level security;
+alter table public.cuentas_fiado            enable row level security;
+alter table public.movimientos_fiado        enable row level security;
 
 -- Limpia políticas previas para poder re-ejecutar el script
 do $$
@@ -956,7 +1171,8 @@ declare r record;
 begin
   for r in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in (
     'colonias','perfiles','comercios','productos_servicios','pedidos','pedido_items','disponibilidad_servicios',
-    'citas','agenda_ocupada','venta_garaje','mensajes_garaje','rutas_ambulantes','solicitudes_parada','compras_consolidadas')
+    'citas','agenda_ocupada','venta_garaje','mensajes_garaje','rutas_ambulantes','solicitudes_parada','compras_consolidadas',
+    'cuentas_fiado','movimientos_fiado')
   loop
     execute format('drop policy %I on public.%I', r.policyname, r.tablename);
   end loop;
@@ -1061,9 +1277,22 @@ create policy compras_borrar on public.compras_consolidadas for delete
   using ((public.es_dueno_comercio(comercio_id) and estado = 'pendiente') or public.es_admin());
 create policy compras_editar on public.compras_consolidadas for update using (public.es_admin());
 
+-- Fiado: solo lectura desde el cliente (todo cambio pasa por RPC).
+-- El vecino ve solo sus libretas; el comercio solo las de su negocio.
+create policy fiado_cuentas_leer on public.cuentas_fiado for select
+  using (cliente_id = auth.uid() or public.es_dueno_comercio(comercio_id) or public.es_admin());
+create policy fiado_movimientos_leer on public.movimientos_fiado for select
+  using (exists (select 1 from public.cuentas_fiado c where c.id = cuenta_fiado_id));
+
 -- Permisos de ejecución de RPC solo para sesiones (anónimas o reales)
 revoke execute on function public.crear_pedido_con_stock(jsonb) from anon, public;
 revoke execute on function public.agendar_cita(jsonb) from anon, public;
+revoke execute on function public.solicitar_fiado(uuid, text) from anon, public;
+revoke execute on function public.gestionar_cuenta_fiado(uuid, text, numeric, text, text) from anon, public;
+revoke execute on function public.registrar_movimiento_fiado(uuid, text, numeric, text, text, boolean) from anon, public;
+grant execute on function public.solicitar_fiado(uuid, text) to authenticated;
+grant execute on function public.gestionar_cuenta_fiado(uuid, text, numeric, text, text) to authenticated;
+grant execute on function public.registrar_movimiento_fiado(uuid, text, numeric, text, text, boolean) to authenticated;
 grant execute on function public.crear_pedido_con_stock(jsonb) to authenticated;
 grant execute on function public.agendar_cita(jsonb) to authenticated;
 
@@ -1091,7 +1320,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['pedidos','comercios','citas','agenda_ocupada','rutas_ambulantes','solicitudes_parada',
-                           'productos_servicios','venta_garaje','mensajes_garaje'] loop
+                           'productos_servicios','venta_garaje','mensajes_garaje','cuentas_fiado','movimientos_fiado'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

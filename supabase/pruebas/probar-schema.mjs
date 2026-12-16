@@ -121,4 +121,36 @@ console.log('✔ admin_perfiles (sin anónimos):', (await como(U.admin, 'select 
 // Storage
 await como(U.cli, `insert into storage.objects(bucket_id,name) values ('imagenes-red',$1)`, [`${U.cli}/comprobantes/a.webp`])
 await falla('subir a carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('imagenes-red',$1)`, [`${U.dueno}/x.webp`])
+
+// ---------------- FIADO ----------------
+const pedirFiado = (uid, extra) => como(uid, `select * from crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo_entrega: 'domicilio', colonia_id: 'c10-1', pasaje: 'Pasaje 4', casa: '9', metodo_pago: 'fiado', items: [{ producto_id: p2, cantidad: 1 }], ...extra })])
+await falla('solicitar fiado si el comercio no lo acepta', U.rep, `select solicitar_fiado($1, 'hola')`, [com])
+await como(U.dueno, `update comercios set acepta_fiado = true where id = $1`, [com])
+await falla('invitado anónimo solicita fiado', U.cli, `select solicitar_fiado($1)`, [com])
+const cuenta = (await como(U.rep, `select * from solicitar_fiado($1, 'Soy vecino del Pasaje 4')`, [com])).rows[0]
+console.log('✔ solicitud fiado:', cuenta.estado, '| vecino ve su libreta:', (await como(U.rep, 'select count(*)::int n from cuentas_fiado')).rows[0].n, '| otro ve:', (await como(U.otro, 'select count(*)::int n from cuentas_fiado')).rows[0].n, '| dueño ve:', (await como(U.dueno, 'select count(*)::int n from cuentas_fiado')).rows[0].n)
+await falla('solicitud duplicada', U.rep, `select solicitar_fiado($1)`, [com])
+await falla('pedir al fiado con solicitud pendiente', U.rep, 'select crear_pedido_con_stock($1::jsonb)', [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P4', casa: '9', metodo_pago: 'fiado', items: [{ producto_id: p2, cantidad: 1 }] })])
+await falla('vecino se aprueba solo', U.rep, `select gestionar_cuenta_fiado($1, 'activo', 100)`, [cuenta.id])
+await como(U.rep, `update cuentas_fiado set estado = 'activo', limite_credito = 999 where id = $1`, [cuenta.id])
+console.log((await db.query(`select estado from cuentas_fiado where id='${cuenta.id}'`)).rows[0].estado === 'pendiente' ? '✔' : '✘', 'update directo del vecino ignorado')
+await como(U.dueno, `select gestionar_cuenta_fiado($1, 'activo', 5, 'semanal', 'Cliente de años')`, [cuenta.id])
+let pf = (await pedirFiado(U.rep)).rows[0]
+let cf = (await db.query(`select saldo_actual, limite_credito from cuentas_fiado where id='${cuenta.id}'`)).rows[0]
+console.log('✔ pedido fiado:', { total: pf.total, metodo: pf.metodo_pago, quien: pf.quien_reparte, liquidable: pf.envio_liquidable_comercio, vuelto: pf.vuelto, saldo: cf.saldo_actual, limite: cf.limite_credito })
+console.log('  movimiento:', (await como(U.rep, 'select tipo, monto, descripcion, saldo_resultante from movimientos_fiado')).rows[0])
+await falla('pedido que supera el crédito', U.rep, 'select crear_pedido_con_stock($1::jsonb)', [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P4', casa: '9', metodo_pago: 'fiado', items: [{ producto_id: p2, cantidad: 1 }] })])
+await como(U.dueno, `select registrar_movimiento_fiado($1, 'cargo_manual', 1, null, '1 bolsa de pan dulce')`, [cuenta.id])
+await falla('cargo manual que supera el límite', U.dueno, `select registrar_movimiento_fiado($1, 'cargo_manual', 1, null, 'x')`, [cuenta.id])
+await falla('abono sin método', U.dueno, `select registrar_movimiento_fiado($1, 'abono', 2)`, [cuenta.id])
+await falla('vecino registra su propio abono', U.rep, `select registrar_movimiento_fiado($1, 'abono', 5, 'efectivo')`, [cuenta.id])
+const ab = (await como(U.dueno, `select * from registrar_movimiento_fiado($1, 'abono', 10, 'efectivo', 'Pagó la semana')`, [cuenta.id])).rows[0]
+console.log('✔ abono mayor al saldo se ajusta:', { monto: ab.monto, saldo: ab.saldo_resultante, desc: ab.descripcion })
+pf = (await pedirFiado(U.rep)).rows[0]
+await como(U.dueno, `select actualizar_estado_pedido($1, 'cancelado', 'Se agotó')`, [pf.id])
+console.log('✔ cancelar pedido fiado anula el cargo:', (await db.query(`select saldo_actual from cuentas_fiado where id='${cuenta.id}'`)).rows[0].saldo_actual,
+  '|', (await db.query(`select string_agg(tipo, ' → ' order by created_at) t from movimientos_fiado`)).rows[0].t)
+await como(U.dueno, `select gestionar_cuenta_fiado($1, 'pausado')`, [cuenta.id])
+await falla('pedido fiado con libreta pausada', U.rep, 'select crear_pedido_con_stock($1::jsonb)', [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P4', casa: '9', metodo_pago: 'fiado', items: [{ producto_id: p2, cantidad: 1 }] })])
+await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)
