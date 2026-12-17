@@ -95,7 +95,7 @@ function Rutas() {
   return (
     <div className="space-y-3">
       <ErrorCaja error={lista.error} onReintentar={lista.recargar} />
-      {lista.cargando && !lista.data ? <Cargando /> : lista.data?.length === 0 ? <Vacio icono={Route} titulo="Sin rutas registradas" /> : lista.data.map((r) => (
+      {lista.cargando && !lista.data ? <Cargando /> : lista.data?.length === 0 ? <Vacio icono={Route} titulo="Sin vendedores ambulantes registrados" /> : lista.data.map((r) => (
         <article key={r.id} className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
           <div className="flex items-start justify-between gap-2">
             <div><p className="font-bold">{r.nombre} · {r.oficio}</p><p className="text-xs text-stone-500">{r.colonias.map((c) => coloniaPorId[c]?.corto).join(', ')} · {r.hora_inicio.slice(0, 5)}-{r.hora_fin.slice(0, 5)}</p></div>
@@ -304,7 +304,7 @@ function Anuncios() {
 export default function AdminApp() {
   const [vista, setVista] = useState('comercios')
   const VISTAS = [
-    { id: 'comercios', n: 'Comercios', i: Store }, { id: 'personas', n: 'Personas', i: Users }, { id: 'rutas', n: 'Rutas', i: Route },
+    { id: 'comercios', n: 'Comercios', i: Store }, { id: 'personas', n: 'Personas', i: Users }, { id: 'rutas', n: 'Ambulantes', i: Route },
     { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },
     { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },

@@ -5,7 +5,7 @@
  *   /cuenta        Acceso, roles y registros
  *   /mostrador     Comercio (KDS)
  *   /repartidor    Repartidor de la Red
- *   /ambulante     Ruta del ambulante
+ *   /ambulante     Vendedor ambulante
  *   /proveedor     Proveedor (solicitudes de tiendas, demanda, ofertas)
  *   /anunciante    Anunciante (avisos para las colonias)
  *   /censo         Censista: registrar negocios en persona

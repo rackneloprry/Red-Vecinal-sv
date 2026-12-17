@@ -146,7 +146,7 @@ export default function Bienvenida() {
             <li className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-maiz-300" /> Tiempo de espera real antes de salir de tu casa</li>
             <li className="flex items-center gap-2"><Truck className="h-4 w-4 shrink-0 text-maiz-300" /> Envíos desde 35 centavos con repartidores locales</li>
             <li className="flex items-center gap-2"><Scissors className="h-4 w-4 shrink-0 text-maiz-300" /> Reservá turno en barberías, salones y más</li>
-            <li className="flex items-center gap-2"><HeartHandshake className="h-4 w-4 shrink-0 text-maiz-300" /> Venta de garaje y rutas de comerciantes ambulantes</li>
+            <li className="flex items-center gap-2"><HeartHandshake className="h-4 w-4 shrink-0 text-maiz-300" /> Venta de garaje y vendedores ambulantes</li>
             <li className="flex items-center gap-2"><Store className="h-4 w-4 shrink-0 text-maiz-300" /> ¿Tenés negocio? Comprá al por mayor a proveedores de la zona</li>
           </ul>
         </div>

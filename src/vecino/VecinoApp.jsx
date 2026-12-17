@@ -23,7 +23,7 @@ const PESTANAS = [
   { id: 'comida', nombre: 'Comida', largo: 'Comida y Diario', icono: UtensilsCrossed },
   { id: 'servicios', nombre: 'Servicios', largo: 'Barrio y Servicios', icono: Scissors },
   { id: 'garaje', nombre: 'Garaje', largo: 'Venta de Garaje', icono: Tag },
-  { id: 'rutas', nombre: 'Rutas Hoy', largo: 'Rutas Hoy', icono: Route },
+  { id: 'rutas', nombre: 'Ambulantes', largo: 'Vendedores ambulantes', icono: Route },
 ]
 
 /** Catálogo de comercios activos y sus productos, en vivo. */

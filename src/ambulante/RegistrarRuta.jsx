@@ -35,7 +35,7 @@ export default function RegistrarRuta({ onCerrar, onListo }) {
   }
 
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo="Registrar mi ruta"
+    <Hoja abierta onCerrar={onCerrar} titulo="Registrarme como vendedor ambulante"
       pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Route className="h-5 w-5" /> Enviar a revisión</Boton>}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2">

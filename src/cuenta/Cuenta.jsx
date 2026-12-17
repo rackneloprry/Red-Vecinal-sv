@@ -187,8 +187,8 @@ function Accesos() {
       {comercios.filter((c) => c.estado_aprobacion === 'reclamo_revision').map((c) => <Pendiente key={c.id} texto={`Reclamaste “${c.nombre}”. El coordinador está verificando tus datos.`} />)}
       {['repartidor', 'admin'].includes(perfil?.rol) && perfil?.estado === 'activo' && <Fila to="/repartidor" icono={Bike} titulo="Modo Repartidor" texto="Entregas por pasaje en tiempo real" color="bg-violet-600 text-white" />}
       {perfil?.solicitud_rol === 'repartidor' && <Pendiente texto="Tu solicitud de repartidor está en revisión." />}
-      {rutas.some((r) => r.estado_aprobacion === 'activo') && <Fila to="/ambulante" icono={Route} titulo="Mi ruta de ambulante" texto="Activá tu ruta y recibí solicitudes de parada" color="bg-sky-600 text-white" />}
-      {rutas.filter((r) => r.estado_aprobacion !== 'activo').map((r) => <Pendiente key={r.id} texto={`Ruta “${r.nombre}”: ${r.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausada'}.`} />)}
+      {rutas.some((r) => r.estado_aprobacion === 'activo') && <Fila to="/ambulante" icono={Route} titulo="Modo Vendedor ambulante" texto="Avisá que vas pasando y recibí solicitudes de parada" color="bg-sky-600 text-white" />}
+      {rutas.filter((r) => r.estado_aprobacion !== 'activo').map((r) => <Pendiente key={r.id} texto={`Vendedor ambulante “${r.nombre}”: ${r.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausada'}.`} />)}
       {proveedores.some((p) => p.estado_aprobacion === 'activo') && <Fila to="/proveedor" icono={Truck} titulo="Modo Proveedor" texto="Solicitudes de tiendas, demanda de tu zona y ofertas" color="bg-sky-900 text-white" />}
       {proveedores.filter((p) => p.estado_aprobacion !== 'activo').map((p) => <Pendiente key={p.id} texto={`Proveedor “${p.nombre}”: ${p.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausado'}.`} />)}
       {anunciantes.some((a) => a.estado_aprobacion === 'activo') && <Fila to="/anunciante" icono={Megaphone} titulo="Mis avisos" texto={anunciantesActivos ? 'Publicá avisos para las colonias' : 'Avisos en pausa en la Red'} color="bg-fuchsia-700 text-white" />}
@@ -199,7 +199,7 @@ function Accesos() {
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('comercio')}><Store className="h-5 w-5 text-vecinal-700" /> Registrar mi negocio</Boton>
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('reclamar')}><KeyRound className="h-5 w-5 text-amber-600" /> Tengo un código de mi negocio</Boton>
         {perfil?.rol === 'cliente' && !perfil?.solicitud_rol && <Boton variante="contorno" className="justify-start" onClick={pedirRepartidor}><Bike className="h-5 w-5 text-violet-600" /> Quiero ser repartidor del barrio</Boton>}
-        <Boton variante="contorno" className="justify-start" onClick={() => setForm('ruta')}><Route className="h-5 w-5 text-sky-600" /> Registrar mi ruta de ambulante</Boton>
+        <Boton variante="contorno" className="justify-start" onClick={() => setForm('ruta')}><Route className="h-5 w-5 text-sky-600" /> Soy vendedor ambulante</Boton>
         {proveedores.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('proveedor')}><Truck className="h-5 w-5 text-sky-900" /> Vendo al por mayor a tiendas</Boton>}
         {anunciantesActivos && anunciantes.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('anunciante')}><Megaphone className="h-5 w-5 text-fuchsia-700" /> Quiero anunciar en las colonias</Boton>}
       </div>

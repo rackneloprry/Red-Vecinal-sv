@@ -1,7 +1,7 @@
 {
   "name": "Red Vecinal — Consumo local primero",
   "short_name": "Red Vecinal",
-  "description": "Tortillas, pupusas, servicios, venta de garaje y rutas de ambulantes de tu colonia.",
+  "description": "Tortillas, pupusas, servicios, venta de garaje y vendedores ambulantes de tu colonia.",
   "lang": "es-SV",
   "start_url": "/",
   "scope": "/",

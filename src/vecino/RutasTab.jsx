@@ -1,5 +1,5 @@
 /**
- * Pestaña 4: Rutas Hoy. Ambulantes verificados con horario, paradas, aval y
+ * Pestaña 4: Vendedores ambulantes. Ambulantes verificados con horario, paradas, aval y
  * "Solicitar parada en mi pasaje" (el ambulante lo recibe en vivo).
  */
 import { useMemo, useState } from 'react'
@@ -109,7 +109,7 @@ export default function RutasTab({ busqueda }) {
   return (
     <section className="space-y-3">
       <div>
-        <h1 className="text-xl font-extrabold text-stone-900">Rutas Hoy</h1>
+        <h1 className="text-xl font-extrabold text-stone-900">Vendedores ambulantes</h1>
         <p className="text-sm text-stone-500">Oficios y vendedores que pasan por tu colonia, avalados por vecinos de confianza.</p>
       </div>
       <AvisosColonia />
