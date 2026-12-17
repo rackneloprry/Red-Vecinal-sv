@@ -3263,6 +3263,8 @@ begin
   delete from comercios where es_demo;                                          get diagnostics n = row_count; r := r || jsonb_build_object('comercios', n);
   return r;
 end $$;
+-- Las funciones de trigger no se llaman por RPC (los triggers igual se disparan)
+revoke execute on function public.proteger_es_demo(), public.sincronizar_subcategoria(), public.subcategoria_principal() from public, anon, authenticated;
 revoke execute on function public.limpiar_datos_demo() from anon, public;
 grant execute on function public.limpiar_datos_demo() to authenticated;
 
