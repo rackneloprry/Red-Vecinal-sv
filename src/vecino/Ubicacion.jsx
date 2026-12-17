@@ -72,7 +72,7 @@ export default function Bienvenida() {
         <div className="mb-6 text-white">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25"><Home className="h-7 w-7" /></div>
           <h1 className="text-3xl font-extrabold tracking-tight">Red Vecinal</h1>
-          <p className="mt-1 text-vecinal-100">Lo que necesitás, a la vuelta del pasaje.</p>
+          <p className="mt-1 text-vecinal-100">Lo que necesitás, a la vuelta de la esquina.</p>
           <ul className="mt-5 space-y-2 text-sm text-vecinal-50">
             <li className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-maiz-300" /> Tiempo de espera real antes de salir de tu casa</li>
             <li className="flex items-center gap-2"><Truck className="h-4 w-4 shrink-0 text-maiz-300" /> Envíos desde $0.35 con repartidores locales</li>
