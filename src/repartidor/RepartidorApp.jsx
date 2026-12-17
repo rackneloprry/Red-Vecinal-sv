@@ -2,15 +2,14 @@
  * Modo Repartidor Local: cola en vivo SOLO de pedidos a domicilio que reparte
  * la Red, agrupados por pasaje, con cobro/vuelto claro y resumen del día.
  */
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Bike, MapPin, Banknote, Smartphone, Gift, CheckCircle2, Hand, Power, Volume2, Store, Undo2 } from 'lucide-react'
+import { ArrowLeft, Bike, MapPin, Banknote, Smartphone, Gift, CheckCircle2, Hand, Store, Undo2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, hora, haceCuanto, hoyLocal, localAIso, minutosHasta, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { ESTADO_PEDIDO, envioLiquidable } from '../lib/negocio.js'
-import { desbloquearAudio, sonarTimbre, mantenerPantalla } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, cx } from '../components/ui.jsx'
 
 function Tarjeta({ p, mio, coloniaPorId, onAccion }) {
@@ -68,16 +67,12 @@ export default function RepartidorApp() {
   const uid = sesion.user.id
   useReloj(30000)
   const [vista, setVista] = useState('disponibles')
-  const [sonido, setSonido] = useState(false)
-  const sonidoRef = useRef(false)
-  sonidoRef.current = sonido
 
   const cola = useConsulta(
     () => q(supabase.from('pedidos').select('*, comercios(nombre, pasaje, casa, colonia_id), pedido_items(cantidad)')
       .eq('quien_reparte', 'repartidor_red').eq('tipo_entrega', 'domicilio').not('estado', 'in', '(entregado,cancelado)').order('created_at')),
     [], {
       tablas: [{ tabla: 'pedidos', filtro: 'quien_reparte=eq.repartidor_red' }],
-      onCambio: (p) => { if (sonidoRef.current && (p.eventType === 'INSERT' || (p.new?.estado === 'listo' && p.new?.repartidor_id === uid))) sonarTimbre(2) },
     },
   )
   const desde = localAIso(hoyLocal(), '00:00')
@@ -127,9 +122,6 @@ export default function RepartidorApp() {
           <Link to="/cuenta" className="rounded-full p-2 hover:bg-white/10" aria-label="Volver"><ArrowLeft className="h-5 w-5" /></Link>
           <div className="flex-1"><p className="text-[11px] uppercase tracking-wider text-violet-200">Modo Repartidor</p><p className="font-bold">Entregas del barrio</p></div>
         </div>
-        {!sonido ? (
-          <button type="button" onClick={async () => { await desbloquearAudio(); await mantenerPantalla(true); setSonido(true); sonarTimbre(1) }} className="flex w-full items-center justify-center gap-2 bg-violet-600 py-3 font-bold"><Power className="h-5 w-5" /> Empezar turno con sonido</button>
-        ) : <p className="flex items-center justify-center gap-1.5 bg-violet-700 py-2 text-xs font-semibold"><Volume2 className="h-4 w-4" /> Te avisamos con sonido cuando haya entregas</p>}
       </header>
       <main className="space-y-3 px-4 py-4 pb-12">
         <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'disponibles', nombre: 'Disponibles', cuenta: disponibles.length }, { id: 'mias', nombre: 'Mis entregas', cuenta: mias.length }, { id: 'resumen', nombre: 'Hoy' }]} />
