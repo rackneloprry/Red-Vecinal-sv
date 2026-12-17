@@ -6,6 +6,7 @@ import { Flame, UtensilsCrossed, Gift } from 'lucide-react'
 import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
+import AvisosColonia from './AvisosColonia.jsx'
 import { Chips, Vacio, Interruptor } from '../components/ui.jsx'
 import { SUBCATEGORIAS, insigniaEnvioGratis } from '../lib/negocio.js'
 
@@ -34,6 +35,7 @@ export default function ComidaTab({ catalogo, busqueda }) {
         <h1 className="text-xl font-extrabold text-stone-900">Comida y Diario</h1>
         <p className="text-sm text-stone-500">Con el tiempo de espera real de cada negocio.</p>
       </div>
+      <AvisosColonia />
       <Chips opciones={SUBS} valor={sub} onChange={setSub} />
       <Interruptor id="gratis" activo={soloGratis} onChange={setSoloGratis} etiqueta={<span className="flex items-center gap-1"><Gift className="h-4 w-4 text-fuchsia-600" /> Solo con envío gratis</span>} />
       {tandas.length > 0 && (

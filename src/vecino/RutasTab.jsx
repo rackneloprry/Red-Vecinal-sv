@@ -9,6 +9,7 @@ import { supabase, q } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo } from './VecinoApp.jsx'
+import AvisosColonia from './AvisosColonia.jsx'
 import { horaTexto, DIAS_CORTOS, diaSemanaLocal, minutosAhoraLocal, haceCuanto } from '../lib/formato.js'
 import { Vacio, Boton, Hoja, EtiquetaProximidad, Cargando, ErrorCaja, inputClase, cx } from '../components/ui.jsx'
 
@@ -111,6 +112,7 @@ export default function RutasTab({ busqueda }) {
         <h1 className="text-xl font-extrabold text-stone-900">Rutas Hoy</h1>
         <p className="text-sm text-stone-500">Oficios y vendedores que pasan por tu colonia, avalados por vecinos de confianza.</p>
       </div>
+      <AvisosColonia />
       <AvisoRespaldo visible={respaldo} que="rutas registradas" />
       <ErrorCaja error={rutas.error} onReintentar={rutas.recargar} />
       {rutas.cargando && !rutas.data ? <Cargando /> : lista.length === 0 ? <Vacio icono={Route} titulo="Todavía no hay rutas registradas" texto="¿Conocés un zapatero o vendedor de confianza? Invitalo a registrarse desde “Mi cuenta”." /> : (

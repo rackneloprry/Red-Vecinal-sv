@@ -5,13 +5,16 @@
  */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, LogIn, LogOut, Store, Bike, Route, ShieldCheck, Mail, KeyRound, UserRound, Clock, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, LogIn, LogOut, Store, Bike, Route, ShieldCheck, Mail, KeyRound, UserRound, Clock, CheckCircle2, Truck, Megaphone } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { Boton, Campo, inputClase, ErrorCaja, Segmentado, Cargando, cx } from '../components/ui.jsx'
 import RegistrarComercio from '../mostrador/RegistrarComercio.jsx'
 import RegistrarRuta from '../ambulante/RegistrarRuta.jsx'
+import RegistrarProveedor from '../proveedor/RegistrarProveedor.jsx'
+import RegistrarAnunciante from '../anunciante/RegistrarAnunciante.jsx'
+import { useConfigRed } from '../hooks/useConfigRed.js'
 
 function IconoGoogle() {
   return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z" /><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.5 7.7 23 12 23z" /><path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z" /><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.5 2.1 7l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z" /></svg>
@@ -119,12 +122,15 @@ function Accesos() {
   const uid = sesion.user.id
   const [form, setForm] = useState(null)
   const mis = useConsulta(async () => {
-    const [comercios, rutas] = await Promise.all([
+    const [comercios, rutas, proveedores, anunciantes] = await Promise.all([
       q(supabase.from('comercios').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
       q(supabase.from('rutas_ambulantes').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
+      q(supabase.from('proveedores').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
+      q(supabase.from('anunciantes').select('id, marca, estado_aprobacion').eq('owner_id', uid)),
     ])
-    return { comercios, rutas }
-  }, [uid], { tablas: [{ tabla: 'comercios', filtro: `owner_id=eq.${uid}` }, { tabla: 'rutas_ambulantes', filtro: `owner_id=eq.${uid}` }] })
+    return { comercios, rutas, proveedores, anunciantes }
+  }, [uid], { tablas: ['comercios', 'rutas_ambulantes', 'proveedores', 'anunciantes'].map((tabla) => ({ tabla, filtro: `owner_id=eq.${uid}` })) })
+  const { anunciantesActivos } = useConfigRed()
 
   const pedirRepartidor = async () => {
     try {
@@ -137,6 +143,8 @@ function Accesos() {
   if (mis.cargando && !mis.data) return <Cargando />
   const comercios = mis.data?.comercios ?? []
   const rutas = mis.data?.rutas ?? []
+  const proveedores = mis.data?.proveedores ?? []
+  const anunciantes = mis.data?.anunciantes ?? []
   const Fila = ({ to, icono: Icono, titulo, texto, color }) => (
     <Link to={to} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-stone-200/70">
       <span className={cx('flex h-11 w-11 items-center justify-center rounded-xl', color)}><Icono className="h-5 w-5" /></span>
@@ -155,15 +163,23 @@ function Accesos() {
       {perfil?.solicitud_rol === 'repartidor' && <Pendiente texto="Tu solicitud de repartidor está en revisión." />}
       {rutas.some((r) => r.estado_aprobacion === 'activo') && <Fila to="/ambulante" icono={Route} titulo="Mi ruta de ambulante" texto="Activá tu ruta y recibí solicitudes de parada" color="bg-sky-600 text-white" />}
       {rutas.filter((r) => r.estado_aprobacion !== 'activo').map((r) => <Pendiente key={r.id} texto={`Ruta “${r.nombre}”: ${r.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausada'}.`} />)}
+      {proveedores.some((p) => p.estado_aprobacion === 'activo') && <Fila to="/proveedor" icono={Truck} titulo="Modo Proveedor" texto="Solicitudes de tiendas, demanda de tu zona y ofertas" color="bg-sky-900 text-white" />}
+      {proveedores.filter((p) => p.estado_aprobacion !== 'activo').map((p) => <Pendiente key={p.id} texto={`Proveedor “${p.nombre}”: ${p.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausado'}.`} />)}
+      {anunciantes.some((a) => a.estado_aprobacion === 'activo') && <Fila to="/anunciante" icono={Megaphone} titulo="Mis avisos" texto={anunciantesActivos ? 'Publicá avisos para las colonias' : 'Avisos en pausa en la Red'} color="bg-fuchsia-700 text-white" />}
+      {anunciantes.filter((a) => a.estado_aprobacion !== 'activo').map((a) => <Pendiente key={a.id} texto={`Anunciante “${a.marca}”: ${a.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausado'}.`} />)}
 
       <h2 className="pt-3 text-sm font-bold uppercase tracking-wide text-stone-500">Sumate a la Red</h2>
       <div className="grid gap-2">
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('comercio')}><Store className="h-5 w-5 text-vecinal-700" /> Registrar mi negocio</Boton>
         {perfil?.rol === 'cliente' && !perfil?.solicitud_rol && <Boton variante="contorno" className="justify-start" onClick={pedirRepartidor}><Bike className="h-5 w-5 text-violet-600" /> Quiero ser repartidor del barrio</Boton>}
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('ruta')}><Route className="h-5 w-5 text-sky-600" /> Registrar mi ruta de ambulante</Boton>
+        {proveedores.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('proveedor')}><Truck className="h-5 w-5 text-sky-900" /> Soy proveedor (le vendo a tiendas)</Boton>}
+        {anunciantesActivos && anunciantes.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('anunciante')}><Megaphone className="h-5 w-5 text-fuchsia-700" /> Quiero anunciar en las colonias</Boton>}
       </div>
       {form === 'comercio' && <RegistrarComercio onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
       {form === 'ruta' && <RegistrarRuta onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
+      {form === 'proveedor' && <RegistrarProveedor onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
+      {form === 'anunciante' && <RegistrarAnunciante onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
     </div>
   )
 }

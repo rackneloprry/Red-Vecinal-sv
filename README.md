@@ -19,9 +19,11 @@ Storage y Realtime).
 | **Mis pedidos y citas** en vivo | `/mis-pedidos` | Cualquiera |
 | **Mi cuenta**: entrar, registrarse, registrar negocio, ser repartidor o ambulante | `/cuenta` | Cualquiera |
 | **Mi Libreta de Fiado**: saldo, crédito disponible e historial | `/mis-pedidos?vista=libreta` | Vecino con cuenta |
-| **Modo Mostrador**: pedidos, inventario, agenda, **fiado**, números y ajustes | `/mostrador` | Dueño de un comercio aprobado |
+| **Modo Mostrador**: pedidos, inventario, agenda, **fiado**, **surtir** (proveedores), números y ajustes | `/mostrador` | Dueño de un comercio aprobado |
 | **Modo Repartidor**: cola por pasaje | `/repartidor` | Rol `repartidor` |
 | **Mi ruta de ambulante**: solicitudes de parada en vivo | `/ambulante` | Dueño de una ruta aprobada |
+| **Modo Proveedor**: solicitudes de tiendas, demanda de su zona y ofertas por volumen | `/proveedor` | Dueño de un proveedor aprobado |
+| **Mis avisos**: avisos para las colonias (perifoneo, promociones, eventos) | `/anunciante` | Dueño de un anunciante aprobado (módulo activable) |
 | **Panel de Coordinador** | `/admin` | Rol `admin` |
 
 ### Reglas clave (todas validadas en el servidor)
@@ -70,6 +72,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
 - **Proyecto existente:** ejecutá, en orden, las migraciones de `supabase/migraciones/` que todavía no aplicaste. Todas se pueden re-ejecutar sin riesgo:
   - `001_fiado.sql`: módulo de fiado.
   - `002_endurecer_seguridad.sql`: `search_path` fijo y RPC cerradas para quien no tiene sesión.
+  - `003_proveedores_anunciantes.sql`: proveedores, ofertas, solicitudes de visita, anunciantes, avisos y el interruptor `anunciantes_activos`.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
 ## 3. Crear el primer usuario `admin`
@@ -134,6 +137,8 @@ Para instalarla como app: en Android, Chrome → menú ⋮ → **Instalar app**.
 - **Cambios de rol y aprobaciones.** Un usuario no puede cambiar su propio `rol`, `estado` ni la aprobación de su negocio o ruta. Los triggers lo revierten, y solo el admin (vía RPC) o el SQL Editor pueden hacerlo.
 - **Pedidos y citas.** Se crean y cambian **solo** por RPC, con transiciones válidas por rol.
 - **Fiado.** El vecino solo ve sus libretas; el comercio solo las de su negocio. Nadie puede cambiar un saldo directamente.
+- **Proveedores.** Solo los comercios aprobados ven el directorio y las ofertas. Las solicitudes de visita se crean y responden por RPC (la tienda solo puede cancelar; el proveedor acepta, rechaza o marca atendida). El proveedor ve la demanda sumada de su zona **sin** saber qué tienda pidió qué.
+- **Anunciantes.** Vienen **apagados**. El coordinador los activa en *Admin → Anuncios*. Apagado, nadie ve avisos ni puede registrarse como anunciante, pero lo creado se conserva. Cada aviso entra en revisión, vuelve a revisión si el anunciante lo edita, dura máximo 31 días y vence solo. Los vecinos ven la marca, nunca el teléfono del anunciante.
 - **Privacidad.** Garaje muestra solo la colonia. Los chats los ven solo comprador y vendedor. La dirección del pedido la ven el negocio y el repartidor asignado.
 
 ## Seguridad y límites conocidos
@@ -170,5 +175,7 @@ red-vecinal-sv/
     ├── mostrador/                 # KDS, inventario, agenda, libreta de fiado, ajustes, números, compras
     ├── repartidor/                # Cola por pasaje y liquidación
     ├── ambulante/                 # Ruta en vivo y solicitudes de parada
-    └── admin/                     # Aprobaciones, monitoreo y exportación
+    ├── proveedor/                 # Registro, solicitudes, demanda y ofertas
+    ├── anunciante/                # Registro y avisos para las colonias
+    └── admin/                     # Aprobaciones, interruptor de anunciantes, monitoreo y exportación
 ```

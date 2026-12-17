@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen } from 'lucide-react'
+import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -18,6 +18,7 @@ import Ajustes from './Ajustes.jsx'
 import Numeros from './Numeros.jsx'
 import RegistrarComercio from './RegistrarComercio.jsx'
 import LibretaFiado from './LibretaFiado.jsx'
+import Surtir from './Surtir.jsx'
 
 export default function MostradorApp() {
   const { sesion, avisar } = useApp()
@@ -37,6 +38,12 @@ export default function MostradorApp() {
   const solicitudesFiado = useConsulta(
     async () => (comercio ? (await supabase.from('cuentas_fiado').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id).eq('estado', 'pendiente')).count ?? 0 : 0),
     [comercio?.id], { activo: Boolean(comercio), tablas: comercio ? [{ tabla: 'cuentas_fiado', filtro: `comercio_id=eq.${comercio.id}` }] : [] },
+  )
+
+  // Respuestas de proveedores aceptadas y aún no atendidas (insignia en Surtir)
+  const respuestasProv = useConsulta(
+    async () => (comercio ? (await supabase.from('solicitudes_proveedor').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id).eq('estado', 'aceptada')).count ?? 0 : 0),
+    [comercio?.id], { activo: Boolean(comercio), tablas: comercio ? [{ tabla: 'solicitudes_proveedor', filtro: `comercio_id=eq.${comercio.id}` }] : [] },
   )
 
   useEffect(() => reactivarPantallaAlVolver(() => turno), [turno])
@@ -79,6 +86,7 @@ export default function MostradorApp() {
     { id: 'productos', n: 'Inventario', i: Package },
     { id: 'agenda', n: 'Agenda', i: CalendarDays },
     { id: 'fiado', n: 'Fiado', i: BookOpen, badge: solicitudesFiado.data },
+    { id: 'surtir', n: 'Surtir', i: Truck, badge: respuestasProv.data },
     { id: 'numeros', n: 'Números', i: BarChart3 },
     { id: 'ajustes', n: 'Ajustes', i: Settings },
   ]
@@ -117,15 +125,16 @@ export default function MostradorApp() {
         {seccion === 'productos' && <Inventario comercio={comercio} />}
         {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} />}
         {seccion === 'fiado' && <LibretaFiado comercio={comercio} onActualizar={actualizar} />}
+        {seccion === 'surtir' && <Surtir comercio={comercio} />}
         {seccion === 'numeros' && <Numeros comercio={comercio} />}
         {seccion === 'ajustes' && <Ajustes key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid max-w-2xl grid-cols-6">
+        <div className="mx-auto grid max-w-2xl grid-cols-7">
           {SECCIONES.map((s) => (
-            <button key={s.id} type="button" onClick={() => setSeccion(s.id)} className={cx('relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold', seccion === s.id ? 'text-vecinal-700' : 'text-stone-500')}>
+            <button key={s.id} type="button" onClick={() => setSeccion(s.id)} className={cx('relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[10px] font-bold sm:text-[11px]', seccion === s.id ? 'text-vecinal-700' : 'text-stone-500')}>
               <s.i className="h-5 w-5" />{s.n}
-              {s.badge > 0 && <span className="absolute right-2 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-comal-500 px-1 text-[10px] text-white">{s.badge}</span>}
+              {s.badge > 0 && <span className="absolute right-1 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-comal-500 px-1 text-[10px] text-white">{s.badge}</span>}
             </button>
           ))}
         </div>

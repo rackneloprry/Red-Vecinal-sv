@@ -1,17 +1,19 @@
 /**
- * Panel de Coordinador: aprobaciones (comercios, repartidores, ambulantes),
+ * Panel de Coordinador: aprobaciones (comercios, repartidores, ambulantes,
+ * proveedores y anunciantes con su interruptor),
  * monitoreo de pedidos activos y exportación de compras en bloque.
  */
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike } from 'lucide-react'
+import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
-import { usd, haceCuanto, hora, hoyLocal } from '../lib/formato.js'
-import { SUBCATEGORIAS, ESTADO_PEDIDO } from '../lib/negocio.js'
+import { usd, haceCuanto, hora, hoyLocal, fechaHora, DIAS_CORTOS } from '../lib/formato.js'
+import { SUBCATEGORIAS, ESTADO_PEDIDO, CATEGORIAS_PROVEEDOR, TIPOS_AVISO, ESTADO_AVISO, diasTexto } from '../lib/negocio.js'
+import { useConfigRed } from '../hooks/useConfigRed.js'
 import { copiarTexto } from '../lib/alertas.js'
-import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, inputClase, cx } from '../components/ui.jsx'
+import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Interruptor, inputClase, cx } from '../components/ui.jsx'
 
 const ESTADOS_APROB = { pendiente: 'bg-amber-100 text-amber-900', activo: 'bg-vecinal-100 text-vecinal-800', pausado: 'bg-stone-200 text-stone-600' }
 
@@ -200,10 +202,103 @@ function Compras() {
   )
 }
 
+function Proveedores() {
+  const { coloniaPorId, avisar } = useApp()
+  const [filtro, setFiltro] = useState('pendiente')
+  const lista = useConsulta(() => q(supabase.from('proveedores').select('*').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'proveedores' }] })
+  const cambiar = async (p, estado) => { try { await rpc('admin_estado_proveedor', { p_proveedor: p.id, p_estado: estado }); avisar(`${p.nombre}: ${estado}`); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
+  const items = (lista.data ?? []).filter((p) => p.estado_aprobacion === filtro)
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-stone-600">Distribuidoras y marcas que le venden a las tiendas. Solo los comercios aprobados ven el directorio.</p>
+      <Segmentado valor={filtro} onChange={setFiltro} opciones={['pendiente', 'activo', 'pausado'].map((e) => ({ id: e, nombre: e[0].toUpperCase() + e.slice(1), cuenta: e === 'pendiente' ? (lista.data ?? []).filter((x) => x.estado_aprobacion === e).length : 0 }))} />
+      <ErrorCaja error={lista.error} onReintentar={lista.recargar} />
+      {lista.cargando && !lista.data ? <Cargando /> : items.length === 0 ? <Vacio icono={Truck} titulo="Nada por aquí" /> : items.map((p) => (
+        <article key={p.id} className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+          <div className="flex items-start gap-3">
+            {p.logo_url ? <img src={p.logo_url} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-2xl">{CATEGORIAS_PROVEEDOR[p.categoria]?.emoji}</span>}
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">{p.nombre}</p>
+              <p className="text-xs text-stone-500">{CATEGORIAS_PROVEEDOR[p.categoria]?.nombre} · {p.contacto || 'sin contacto'} · Tel. {p.telefono}</p>
+              <p className="text-xs text-stone-500">{p.colonias.map((c) => coloniaPorId[c]?.corto).join(', ')} · {diasTexto(p.dias_visita, DIAS_CORTOS)} · {haceCuanto(p.created_at)}</p>
+              {p.productos && <p className="mt-1 text-sm text-stone-600">{p.productos}</p>}
+            </div>
+            <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADOS_APROB[p.estado_aprobacion])}>{p.estado_aprobacion}</span>
+          </div>
+          <div className="mt-3 flex gap-2">
+            {p.estado_aprobacion !== 'activo' && <Boton className="flex-1" onClick={() => cambiar(p, 'activo')}><Check className="h-4 w-4" /> Aprobar</Boton>}
+            {p.estado_aprobacion === 'activo' && <Boton variante="contorno" className="flex-1" onClick={() => cambiar(p, 'pausado')}><Pause className="h-4 w-4" /> Pausar</Boton>}
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function Anuncios() {
+  const { coloniaPorId, avisar } = useApp()
+  const { anunciantesActivos, cargando } = useConfigRed()
+  const [motivo, setMotivo] = useState({})
+  const anunciantes = useConsulta(() => q(supabase.from('anunciantes').select('*').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'anunciantes' }] })
+  const avisos = useConsulta(() => q(supabase.from('avisos').select('*').gt('termina_at', new Date().toISOString()).order('inicia_at')), [], { tablas: [{ tabla: 'avisos' }] })
+  const interruptor = async (v) => { try { await rpc('admin_config', { p_clave: 'anunciantes_activos', p_valor: v }); avisar(v ? 'Anunciantes activados' : 'Anunciantes en pausa') } catch (e) { avisar(e.message, 'error') } }
+  const estadoAnunciante = async (a, estado) => { try { await rpc('admin_estado_anunciante', { p_anunciante: a.id, p_estado: estado }); anunciantes.recargar(); avisos.recargar() } catch (e) { avisar(e.message, 'error') } }
+  const estadoAviso = async (a, estado) => { try { await rpc('admin_estado_aviso', { p_aviso: a.id, p_estado: estado, p_motivo: motivo[a.id] ?? null }); avisos.recargar() } catch (e) { avisar(e.message, 'error') } }
+  const porRevisar = (avisos.data ?? []).filter((a) => a.estado === 'pendiente')
+  const publicados = (avisos.data ?? []).filter((a) => a.estado === 'aprobado')
+  const Aviso = ({ a }) => (
+    <article className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0"><p className="text-[11px] font-bold uppercase text-fuchsia-700">{a.marca}</p><p className="font-bold">{TIPOS_AVISO[a.tipo]?.emoji} {a.titulo}</p></div>
+        <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADO_AVISO[a.estado].clase)}>{ESTADO_AVISO[a.estado].texto}</span>
+      </div>
+      {a.texto && <p className="mt-1 text-sm text-stone-700">{a.texto}</p>}
+      <p className="mt-1 text-xs text-stone-500">{fechaHora(a.inicia_at)} → {fechaHora(a.termina_at)} · {a.colonias.map((c) => coloniaPorId[c]?.corto).join(', ')}{a.lugar ? ` · ${a.lugar}` : ''}</p>
+      {a.imagen_url && <img src={a.imagen_url} alt="" className="mt-2 h-24 rounded-xl object-cover" />}
+      {a.estado === 'pendiente' ? (
+        <>
+          <input className={cx(inputClase, 'mt-3 text-sm')} placeholder="Motivo si lo rechazás (lo ve el anunciante)" maxLength={200} value={motivo[a.id] ?? ''} onChange={(e) => setMotivo((m) => ({ ...m, [a.id]: e.target.value }))} />
+          <div className="mt-2 flex gap-2">
+            <Boton className="flex-1" onClick={() => estadoAviso(a, 'aprobado')}><Check className="h-4 w-4" /> Publicar</Boton>
+            <Boton variante="contorno" onClick={() => estadoAviso(a, 'rechazado')}><X className="h-4 w-4" /> Rechazar</Boton>
+          </div>
+        </>
+      ) : a.estado === 'aprobado' && <Boton className="mt-3 w-full" variante="contorno" onClick={() => estadoAviso(a, 'pausado')}><Pause className="h-4 w-4" /> Quitar de la app</Boton>}
+    </article>
+  )
+  return (
+    <div className="space-y-3">
+      <div className={cx('rounded-2xl p-4 ring-1', anunciantesActivos ? 'bg-fuchsia-700 text-white ring-fuchsia-700' : 'bg-white ring-stone-200')}>
+        <Interruptor id="anunciantes" claro={anunciantesActivos} activo={anunciantesActivos} disabled={cargando} onChange={interruptor}
+          etiqueta={<span className="flex items-center gap-1.5 text-base font-bold"><Power className="h-5 w-5" />{anunciantesActivos ? 'Anunciantes activos' : 'Anunciantes apagados'}</span>} />
+        <p className={cx('mt-2 text-xs', anunciantesActivos ? 'text-fuchsia-100' : 'text-stone-500')}>
+          {anunciantesActivos ? 'Los vecinos ven los avisos aprobados y cualquiera puede registrarse como anunciante desde Mi cuenta.'
+            : 'Nadie ve avisos ni puede registrarse como anunciante. Lo ya creado se conserva para cuando lo actives.'}
+        </p>
+      </div>
+      <ErrorCaja error={anunciantes.error || avisos.error} onReintentar={() => { anunciantes.recargar(); avisos.recargar() }} />
+      <h2 className="pt-1 text-sm font-bold uppercase tracking-wide text-stone-500">Avisos por revisar ({porRevisar.length})</h2>
+      {porRevisar.length === 0 ? <p className="text-sm text-stone-500">Nada pendiente.</p> : porRevisar.map((a) => <Aviso key={a.id} a={a} />)}
+      <h2 className="pt-1 text-sm font-bold uppercase tracking-wide text-stone-500">Publicados y vigentes ({publicados.length})</h2>
+      {publicados.length === 0 ? <p className="text-sm text-stone-500">Ninguno.</p> : publicados.map((a) => <Aviso key={a.id} a={a} />)}
+      <h2 className="pt-1 text-sm font-bold uppercase tracking-wide text-stone-500">Anunciantes</h2>
+      {anunciantes.cargando && !anunciantes.data ? <Cargando /> : (anunciantes.data ?? []).length === 0 ? <Vacio icono={Megaphone} titulo="Sin anunciantes registrados" /> : anunciantes.data.map((a) => (
+        <article key={a.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-stone-200">
+          <div className="min-w-0 flex-1"><p className="font-bold">{a.marca}</p><p className="text-xs text-stone-500">{a.rubro || 'Sin rubro'} · {a.contacto || '—'} · Tel. {a.telefono}</p></div>
+          <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADOS_APROB[a.estado_aprobacion])}>{a.estado_aprobacion}</span>
+          {a.estado_aprobacion !== 'activo' ? <Boton tamano="sm" onClick={() => estadoAnunciante(a, 'activo')}><Check className="h-4 w-4" /> Aprobar</Boton>
+            : <Boton tamano="sm" variante="contorno" onClick={() => estadoAnunciante(a, 'pausado')}><Pause className="h-4 w-4" /> Pausar</Boton>}
+        </article>
+      ))}
+    </div>
+  )
+}
+
 export default function AdminApp() {
   const [vista, setVista] = useState('comercios')
   const VISTAS = [
     { id: 'comercios', n: 'Comercios', i: Store }, { id: 'personas', n: 'Personas', i: Users }, { id: 'rutas', n: 'Rutas', i: Route },
+    { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },
   ]
   return (
@@ -227,6 +322,8 @@ export default function AdminApp() {
         {vista === 'rutas' && <Rutas />}
         {vista === 'pedidos' && <Pedidos />}
         {vista === 'compras' && <Compras />}
+        {vista === 'proveedores' && <Proveedores />}
+        {vista === 'anuncios' && <Anuncios />}
       </main>
     </div>
   )

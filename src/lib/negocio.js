@@ -158,3 +158,45 @@ export const usoFiado = (c) => (Number(c?.limite_credito) > 0 ? Math.min(100, (N
 /** Lo que el comercio le debe al repartidor de la Red por un pedido (transferencia o fiado). */
 export const envioLiquidable = (p) =>
   Number(p.envio_liquidable_comercio) || (p.quien_reparte === 'repartidor_red' && p.metodo_pago !== 'efectivo' ? Number(p.tarifa_envio_base) : 0)
+
+// ---------------------------------------------------------------------------
+// Proveedores y anunciantes
+// ---------------------------------------------------------------------------
+export const CATEGORIAS_PROVEEDOR = {
+  bebidas: { nombre: 'Bebidas', emoji: '🥤' },
+  abarrotes: { nombre: 'Abarrotes', emoji: '🛒' },
+  boquitas: { nombre: 'Boquitas y dulces', emoji: '🍬' },
+  lacteos: { nombre: 'Lácteos', emoji: '🥛' },
+  panaderia: { nombre: 'Panadería', emoji: '🥖' },
+  carnes: { nombre: 'Carnes y pollo', emoji: '🍗' },
+  verduras: { nombre: 'Frutas y verduras', emoji: '🥬' },
+  limpieza: { nombre: 'Limpieza', emoji: '🧴' },
+  gas: { nombre: 'Gas', emoji: '🔥' },
+  desechables: { nombre: 'Desechables', emoji: '🥡' },
+  otros: { nombre: 'Otros', emoji: '📦' },
+}
+
+export const ESTADO_SOLICITUD_PROVEEDOR = {
+  pendiente: { texto: 'Esperando respuesta', clase: 'bg-amber-100 text-amber-900' },
+  aceptada: { texto: 'Aceptada', clase: 'bg-vecinal-100 text-vecinal-800' },
+  atendida: { texto: 'Atendida', clase: 'bg-stone-200 text-stone-700' },
+  rechazada: { texto: 'No puede', clase: 'bg-red-100 text-red-800' },
+  cancelada: { texto: 'Cancelada', clase: 'bg-stone-100 text-stone-500' },
+}
+
+export const TIPOS_AVISO = {
+  perifoneo: { nombre: 'Perifoneo / visita', emoji: '📣' },
+  promocion: { nombre: 'Promoción', emoji: '🏷️' },
+  evento: { nombre: 'Evento', emoji: '🎉' },
+  servicio: { nombre: 'Servicio público', emoji: '🏥' },
+}
+
+export const ESTADO_AVISO = {
+  pendiente: { texto: 'En revisión', clase: 'bg-amber-100 text-amber-900' },
+  aprobado: { texto: 'Publicado', clase: 'bg-vecinal-100 text-vecinal-800' },
+  rechazado: { texto: 'Rechazado', clase: 'bg-red-100 text-red-800' },
+  pausado: { texto: 'Pausado', clase: 'bg-stone-200 text-stone-600' },
+}
+
+/** "Lun, Jue" a partir de [1,4] */
+export const diasTexto = (dias, cortos) => (dias?.length ? [...dias].sort().map((d) => cortos[d]).join(', ') : 'A convenir')
