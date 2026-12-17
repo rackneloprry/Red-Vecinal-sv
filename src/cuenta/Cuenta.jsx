@@ -33,6 +33,24 @@ function Acceso() {
   const [enviado, setEnviado] = useState(null)
   const volver = `${window.location.origin}/cuenta`
 
+  // Al volver de Google con error, Supabase lo deja en la URL (?error=… o #error=…).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const h = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const codigo = q.get('error_code') || h.get('error_code')
+    const desc = q.get('error_description') || h.get('error_description')
+    if (!codigo && !desc && !q.get('error') && !h.get('error')) return
+    window.history.replaceState(null, '', window.location.pathname)
+    if (codigo === 'identity_already_exists' || /already linked|already exists/i.test(desc || '')) {
+      // Ese Google ya tiene cuenta en la Red: entrar directo a esa cuenta
+      supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: volver } })
+      return
+    }
+    setError(/exchange external code|server_error/i.test(desc || '')
+      ? 'No se pudo completar el acceso con Google. Probá de nuevo en un momento o entrá con tu correo.'
+      : `No se pudo entrar con Google${desc ? `: ${desc}` : '.'}`)
+  }, [volver])
+
   const enviar = async (e) => {
     e.preventDefault()
     setCargando(true); setError(null)
