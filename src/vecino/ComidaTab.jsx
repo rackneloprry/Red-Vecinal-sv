@@ -16,7 +16,7 @@ import { SUBCATEGORIAS, insigniaEnvioGratis } from '../lib/negocio.js'
 const SUBS = [{ id: 'todos', nombre: 'Todo' }, ...['tortillas', 'pan_tarde', 'tienditas', 'pupuserias', 'comida_preparada'].map((id) => ({ id, nombre: SUBCATEGORIAS[id].nombre, emoji: SUBCATEGORIAS[id].emoji }))]
 const PRIORIDAD = { tanda: 0, preventa: 1, abierto: 2, agotado: 3, cerrado: 4 }
 
-export default function ComidaTab({ catalogo, busqueda, ranking }) {
+export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito }) {
   const [sub, setSub] = useState('todos')
   const [soloGratis, setSoloGratis] = useState(false)
   const [preguntar, setPreguntar] = useState(null)
@@ -42,7 +42,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking }) {
         <h1 className="text-xl font-extrabold text-stone-900">Comida y Diario</h1>
         <p className="text-sm text-stone-500">Con el tiempo de espera real de cada negocio.</p>
       </div>
-      <MisPreguntas catalogo={catalogo} />
+      <MisPreguntas catalogo={catalogo} abrirCarrito={abrirCarrito} />
       {busqueda.trim().length >= 2 && <ProductosEncontrados busqueda={busqueda} catalogo={catalogo} tiendas={cercanas} onAgregar={intentar} onPreguntar={() => setPreguntar(`¿Tenés ${busqueda.trim()}?`)} />}
       <AvisosColonia />
       <Chips opciones={SUBS} valor={sub} onChange={setSub} />

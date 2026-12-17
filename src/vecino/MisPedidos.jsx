@@ -1,17 +1,20 @@
 /**
  * "Mis Pedidos y Citas" en vivo: línea de estados, ETA que corre en tiempo
- * real, código de retiro y cancelación.
+ * real, código de retiro, cancelación con motivo, cambiar el pedido mientras está
+ * "Recibido" y pedirle al negocio un cambio o cancelación cuando ya lo empezó.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bike, Footprints, CalendarDays, Receipt, Store, Home, XCircle, Clock } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Bike, Footprints, CalendarDays, Receipt, Store, Home, XCircle, Clock, PencilLine, MessageSquareWarning, Undo2, Repeat2, Loader2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, hora, fechaHora, fechaLarga, horaTexto, minutosHasta } from '../lib/formato.js'
 import { ESTADO_CITA } from '../lib/negocio.js'
-import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Confirmar, cx } from '../components/ui.jsx'
+import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Confirmar, Hoja, cx } from '../components/ui.jsx'
 import { MiLibreta } from './Fiado.jsx'
+import EditarPedido from './EditarPedido.jsx'
+import { HojaMotivo, MOTIVOS_CLIENTE } from '../components/Motivo.jsx'
 
 function pasosPedido(p) {
   if (p.tipo_entrega === 'retiro') return [['recibido', 'Recibido'], ['preparando', 'Preparando'], ['listo', `¡Listo para retirar! (#${p.codigo_retiro})`], ['entregado', 'Entregado']]
@@ -33,7 +36,45 @@ function Linea({ pasos, actual }) {
   )
 }
 
-function TarjetaPedido({ p, destacado, onCancelar }) {
+/** Pedido cancelado que se ofreció a otras tiendas: las que lo pueden hacer y su precio. */
+function OtrasTiendas({ p }) {
+  const { avisar } = useApp()
+  const navigate = useNavigate()
+  const [eligiendo, setEligiendo] = useState(null)
+  const ofertas = useConsulta(() => q(supabase.from('ofertas_traspaso').select('id, estado, total, nota, expira_at, comercios(nombre, pasaje, colonia_id)').eq('pedido_id', p.id).order('total')),
+    [p.id], { tablas: [{ tabla: 'ofertas_traspaso', filtro: `pedido_id=eq.${p.id}` }] })
+  const l = ofertas.data ?? []
+  const aceptan = l.filter((o) => o.estado === 'acepta' && new Date(o.expira_at) > new Date())
+  const pendientes = l.filter((o) => o.estado === 'pendiente' && new Date(o.expira_at) > new Date())
+  if (p.traspasado_a) return <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-vecinal-50 px-3 py-2 text-sm font-semibold text-vecinal-900"><Repeat2 className="h-4 w-4" /> Lo pasaste a otra tienda: está arriba en tus pedidos.</p>
+  if (!l.length) return null
+  const elegir = async (o) => {
+    setEligiendo(o.id)
+    try {
+      const nuevo = await rpc('elegir_traspaso', { p_oferta: o.id })
+      avisar(`Listo: ${o.comercios?.nombre} ya tiene tu pedido`)
+      navigate(`/mis-pedidos?nuevo=${nuevo.id}`, { replace: true })
+    } catch (e) { avisar(e.message, 'error'); ofertas.recargar() } finally { setEligiendo(null) }
+  }
+  return (
+    <div className="mt-3 space-y-2 rounded-xl bg-violet-50 p-3 ring-1 ring-violet-200">
+      <p className="flex items-center gap-1.5 text-sm font-bold text-violet-900"><Repeat2 className="h-4 w-4" /> Otras tiendas cercanas que lo pueden hacer</p>
+      {aceptan.map((o) => (
+        <div key={o.id} className="flex items-center gap-2 rounded-lg bg-white p-2.5 ring-1 ring-violet-100">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-stone-900">{o.comercios?.nombre}</p>
+            <p className="text-xs text-stone-500">{usd(o.total)} + envío · pagás en efectivo al recibir{o.nota ? ` · ${o.nota}` : ''}</p>
+          </div>
+          <Boton tamano="sm" cargando={eligiendo === o.id} disabled={Boolean(eligiendo)} onClick={() => elegir(o)}>Elegir</Boton>
+        </div>
+      ))}
+      {pendientes.length > 0 && <p className="flex items-center gap-1.5 text-xs text-violet-900"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Esperando que respondan {pendientes.length} tienda{pendientes.length === 1 ? '' : 's'} más…</p>}
+      {!aceptan.length && !pendientes.length && <p className="text-xs text-violet-900">Ninguna tienda cercana lo pudo tomar esta vez.</p>}
+    </div>
+  )
+}
+
+function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar }) {
   useReloj(30000)
   const ref = useRef(null)
   useEffect(() => { if (destacado) ref.current?.scrollIntoView({ block: 'center' }) }, [destacado])
@@ -67,14 +108,46 @@ function TarjetaPedido({ p, destacado, onCancelar }) {
           </p>
         </div>
       ) : null}
-      {p.estado === 'cancelado' ? <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Cancelado{p.motivo_cancelacion ? `: ${p.motivo_cancelacion}` : ''}</p>
+      {p.solicitud_cliente && abierto && (
+        <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200">
+          <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Le pediste al negocio {p.solicitud_cliente === 'cancelar' ? 'cancelar' : 'cambiar'} el pedido. <b>Esperando su respuesta…</b></span>
+        </p>
+      )}
+      {!p.solicitud_cliente && p.solicitud_respuesta && abierto && (
+        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-200"><b>El negocio respondió:</b> {p.solicitud_respuesta}</p>
+      )}
+      {abierto && p.ultimo_cambio?.startsWith('El negocio lo regresó') && p.modificado_at && Date.now() - new Date(p.modificado_at).getTime() < 3 * 3600e3 && (
+        <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-stone-100 px-3 py-2 text-xs text-stone-700"><Undo2 className="mt-px h-3.5 w-3.5 shrink-0" />{p.ultimo_cambio.replace('El negocio lo regresó a', 'El negocio regresó tu pedido a')}</p>
+      )}
+      {abierto && p.ultimo_cambio?.startsWith('El negocio cambió tu pedido') && (
+        <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-200"><PencilLine className="mt-0.5 h-4 w-4 shrink-0" />{p.ultimo_cambio}</p>
+      )}
+      {p.traspasado_de && abierto && <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900"><Repeat2 className="h-4 w-4" /> Pedido que pasó de otra tienda · pagás en efectivo al recibir</p>}
+      {p.estado === 'cancelado' ? (
+        <>
+          <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">
+            <b>{p.cancelado_por === 'cliente' ? 'Cancelaste este pedido' : p.cancelado_por === 'comercio' ? 'El negocio canceló el pedido' : 'Pedido cancelado'}</b>
+            {p.motivo_cancelacion ? <>: {p.motivo_cancelacion}</> : ''}
+          </p>
+          {(p.buscando_otra_tienda || p.traspasado_a) && <OtrasTiendas p={p} />}
+        </>
+      )
         : <Linea pasos={pasosPedido(p)} actual={p.estado} />}
       <ul className="mt-3 space-y-0.5 border-t border-stone-100 pt-2 text-sm text-stone-600">
         {p.pedido_items?.map((i) => <li key={i.id} className="flex justify-between"><span>{i.cantidad} × {i.nombre}</span><span>{usd(i.subtotal)}</span></li>)}
         {p.tipo_entrega === 'domicilio' && <li className="flex justify-between"><span>Envío</span><span>{Number(p.costo_envio_cliente) === 0 ? 'Gratis' : usd(p.costo_envio_cliente)}</span></li>}
         <li className="flex justify-between font-bold text-stone-900"><span>Total ({p.metodo_pago === 'efectivo' ? `efectivo${p.vuelto != null ? `, vuelto ${usd(p.vuelto)}` : ''}` : p.metodo_pago === 'fiado' ? '📒 a tu libreta de fiado' : 'transferencia'})</span><span>{usd(p.total)}</span></li>
       </ul>
-      {p.estado === 'recibido' && <Boton variante="contorno" tamano="sm" className="mt-3 w-full text-red-600" onClick={() => onCancelar(p)}><XCircle className="h-4 w-4" /> Cancelar pedido</Boton>}
+      {p.estado === 'recibido' && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Boton variante="contorno" tamano="sm" onClick={() => onCambiar(p)}><PencilLine className="h-4 w-4" /> Cambiar pedido</Boton>
+          <Boton variante="contorno" tamano="sm" className="text-red-600" onClick={() => onCancelar(p)}><XCircle className="h-4 w-4" /> Cancelar</Boton>
+        </div>
+      )}
+      {['preparando', 'listo'].includes(p.estado) && !p.solicitud_cliente && (
+        <Boton variante="contorno" tamano="sm" className="mt-3 w-full" onClick={() => onSolicitar(p)}><MessageSquareWarning className="h-4 w-4" /> Pedir un cambio o cancelar</Boton>
+      )}
     </article>
   )
 }
@@ -106,6 +179,8 @@ export default function MisPedidos() {
   const [vista, setVista] = useState(params.get('cita') ? 'citas' : params.get('vista') === 'libreta' ? 'libreta' : 'pedidos')
   const [cancelar, setCancelar] = useState(null)
   const [cancelando, setCancelando] = useState(false)
+  const [editar, setEditar] = useState(null)
+  const [solicitar, setSolicitar] = useState(null) // { p, tipo: null | 'cambiar' | 'cancelar' }
   const estadosPrevios = useRef({})
 
   const pedidos = useConsulta(
@@ -122,8 +197,11 @@ export default function MisPedidos() {
     for (const p of pedidos.data ?? []) {
       const antes = estadosPrevios.current[p.id]
       if (antes && antes !== p.estado) {
+        const nombres = { recibido: 'tu pedido volvió a "Recibido"', preparando: 'están preparando tu pedido', listo: 'tu pedido está listo', entregado: 'pedido entregado', cancelado: `pedido cancelado${p.motivo_cancelacion ? `: ${p.motivo_cancelacion}` : ''}` }
         const msg = p.estado === 'listo' && p.tipo_entrega === 'retiro' ? `¡Listo para retirar! Código #${p.codigo_retiro}`
-          : p.estado === 'en_camino' ? `${p.comercios?.nombre}: tu pedido va en camino` : `${p.comercios?.nombre}: ${p.estado}`
+          : p.estado === 'en_camino' ? `${p.comercios?.nombre}: tu pedido va en camino`
+          : p.estado === 'recibido' && p.solicitud_respuesta ? `${p.comercios?.nombre}: ya podés cambiar tu pedido`
+          : `${p.comercios?.nombre}: ${nombres[p.estado] ?? p.estado}`
         avisar(msg)
         navigator.vibrate?.([200, 100, 200])
       }
@@ -133,14 +211,31 @@ export default function MisPedidos() {
 
   const { activosP, pasadosP } = useMemo(() => {
     const l = pedidos.data ?? []
-    return { activosP: l.filter((p) => !['entregado', 'cancelado'].includes(p.estado)), pasadosP: l.filter((p) => ['entregado', 'cancelado'].includes(p.estado)) }
+    // Un cancelado que se está ofreciendo a otras tiendas sigue "activo" para el vecino
+    const vivo = (p) => !['entregado', 'cancelado'].includes(p.estado) || (p.estado === 'cancelado' && p.buscando_otra_tienda && !p.traspasado_a && Date.now() - new Date(p.cancelado_at ?? p.created_at).getTime() < 3600e3)
+    return { activosP: l.filter(vivo), pasadosP: l.filter((p) => !vivo(p)) }
   }, [pedidos.data])
 
+  const cancelarPedido = async (motivo) => {
+    try {
+      await rpc('actualizar_estado_pedido', { p_pedido: cancelar.item.id, p_estado: 'cancelado', p_motivo: motivo })
+      avisar('Pedido cancelado')
+      setCancelar(null)
+      pedidos.recargar()
+    } catch (e) { avisar(e.message, 'error'); pedidos.recargar(); throw e }
+  }
+  const enviarSolicitud = async (motivo) => {
+    try {
+      await rpc('solicitar_cambio_pedido', { p_pedido: solicitar.p.id, p_tipo: solicitar.tipo, p_motivo: motivo })
+      avisar('Listo, le avisamos al negocio. Te mostramos aquí su respuesta.')
+      setSolicitar(null)
+      pedidos.recargar()
+    } catch (e) { avisar(e.message, 'error'); throw e }
+  }
   const confirmarCancelacion = async () => {
     setCancelando(true)
     try {
-      if (cancelar.tipo === 'pedido') await rpc('actualizar_estado_pedido', { p_pedido: cancelar.item.id, p_estado: 'cancelado', p_motivo: 'Cancelado por el cliente' })
-      else await rpc('actualizar_estado_cita', { p_cita: cancelar.item.id, p_estado: 'cancelada' })
+      await rpc('actualizar_estado_cita', { p_cita: cancelar.item.id, p_estado: 'cancelada' })
       avisar('Cancelado')
       setCancelar(null)
     } catch (e) { avisar(e.message, 'error') } finally { setCancelando(false) }
@@ -161,7 +256,7 @@ export default function MisPedidos() {
               ? <Vacio icono={Receipt} titulo="Todavía no has pedido nada" accion={<Link to="/" className="font-semibold text-vecinal-700 underline">Ver negocios de mi colonia</Link>} />
               : (
                 <>
-                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} />)}
+                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: null })} />)}
                   {pasadosP.length > 0 && <h2 className="pt-2 text-sm font-bold uppercase tracking-wide text-stone-500">Anteriores</h2>}
                   {pasadosP.map((p) => <TarjetaPedido key={p.id} p={p} onCancelar={() => {}} />)}
                 </>
@@ -177,9 +272,32 @@ export default function MisPedidos() {
           </>
         )}
       </main>
-      <Confirmar abierta={Boolean(cancelar)} titulo={cancelar?.tipo === 'pedido' ? '¿Cancelar el pedido?' : '¿Cancelar el turno?'}
-        texto={cancelar?.tipo === 'pedido' ? 'Solo se puede cancelar mientras el negocio no empieza a prepararlo.' : 'El horario quedará libre para otro vecino.'}
+      <Confirmar abierta={cancelar?.tipo === 'cita'} titulo="¿Cancelar el turno?" texto="El horario quedará libre para otro vecino."
         textoOk="Sí, cancelar" peligro cargando={cancelando} onOk={confirmarCancelacion} onCancelar={() => setCancelar(null)} />
+      {cancelar?.tipo === 'pedido' && (
+        <HojaMotivo titulo="¿Por qué cancelás?" opciones={MOTIVOS_CLIENTE} textoOk="Cancelar pedido" peligro
+          explicacion={`Pedido en ${cancelar.item.comercios?.nombre ?? 'el negocio'}. El negocio ve el motivo. Si te faltó algo, mejor usá “Cambiar pedido”.`}
+          onCerrar={() => setCancelar(null)} onConfirmar={cancelarPedido} />
+      )}
+      {editar && <EditarPedido pedido={editar} onCerrar={() => setEditar(null)} onListo={() => { setEditar(null); pedidos.recargar() }} />}
+      {solicitar && !solicitar.tipo && (
+        <Hoja abierta onCerrar={() => setSolicitar(null)} titulo="¿Qué necesitás?">
+          <p className="text-sm text-stone-600"><b>{solicitar.p.comercios?.nombre}</b> ya {solicitar.p.estado === 'listo' ? 'tiene listo' : 'está preparando'} tu pedido, así que le preguntamos primero. Te avisamos aquí cuando responda.</p>
+          <div className="mt-3 grid gap-2">
+            <Boton tamano="lg" variante="contorno" className="justify-start" onClick={() => setSolicitar({ ...solicitar, tipo: 'cambiar' })}><PencilLine className="h-5 w-5" /> Me faltó algo o quiero cambiarlo</Boton>
+            <Boton tamano="lg" variante="contorno" className="justify-start text-red-600" onClick={() => setSolicitar({ ...solicitar, tipo: 'cancelar' })}><XCircle className="h-5 w-5" /> Quiero cancelarlo</Boton>
+          </div>
+        </Hoja>
+      )}
+      {solicitar?.tipo === 'cambiar' && (
+        <HojaMotivo titulo="Pedir un cambio" opciones={['Me faltó agregar algo', 'Quiero quitar algo', 'Quiero cambiar un producto']} textoOk="Enviar al negocio"
+          explicacion="Si el negocio acepta, tu pedido vuelve a “Recibido” y lo podés cambiar vos mismo."
+          placeholder="¿Qué te faltó? Ej. 2 horchatas más" onCerrar={() => setSolicitar(null)} onConfirmar={enviarSolicitud} />
+      )}
+      {solicitar?.tipo === 'cancelar' && (
+        <HojaMotivo titulo="Pedir que lo cancelen" opciones={MOTIVOS_CLIENTE} textoOk="Enviar al negocio" peligro
+          explicacion="El negocio ya lo empezó: decide si lo puede cancelar." onCerrar={() => setSolicitar(null)} onConfirmar={enviarSolicitud} />
+      )}
     </div>
   )
 }

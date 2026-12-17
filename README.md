@@ -76,6 +76,8 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `003_proveedores_anunciantes.sql`: proveedores, ofertas, solicitudes de visita, anunciantes, avisos y el interruptor `anunciantes_activos`.
   - `004_direccion_identidad_censo.sql`: dirección libre con punto del mapa, verificación de identidad con DUI (bucket privado `identidad`), censo de negocios con código de reclamo, rol `censista` y recomendaciones.
   - `005_listas_preguntas.sql`: listas de compra con comparación de precios entre tiendas, “mi tienda de siempre”, preguntas a tiendas (“¿Tenés Maseca?”, suena en el mostrador) y “lo más pedido a esta hora”.
+  - `006_cancelar_cambiar_pedidos.sql`: cancelar con motivo (quién y por qué), el vecino cambia su pedido mientras está “Recibido” o pide un cambio/cancelación después, y la tienda regresa un pedido un paso.
+  - `007_editar_traspasar_pedidos.sql`: la tienda edita el pedido (quita o baja cantidades) y, al cancelar, lo ofrece a tiendas cercanas; el vecino elige cuál lo hace.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
 ## 3. Crear el primer usuario `admin`

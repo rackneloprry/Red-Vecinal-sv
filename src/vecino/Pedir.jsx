@@ -201,7 +201,7 @@ export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas
 }
 
 /** Mis preguntas recientes con las respuestas en vivo. Solo aparece si hay alguna. */
-export function MisPreguntas({ catalogo }) {
+export function MisPreguntas({ catalogo, abrirCarrito }) {
   const { sesion, agregarVarios, avisar } = useApp()
   const uid = sesion?.user?.id
   const datos = useConsulta(async () => {
@@ -214,15 +214,22 @@ export function MisPreguntas({ catalogo }) {
   }, [uid], { tablas: uid ? [{ tabla: 'preguntas_tienda', filtro: `cliente_id=eq.${uid}` }, { tabla: 'respuestas_pregunta' }] : [] })
 
   const [ocultas, setOcultas] = useState(() => new Set())
+  const [otroCarrito, setOtroCarrito] = useState(null)
   const lista = (datos.data ?? []).filter((p) => !ocultas.has(p.id))
   if (!lista.length) return null
   const nombre = (id) => catalogo?.comercios.find((c) => c.id === id)
 
-  const pedir = (comercio, productoId, precio) => {
-    const producto = catalogo?.porComercio[comercio.id]?.find((p) => p.id === productoId)
-    if (!producto) { avisar('La tienda lo está agregando. Probá en un momento.'); return }
-    if (!agregarVarios(comercio, [{ producto, cantidad: 1 }])) { avisar('Tu carrito es de otra tienda. Terminá ese pedido primero.', 'error'); return }
-    avisar(`Agregado: ${producto.nombre} (${usd(precio)})`)
+  const pedir = async (comercio, productoId, reemplazar = false) => {
+    // Puede que el catálogo todavía no tenga el producto recién agregado: se busca directo
+    let producto = catalogo?.porComercio[comercio.id]?.find((p) => p.id === productoId)
+    if (!producto) {
+      const { data } = await supabase.from('productos_servicios').select('*').eq('id', productoId).maybeSingle()
+      producto = data
+    }
+    if (!producto || producto.activo === false) { avisar('Ese producto ya no está disponible en la tienda', 'error'); return }
+    if (!agregarVarios(comercio, [{ producto, cantidad: 1 }], { reemplazar })) { setOtroCarrito({ comercio, productoId }); return }
+    avisar(`Agregado: ${producto.nombre}. Revisá y confirmá tu pedido.`)
+    abrirCarrito?.()
   }
 
   return (
@@ -244,7 +251,7 @@ export function MisPreguntas({ catalogo }) {
                 <div key={r.comercio_id} className="mt-2 flex items-center gap-2 rounded-lg bg-vecinal-50 px-2.5 py-2">
                   <Check className="h-4 w-4 shrink-0 text-vecinal-700" />
                   <p className="min-w-0 flex-1 text-[13px]"><b>{c?.nombre ?? 'Una tienda'}</b>: sí tiene{r.precio != null && <> · <b>{usd(r.precio)}</b></>}{r.nota && <span className="text-stone-500"> · {r.nota}</span>}</p>
-                  {c && r.producto_id && <button type="button" onClick={() => pedir(c, r.producto_id, r.precio)} className="rounded-lg bg-vecinal-700 px-2.5 py-1 text-xs font-bold text-white">Pedir</button>}
+                  {c && r.producto_id && <button type="button" onClick={() => pedir(c, r.producto_id)} className="rounded-lg bg-vecinal-700 px-2.5 py-1 text-xs font-bold text-white">Pedir</button>}
                 </div>
               )
             })}
@@ -255,6 +262,11 @@ export function MisPreguntas({ catalogo }) {
           </div>
         )
       })}
+      <Hoja abierta={Boolean(otroCarrito)} onCerrar={() => setOtroCarrito(null)} titulo="¿Empezar otro pedido?"
+        pie={<div className="grid grid-cols-2 gap-2"><Boton variante="contorno" onClick={() => setOtroCarrito(null)}>Mantener</Boton>
+          <Boton onClick={() => { const o = otroCarrito; setOtroCarrito(null); pedir(o.comercio, o.productoId, true) }}>Vaciar y pedir</Boton></div>}>
+        <p className="text-sm text-stone-600">Tu carrito tiene productos de otra tienda y cada pedido va a un solo negocio. ¿Lo vaciamos para pedirle a <b>{otroCarrito?.comercio.nombre}</b>?</p>
+      </Hoja>
     </div>
   )
 }
@@ -272,6 +284,20 @@ export function useAvisoRespuestas(catalogo) {
         const c = cat.current?.comercios.find((x) => x.id === r.comercio_id)
         avisar(r.tiene ? `${c?.nombre ?? 'Una tienda'} respondió: sí tiene${r.precio != null ? ` (${usd(r.precio)})` : ''}` : `${c?.nombre ?? 'Una tienda'} respondió: no tiene`)
         navigator.vibrate?.(150)
+      })
+      // Otra tienda puede hacer un pedido que me cancelaron
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ofertas_traspaso' }, ({ new: o }) => {
+        if (o.estado !== 'acepta') return
+        const c = cat.current?.comercios.find((x) => x.id === o.comercio_id)
+        avisar(`${c?.nombre ?? 'Otra tienda'} puede hacer tu pedido por ${usd(o.total)}. Elegila en Mis pedidos.`)
+        navigator.vibrate?.([150, 80, 150])
+      })
+      // La tienda cambió mi pedido
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${uid}` }, ({ new: p }) => {
+        if (p.ultimo_cambio?.startsWith('El negocio cambió tu pedido') && p.modificado_at && Date.now() - new Date(p.modificado_at).getTime() < 15000) {
+          avisar(p.ultimo_cambio)
+          navigator.vibrate?.(150)
+        }
       })
       .subscribe()
     return () => { supabase.removeChannel(canal) }

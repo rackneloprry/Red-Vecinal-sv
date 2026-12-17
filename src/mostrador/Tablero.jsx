@@ -3,15 +3,15 @@
  * Alerta sonora + lectura por voz al entrar un pedido (vía Realtime).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bike, Footprints, ChefHat, CheckCircle2, PackageCheck, XCircle, Clock, Banknote, Smartphone, ShieldCheck, Store, Flame, Moon, Gauge, Image as ImageIcon } from 'lucide-react'
+import { Bike, Footprints, ChefHat, CheckCircle2, PackageCheck, XCircle, Clock, Banknote, Smartphone, ShieldCheck, Store, Flame, Moon, Gauge, Image as ImageIcon, Undo2, MessageSquareWarning, PencilLine } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, hora, minutosHasta, haceCuanto, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { sonarTimbre, hablar } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Hoja, cx } from '../components/ui.jsx'
-
-const MOTIVOS = ['Se agotó el producto', 'Estamos por cerrar', 'Dirección fuera de cobertura', 'El cliente lo pidió']
+import { HojaMotivo, MOTIVOS_COMERCIO, MOTIVOS_REGRESAR } from '../components/Motivo.jsx'
+import EditarPedidoComercio from './EditarPedidoComercio.jsx'
 
 function textoVoz(p, items) {
   const prods = items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ')
@@ -59,7 +59,7 @@ export function ControlesEnVivo({ comercio, onActualizar }) {
   )
 }
 
-function Ticket({ p, onAccion, onCancelar, onPago, destacado }) {
+function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEditar, destacado }) {
   const [verComprobante, setVerComprobante] = useState(false)
   const domicilio = p.tipo_entrega === 'domicilio'
   const minProg = p.momento === 'programado' ? minutosHasta(p.hora_programada) : null
@@ -87,6 +87,24 @@ function Ticket({ p, onAccion, onCancelar, onPago, destacado }) {
       {p.momento === 'programado' && (
         <p className={cx('mt-2 rounded-lg px-2 py-1 text-xs font-bold', urgente ? 'bg-amber-100 text-amber-900' : 'bg-sky-50 text-sky-800')}>
           Programado {hora(p.hora_programada)} {minProg != null && `· faltan ${minProg} min`}
+        </p>
+      )}
+      {p.solicitud_cliente && (
+        <div className="mt-2 rounded-xl bg-sky-50 p-3 ring-2 ring-sky-300">
+          <p className="flex items-center gap-1.5 text-sm font-extrabold text-sky-900"><MessageSquareWarning className="h-4 w-4" />
+            {p.solicitud_cliente === 'cancelar' ? 'El cliente pide CANCELAR' : 'El cliente quiere CAMBIAR algo'}</p>
+          {p.solicitud_motivo && <p className="mt-0.5 text-sm text-sky-950">“{p.solicitud_motivo}”</p>}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Boton tamano="sm" variante="contorno" onClick={() => onSolicitud(p, false)}>No se puede</Boton>
+            <Boton tamano="sm" variante={p.solicitud_cliente === 'cancelar' ? 'peligro' : 'primario'} onClick={() => onSolicitud(p, true)}>
+              {p.solicitud_cliente === 'cancelar' ? 'Sí, cancelar' : 'Que lo cambie'}
+            </Boton>
+          </div>
+        </div>
+      )}
+      {p.ultimo_cambio && p.modificado_at && Date.now() - new Date(p.modificado_at).getTime() < 3 * 3600e3 && (
+        <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+          <PencilLine className="mt-px h-3.5 w-3.5 shrink-0" />{p.ultimo_cambio} · {haceCuanto(p.modificado_at)}
         </p>
       )}
       <ul className="mt-3 space-y-1">
@@ -119,8 +137,16 @@ function Ticket({ p, onAccion, onCancelar, onPago, destacado }) {
         {acciones.map(([estado, texto, Icono, variante]) => (
           <Boton key={estado} tamano="lg" variante={variante} className="flex-1" onClick={() => onAccion(p, estado)}><Icono className="h-5 w-5" />{texto}</Boton>
         ))}
-        {['recibido', 'preparando'].includes(p.estado) && <Boton tamano="lg" variante="contorno" className="text-red-600" onClick={() => onCancelar(p)} aria-label="Cancelar pedido"><XCircle className="h-5 w-5" /></Boton>}
+        {['recibido', 'preparando', 'listo'].includes(p.estado) && <>
+          <Boton tamano="lg" variante="contorno" onClick={() => onEditar(p)} aria-label="Editar pedido"><PencilLine className="h-5 w-5" /></Boton>
+          <Boton tamano="lg" variante="contorno" className="text-red-600" onClick={() => onCancelar(p)} aria-label="Cancelar pedido"><XCircle className="h-5 w-5" /></Boton>
+        </>}
       </div>
+      {['preparando', 'listo'].includes(p.estado) && (
+        <button type="button" onClick={() => onRegresar(p)} className="mt-2 flex items-center gap-1 text-xs font-bold text-stone-500">
+          <Undo2 className="h-3.5 w-3.5" /> Regresar a “{p.estado === 'listo' ? 'En preparación' : 'Nuevos'}” para corregir algo
+        </button>
+      )}
       <Hoja abierta={verComprobante} onCerrar={() => setVerComprobante(false)} titulo="Comprobante de transferencia"
         pie={<div className="grid grid-cols-2 gap-2">
           <Boton variante="contorno" onClick={() => { onPago(p, false); setVerComprobante(false) }}>No coincide</Boton>
@@ -138,6 +164,9 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
   useReloj(30000)
   const [pestana, setPestana] = useState('nuevos')
   const [cancelar, setCancelar] = useState(null)
+  const [regresar, setRegresar] = useState(null)
+  const [rechazar, setRechazar] = useState(null)
+  const [editar, setEditar] = useState(null)
   const [recientes, setRecientes] = useState([])
   const turnoRef = useRef(turnoAbierto)
   turnoRef.current = turnoAbierto
@@ -150,8 +179,22 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
     {
       tablas: [{ tabla: 'pedidos', filtro: `comercio_id=eq.${comercio.id}` }],
       onCambio: async (payload) => {
-        if (payload.eventType !== 'INSERT') return
         const p = payload.new
+        // El cliente pidió cancelar/cambiar o cambió su pedido: avisar con sonido
+        if (payload.eventType === 'UPDATE' && p && turnoRef.current) {
+          const reciente = (t) => t && Date.now() - new Date(t).getTime() < 15000
+          if (p.solicitud_cliente && reciente(p.solicitud_at)) {
+            sonarTimbre(2)
+            if (vozRef.current) hablar(`${p.cliente_nombre || 'Un cliente'} pide ${p.solicitud_cliente === 'cancelar' ? 'cancelar' : 'cambiar'} su pedido. ${p.solicitud_motivo || ''}`)
+          } else if (p.ultimo_cambio?.startsWith('El cliente cambió') && reciente(p.modificado_at)) {
+            sonarTimbre(2)
+            if (vozRef.current) hablar(`${p.cliente_nombre || 'Un cliente'} cambió su pedido.`)
+          } else if (p.estado === 'cancelado' && p.cancelado_por === 'cliente' && reciente(p.cancelado_at)) {
+            sonarTimbre(1)
+            if (vozRef.current) hablar(`${p.cliente_nombre || 'Un cliente'} canceló su pedido.`)
+          }
+        }
+        if (payload.eventType !== 'INSERT') return
         setRecientes((r) => [...r, p.id])
         setTimeout(() => setRecientes((r) => r.filter((x) => x !== p.id)), 60000)
         if (!turnoRef.current) return
@@ -184,6 +227,14 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
       pedidos.recargar()
     } catch (e) { avisar(e.message, 'error') }
   }
+  const llamar = async (fn, args, ok) => {
+    try { await rpc(fn, args); if (ok) avisar(ok); pedidos.recargar() } catch (e) { avisar(e.message, 'error'); throw e }
+  }
+  const solicitud = (p, aceptar) => {
+    if (!aceptar) { setRechazar(p); return }
+    llamar('responder_solicitud_pedido', { p_pedido: p.id, p_aceptar: true, p_respuesta: null },
+      p.solicitud_cliente === 'cancelar' ? 'Pedido cancelado a pedido del cliente' : 'Listo: el cliente ya puede cambiar su pedido').catch(() => {})
+  }
   const pago = async (p, ok) => {
     try { await rpc('marcar_pago_verificado', { p_pedido: p.id, p_ok: ok }); pedidos.recargar() } catch (e) { avisar(e.message, 'error') }
   }
@@ -214,14 +265,38 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
       {pedidos.cargando && !pedidos.data ? <Cargando /> : lista.length === 0 ? (
         <Vacio icono={ChefHat} titulo={pestana === 'nuevos' ? 'Sin pedidos nuevos' : 'Nada por aquí'} texto={turnoAbierto ? 'Te avisamos con sonido cuando entre uno.' : 'Abrí turno para recibir alertas con sonido.'} />
       ) : (
-        <div className="space-y-3">{lista.map((p) => <Ticket key={p.id} p={p} destacado={recientes.includes(p.id)} onAccion={accion} onPago={pago} onCancelar={setCancelar} />)}</div>
+        <div className="space-y-3">{lista.map((p) => <Ticket key={p.id} p={p} destacado={recientes.includes(p.id)} onAccion={accion} onPago={pago} onCancelar={setCancelar} onRegresar={setRegresar} onSolicitud={solicitud} onEditar={setEditar} />)}</div>
       )}
-      <Hoja abierta={Boolean(cancelar)} onCerrar={() => setCancelar(null)} titulo="¿Por qué cancelás?">
-        <div className="grid gap-2">
-          {MOTIVOS.map((m) => <Boton key={m} variante="contorno" className="justify-start" onClick={() => { accion(cancelar, 'cancelado', m); setCancelar(null) }}>{m}</Boton>)}
-        </div>
-        <p className="mt-3 text-xs text-stone-500">El stock se devuelve automáticamente y el vecino ve el motivo.</p>
-      </Hoja>
+      {cancelar && (
+        <HojaMotivo titulo="¿Por qué cancelás?" opciones={MOTIVOS_COMERCIO} textoOk="Cancelar pedido" peligro
+          explicacion={`Pedido de ${cancelar.cliente_nombre || 'un vecino'} por ${usd(cancelar.total)}. El vecino ve el motivo; el stock y el fiado se devuelven solos.`}
+          placeholder="Explicale al vecino (ej. se acabó el queso, mañana sí hay)"
+          casilla={{ texto: 'Ofrecer este pedido a otras tiendas cercanas', ayuda: 'Las que lo puedan hacer le dan su precio al vecino y él elige. Así no se queda sin su pedido.', inicial: true }}
+          onCerrar={() => setCancelar(null)}
+          onConfirmar={async (m, ofrecer) => {
+            await llamar('actualizar_estado_pedido', { p_pedido: cancelar.id, p_estado: 'cancelado', p_motivo: m }, ofrecer ? null : 'Pedido cancelado')
+            if (ofrecer) {
+              try {
+                const n = await rpc('ofrecer_pedido_a_otras', { p_pedido: cancelar.id })
+                avisar(n ? `Pedido cancelado y ofrecido a ${n} tienda${n === 1 ? '' : 's'} cercana${n === 1 ? '' : 's'}` : 'Pedido cancelado. No hay otras tiendas abiertas cerca para ofrecerlo.')
+              } catch (e) { avisar(`Cancelado, pero no se pudo ofrecer: ${e.message}`, 'error') }
+            }
+            setCancelar(null)
+          }} />
+      )}
+      {editar && <EditarPedidoComercio pedido={editar} onCerrar={() => setEditar(null)} onListo={() => { setEditar(null); pedidos.recargar() }} />}
+      {regresar && (
+        <HojaMotivo titulo={`Regresar a “${regresar.estado === 'listo' ? 'En preparación' : 'Nuevos'}”`} opciones={MOTIVOS_REGRESAR} obligatorio={false} textoOk="Regresar"
+          explicacion="Para corregir algo antes de entregarlo. El vecino ve que su pedido volvió un paso."
+          onCerrar={() => setRegresar(null)}
+          onConfirmar={async (m) => { await llamar('revertir_estado_pedido', { p_pedido: regresar.id, p_motivo: m || null }, 'Pedido regresado'); setPestana(regresar.estado === 'listo' ? 'preparando' : 'nuevos'); setRegresar(null) }} />
+      )}
+      {rechazar && (
+        <HojaMotivo titulo="Responderle al vecino" opciones={rechazar.solicitud_cliente === 'cancelar' ? ['Ya está casi listo', 'Ya lo preparamos', 'Ya salió'] : ['Ya está casi listo', 'Hacé otro pedido con lo que falta']}
+          textoOk="Enviar respuesta" placeholder="Ej. ya sale en 5 minutos"
+          onCerrar={() => setRechazar(null)}
+          onConfirmar={async (m) => { await llamar('responder_solicitud_pedido', { p_pedido: rechazar.id, p_aceptar: false, p_respuesta: m }, 'Respuesta enviada'); setRechazar(null) }} />
+      )}
     </div>
   )
 }

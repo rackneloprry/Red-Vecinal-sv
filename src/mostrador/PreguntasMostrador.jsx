@@ -9,15 +9,23 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { sonarTimbre, hablar } from '../lib/alertas.js'
-import { entenderPedido } from '../lib/entender.js'
 import { haceCuanto } from '../lib/formato.js'
 import { Boton, cx, inputClase } from '../components/ui.jsx'
 
-/** "¿Tenés Maseca de 2 libras?" → "Maseca de 2 libras" (para el nombre en el inventario) */
+/**
+ * Nombre corto para el inventario a partir de la pregunta:
+ * "¿Tenés Maseca de 2 libras?" → "Maseca de 2 libras";
+ * "tiene manzanita te decías que vienen en bolsita…" → "Manzanita".
+ * Se respetan las tildes; la tienda lo puede corregir antes de guardar.
+ */
 function productoDeLaPregunta(texto) {
-  const partes = entenderPedido(texto).map((p) => p.texto)
-  const t = partes.join(', ')
-  return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''
+  let t = (texto ?? '').replace(/[¿?¡!]/g, ' ').trim()
+  t = t.replace(/^(hola|buenas|buenos días|buenas tardes|buenas noches)[,\s]+/i, '')
+  t = t.replace(/^(tiene|tienen|tenés|tenes|tendrá|tendrán|hay|venden|vende|me vende|me vendés|quiero|necesito|busco|ocupo)\s+/i, '')
+  t = t.split(/,|\s+(?:que|para|porque|y|o|pero|con el|con la)\s+/i)[0]
+  const palabras = t.split(/\s+/).filter(Boolean)
+  const corto = palabras.slice(0, palabras.length > 4 && !/\d/.test(palabras.slice(1, 4).join(' ')) ? 2 : 4).join(' ')
+  return corto ? corto.charAt(0).toUpperCase() + corto.slice(1) : ''
 }
 
 export default function PreguntasMostrador({ comercio, turnoAbierto, voz, visible }) {

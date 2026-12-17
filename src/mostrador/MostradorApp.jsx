@@ -1,16 +1,20 @@
 /**
  * Modo Mostrador: pantalla para apoyar el celular en el negocio.
  * Abrir turno → desbloquea audio, pantalla siempre encendida, voz opcional.
+ * El turno queda abierto (aunque se recargue la página o se salga del mostrador)
+ * hasta "Cerrar turno" o hasta el fin del horario del negocio; se puede extender.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck } from 'lucide-react'
+import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
-import { useConsulta } from '../hooks/useConsulta.js'
+import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { desbloquearAudio, mantenerPantalla, reactivarPantallaAlVolver, sonarTimbre, hablar, callar } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, cx } from '../components/ui.jsx'
+import { finDeTurno } from '../lib/horario.js'
+import { hora } from '../lib/formato.js'
 import Tablero from './Tablero.jsx'
 import Inventario from './Inventario.jsx'
 import Agenda from './Agenda.jsx'
@@ -20,15 +24,23 @@ import RegistrarComercio from './RegistrarComercio.jsx'
 import LibretaFiado from './LibretaFiado.jsx'
 import Surtir from './Surtir.jsx'
 import PreguntasMostrador from './PreguntasMostrador.jsx'
+import TraspasosMostrador from './TraspasosMostrador.jsx'
 
 export default function MostradorApp() {
   const { sesion, avisar } = useApp()
   const uid = sesion.user.id
   const [comercioId, setComercioId] = useState(() => leerPref('mostrador:comercio', null))
   const [seccion, setSeccion] = useState('pedidos')
-  const [turno, setTurno] = useState(false)
+  // Turno guardado: { comercio_id, hasta (ISO o null = hasta que lo cierre) }
+  const [turnoGuardado, setTurnoGuardado] = useState(() => {
+    const t = leerPref('mostrador:turno', null)
+    return t && (!t.hasta || new Date(t.hasta) > new Date()) ? t : null
+  })
+  const turno = Boolean(turnoGuardado)
+  const [sonidoListo, setSonidoListo] = useState(false)
+  const guardarTurno = (t) => { setTurnoGuardado(t); guardarPref('mostrador:turno', t) }
   const [voz, setVoz] = useState(() => leerPref('mostrador:voz', true))
-  const [pantalla, setPantalla] = useState(false)
+  const [, setPantalla] = useState(false)
   const [registrar, setRegistrar] = useState(false)
 
   const mios = useConsulta(() => q(supabase.from('comercios').select('*').eq('owner_id', uid).order('created_at')), [uid], { tablas: [{ tabla: 'comercios', filtro: `owner_id=eq.${uid}` }] })
@@ -55,16 +67,58 @@ export default function MostradorApp() {
     try { await q(supabase.from('comercios').update(cambios).eq('id', comercio.id)); return true } catch (e) { avisar(e.message, 'error'); mios.recargar(); return false }
   }, [comercio?.id, mios, avisar])
 
-  const abrirTurno = async () => {
+  const activarSonido = async ({ esperar = false } = {}) => {
     await desbloquearAudio()
-    const ok = await mantenerPantalla(true)
-    setPantalla(ok)
-    setTurno(true)
+    setPantalla(await mantenerPantalla(true))
+    // Si fue el primer toque en cualquier botón, el aviso se quita después del toque
+    // (si desaparece antes, la pantalla se mueve y el toque cae en otro botón)
+    if (esperar) setTimeout(() => setSonidoListo(true), 600)
+    else setSonidoListo(true)
+  }
+  const abrirTurno = async () => {
+    await activarSonido()
+    const fin = finDeTurno(comercio.horario)
+    guardarTurno({ comercio_id: comercio.id, hasta: fin ? fin.toISOString() : null })
     sonarTimbre(1)
-    if (voz) hablar('Turno abierto. Te aviso cuando entre un pedido.')
+    if (voz) hablar(fin ? `Turno abierto hasta las ${hora(fin)}. Te aviso cuando entre un pedido.` : 'Turno abierto. Te aviso cuando entre un pedido.')
     if (comercio.estado_tienda === 'cerrado') actualizar({ estado_tienda: 'abierto' })
   }
-  const cerrarTurno = async () => { await mantenerPantalla(false); setPantalla(false); setTurno(false); callar() }
+  const cerrarTurno = async ({ automatico = false } = {}) => {
+    await mantenerPantalla(false); setPantalla(false); guardarTurno(null); callar()
+    if (automatico) {
+      actualizar({ estado_tienda: 'cerrado' })
+      avisar('Terminó tu horario: cerramos el turno y la tienda quedó "Cerrado"')
+      if (voz) hablar('Terminó tu horario. Cerré el turno.')
+    }
+  }
+  const extender = (minutos = 60) => {
+    const base = Math.max(Date.now(), turnoGuardado?.hasta ? new Date(turnoGuardado.hasta).getTime() : Date.now())
+    const hasta = new Date(base + minutos * 60000)
+    guardarTurno({ ...turnoGuardado, hasta: hasta.toISOString() })
+    avisar(`Horario extendido hasta las ${hora(hasta)}`)
+  }
+
+  // Cierre automático al terminar el horario (salvo que se extienda)
+  useEffect(() => {
+    if (!turnoGuardado?.hasta) return undefined
+    const revisar = () => { if (comercio && new Date(turnoGuardado.hasta) <= new Date()) cerrarTurno({ automatico: true }) }
+    revisar()
+    const t = setInterval(revisar, 20000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnoGuardado?.hasta, comercio?.id])
+
+  // Al volver con el turno abierto, el navegador pide un toque para el sonido: el primer toque lo reactiva
+  useEffect(() => {
+    if (!turno || sonidoListo) return undefined
+    const h = () => { activarSonido({ esperar: true }) }
+    document.addEventListener('pointerdown', h, { once: true })
+    return () => document.removeEventListener('pointerdown', h)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turno, sonidoListo])
+  useReloj(30000)
+  const finAviso = turnoGuardado?.hasta ? new Date(turnoGuardado.hasta) : null
+  const minutosRestantes = finAviso ? Math.round((finAviso.getTime() - Date.now()) / 60000) : null
 
   if (mios.cargando && !mios.data) return <Cargando className="min-h-dvh" />
 
@@ -115,15 +169,33 @@ export default function MostradorApp() {
             <Power className="h-6 w-6" /> Abrir turno y activar sonido
           </button>
         ) : (
-          <div className="flex items-center justify-between gap-2 bg-vecinal-700 px-4 py-2 text-xs font-semibold">
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 animate-pulse rounded-full bg-maiz-300" /><Volume2 className="h-4 w-4" /> Turno abierto · sonido{voz ? ' y voz' : ''} activos{pantalla ? ' · pantalla encendida' : ''}</span>
-            <button type="button" onClick={cerrarTurno} className="rounded-lg px-2 py-1 ring-1 ring-white/30">Cerrar turno</button>
-          </div>
+          <>
+            {!sonidoListo && (
+              <button type="button" onClick={() => activarSonido()} className="flex w-full animate-pulse items-center justify-center gap-2 bg-comal-500 py-3 text-sm font-black">
+                <BellRing className="h-5 w-5" /> Tocá aquí para reactivar el sonido
+              </button>
+            )}
+            <div className="flex items-center justify-between gap-2 bg-vecinal-700 px-4 py-2 text-xs font-semibold">
+              <span className="flex min-w-0 items-center gap-1.5"><span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-maiz-300" /><Volume2 className="h-4 w-4 shrink-0" />
+                <span className="truncate">{finAviso ? `Abierto hasta ${hora(finAviso)}` : 'Abierto hasta que lo cierres'}{voz ? ' · con voz' : ''}</span></span>
+              <span className="flex shrink-0 gap-1.5">
+                <button type="button" onClick={() => extender(60)} className="flex items-center gap-1 rounded-lg px-2 py-1 ring-1 ring-white/30"><TimerReset className="h-3.5 w-3.5" /> +1 h</button>
+                <button type="button" onClick={() => cerrarTurno()} className="rounded-lg px-2 py-1 ring-1 ring-white/30">Cerrar turno</button>
+              </span>
+            </div>
+            {minutosRestantes != null && minutosRestantes <= 15 && (
+              <div className="flex items-center justify-between gap-2 bg-amber-400 px-4 py-2 text-xs font-bold text-stone-900">
+                <span>Tu horario termina en {Math.max(minutosRestantes, 0)} min. ¿Seguís atendiendo?</span>
+                <button type="button" onClick={() => extender(60)} className="rounded-lg bg-stone-900 px-2.5 py-1 text-white">Extender horario 1 h</button>
+              </div>
+            )}
+          </>
         )}
       </header>
       <main className="px-4 pb-28 pt-4">
         {/* Siempre escuchando preguntas de vecinos; la tarjeta se ve en Pedidos */}
         <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
+        <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
         {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} />}
         {seccion === 'productos' && <Inventario comercio={comercio} />}
         {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} />}

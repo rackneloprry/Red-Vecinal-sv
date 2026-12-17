@@ -17,6 +17,8 @@
 --   9c. Proveedores y anunciantes (interruptor anunciantes_activos)
 --   9d. Verificación de identidad (DUI), censo de negocios y recomendaciones
 --   9e. Listas de compra, preguntas a tiendas y "lo más pedido"
+--   9f. Cancelar, regresar y cambiar pedidos
+--   9g. La tienda edita el pedido y traspaso a otras tiendas
 --  10. Administración (aprobaciones y roles)
 --  11. Storage (bucket imagenes-red)
 --  12. Realtime
@@ -338,6 +340,19 @@ alter table public.pedidos add constraint pedidos_metodo_pago_check check (metod
 alter table public.pedidos alter column casa drop not null;
 alter table public.pedidos add column if not exists lat numeric(9,6);
 alter table public.pedidos add column if not exists lng numeric(9,6);
+-- 006: quién canceló, pedidos de cambio/cancelación del cliente y modificaciones
+alter table public.pedidos add column if not exists cancelado_por text;
+alter table public.pedidos drop constraint if exists pedidos_cancelado_por_check;
+alter table public.pedidos add constraint pedidos_cancelado_por_check check (cancelado_por is null or cancelado_por in ('cliente','comercio','repartidor','admin'));
+alter table public.pedidos add column if not exists solicitud_cliente text;
+alter table public.pedidos drop constraint if exists pedidos_solicitud_cliente_check;
+alter table public.pedidos add constraint pedidos_solicitud_cliente_check check (solicitud_cliente is null or solicitud_cliente in ('cancelar','cambiar'));
+alter table public.pedidos add column if not exists solicitud_motivo text;
+alter table public.pedidos add column if not exists solicitud_at timestamptz;
+alter table public.pedidos add column if not exists solicitud_respuesta text;
+alter table public.pedidos add column if not exists veces_modificado int not null default 0;
+alter table public.pedidos add column if not exists modificado_at timestamptz;
+alter table public.pedidos add column if not exists ultimo_cambio text;
 
 create index if not exists pedidos_comercio_idx on public.pedidos (comercio_id, created_at desc);
 create index if not exists pedidos_cliente_idx on public.pedidos (cliente_id, created_at desc);
@@ -644,7 +659,16 @@ begin
     when 'cancelado'  then v_dueno or (v_p.cliente_id = v_uid and v_p.estado = 'recibido')
     else false
   end;
-  if not v_ok then raise exception 'No podés cambiar este pedido a "%"', p_estado; end if;
+  if not v_ok then
+    if p_estado = 'cancelado' and v_p.cliente_id = v_uid then
+      raise exception 'El negocio ya empezó tu pedido. Pedile que lo cancele desde "Pedir un cambio o cancelar".';
+    end if;
+    raise exception 'No podés cambiar este pedido a "%"', p_estado;
+  end if;
+  -- 006: el negocio siempre dice por qué cancela (el vecino lo ve)
+  if p_estado = 'cancelado' and (v_dueno or v_admin) and v_p.cliente_id <> v_uid and char_length(trim(coalesce(p_motivo, ''))) < 3 then
+    raise exception 'Contale al vecino por qué cancelás';
+  end if;
 
   if p_estado = 'cancelado' then
     -- Devuelve el stock reservado
@@ -670,7 +694,11 @@ begin
     en_camino_at  = case when p_estado = 'en_camino' then now() else en_camino_at end,
     entregado_at  = case when p_estado = 'entregado' then now() else entregado_at end,
     cancelado_at  = case when p_estado = 'cancelado' then now() else cancelado_at end,
-    motivo_cancelacion = case when p_estado = 'cancelado' then nullif(trim(p_motivo), '') else motivo_cancelacion end,
+    motivo_cancelacion = case when p_estado = 'cancelado' then left(nullif(trim(p_motivo), ''), 300) else motivo_cancelacion end,
+    cancelado_por = case when p_estado <> 'cancelado' then cancelado_por
+                         when v_p.cliente_id = v_uid then 'cliente'
+                         when v_dueno then 'comercio' when v_rep then 'repartidor' else 'admin' end,
+    solicitud_cliente = case when p_estado in ('cancelado','entregado','en_camino') then null else solicitud_cliente end,
     eta_entrega_at = case
       when p_estado = 'listo' and tipo_entrega = 'domicilio' then now() + make_interval(mins => minutos_reparto(anillo))
       when p_estado = 'listo' then now()
@@ -2486,6 +2514,441 @@ begin
   end loop;
 end $$;
 -- ============================ FIN 9e =========================================
+
+-- =============================================================================
+-- 9f. CANCELAR, REGRESAR Y CAMBIAR PEDIDOS  (migración 006, re-ejecutable)
+--   · El vecino cancela solo mientras el pedido está "recibido"; después pide al negocio
+--     que lo cancele o que le deje cambiarlo (solicitud_cliente), con su motivo.
+--   · El vecino cambia los productos de su pedido mientras está "recibido"
+--     (stock, envío gratis y fiado se recalculan en el servidor).
+--   · El negocio regresa un pedido un paso (listo → preparando → recibido) para
+--     corregir algo, y responde las solicitudes del vecino.
+-- =============================================================================
+
+-- El vecino pide cancelar o cambiar un pedido que el negocio ya empezó
+create or replace function public.solicitar_cambio_pedido(p_pedido uuid, p_tipo text, p_motivo text)
+returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare v_p public.pedidos;
+begin
+  if p_tipo not in ('cancelar','cambiar') then raise exception 'Solicitud no válida'; end if;
+  if char_length(trim(coalesce(p_motivo, ''))) < 3 then raise exception 'Contale al negocio qué necesitás'; end if;
+  select * into v_p from pedidos where id = p_pedido for update;
+  if not found or v_p.cliente_id <> auth.uid() then raise exception 'Pedido no encontrado'; end if;
+  if v_p.estado = 'recibido' then raise exception 'Tu pedido todavía no empezó: podés cambiarlo o cancelarlo vos mismo'; end if;
+  if v_p.estado not in ('preparando','listo') then raise exception 'Tu pedido ya va en camino o está cerrado'; end if;
+  update pedidos set solicitud_cliente = p_tipo, solicitud_motivo = left(trim(p_motivo), 200),
+         solicitud_at = now(), solicitud_respuesta = null
+   where id = v_p.id returning * into v_p;
+  return v_p;
+end $$;
+
+-- El negocio regresa el pedido un paso para corregir algo
+create or replace function public.revertir_estado_pedido(p_pedido uuid, p_motivo text default null)
+returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare
+  v_p public.pedidos;
+  v_nuevo text;
+begin
+  select * into v_p from pedidos where id = p_pedido for update;
+  if not found then raise exception 'Pedido no encontrado'; end if;
+  if not (public.es_dueno_comercio(v_p.comercio_id) or public.es_admin()) then raise exception 'Solo el negocio puede regresar el pedido'; end if;
+  v_nuevo := case v_p.estado when 'preparando' then 'recibido' when 'listo' then 'preparando' end;
+  if v_nuevo is null then raise exception 'Este pedido ya no se puede regresar (ya salió o está cerrado)'; end if;
+  update pedidos set estado = v_nuevo,
+         preparando_at = case when v_nuevo = 'recibido' then null else preparando_at end,
+         listo_at = null,
+         ultimo_cambio = left('El negocio lo regresó a "' || case v_nuevo when 'recibido' then 'Recibido' else 'En preparación' end || '"'
+                         || coalesce(': ' || nullif(trim(p_motivo), ''), ''), 300),
+         modificado_at = now()
+   where id = v_p.id returning * into v_p;
+  return v_p;
+end $$;
+
+-- El negocio responde la solicitud del vecino
+create or replace function public.responder_solicitud_pedido(p_pedido uuid, p_aceptar boolean, p_respuesta text default null)
+returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare v_p public.pedidos;
+begin
+  select * into v_p from pedidos where id = p_pedido for update;
+  if not found then raise exception 'Pedido no encontrado'; end if;
+  if not (public.es_dueno_comercio(v_p.comercio_id) or public.es_admin()) then raise exception 'Solo el negocio puede responder'; end if;
+  if v_p.solicitud_cliente is null then raise exception 'Este pedido no tiene solicitudes pendientes'; end if;
+  if not p_aceptar then
+    update pedidos set solicitud_cliente = null,
+           solicitud_respuesta = left(coalesce(nullif(trim(p_respuesta), ''), 'El negocio no pudo aceptarlo'), 200)
+     where id = v_p.id returning * into v_p;
+    return v_p;
+  end if;
+  if v_p.solicitud_cliente = 'cancelar' then
+    perform public.actualizar_estado_pedido(v_p.id, 'cancelado', 'Cancelado a pedido del cliente: ' || coalesce(v_p.solicitud_motivo, ''));
+    update pedidos set cancelado_por = 'cliente', solicitud_cliente = null where id = v_p.id returning * into v_p;
+  else
+    if v_p.estado not in ('preparando','listo') then raise exception 'El pedido ya no se puede cambiar'; end if;
+    update pedidos set estado = 'recibido', preparando_at = null, listo_at = null, solicitud_cliente = null,
+           solicitud_respuesta = left(coalesce(nullif(trim(p_respuesta), ''), 'Listo, ya podés cambiar tu pedido'), 200),
+           ultimo_cambio = 'El negocio aceptó que el cliente cambie el pedido', modificado_at = now()
+     where id = v_p.id returning * into v_p;
+  end if;
+  return v_p;
+end $$;
+
+-- El vecino cambia los productos de su pedido mientras está "recibido"
+create or replace function public.modificar_pedido(p_pedido uuid, p_items jsonb)
+returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare
+  v_p        public.pedidos;
+  v_com      public.comercios;
+  v_item     jsonb;
+  v_prod     public.productos_servicios;
+  v_cant     int;
+  v_subtotal numeric := 0;
+  v_combo    boolean := false;
+  v_lineas   jsonb := '[]'::jsonb;
+  v_gratis   boolean := false;
+  v_costo    numeric := 0;
+  v_subsidio numeric := 0;
+  v_total    numeric;
+  v_cuenta   public.cuentas_fiado;
+  v_delta    numeric;
+  v_detalle  text;
+  v_paga     numeric;
+begin
+  select * into v_p from pedidos where id = p_pedido for update;
+  if not found or v_p.cliente_id <> auth.uid() then raise exception 'Pedido no encontrado'; end if;
+  if v_p.estado <> 'recibido' then
+    raise exception 'El negocio ya empezó tu pedido. Pedile un cambio desde "Pedir un cambio o cancelar".';
+  end if;
+  if v_p.veces_modificado >= 5 then raise exception 'Ya cambiaste este pedido 5 veces. Si necesitás otra cosa, cancelalo y hacé uno nuevo.'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'El pedido no puede quedar vacío. Si ya no lo querés, cancelalo.';
+  end if;
+  if jsonb_array_length(p_items) > 40 then raise exception 'Demasiados productos'; end if;
+  select * into v_com from comercios where id = v_p.comercio_id;
+
+  -- Devuelve el stock del pedido anterior
+  update productos_servicios ps set stock = ps.stock + i.cantidad
+    from pedido_items i
+   where i.pedido_id = v_p.id and i.producto_id = ps.id and ps.stock is not null;
+
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    v_cant := (v_item ->> 'cantidad')::int;
+    if v_cant is null or v_cant < 1 or v_cant > 99 then raise exception 'Cantidad inválida'; end if;
+    select * into v_prod from productos_servicios
+     where id = (v_item ->> 'producto_id')::uuid and comercio_id = v_com.id for update;
+    if not found or not v_prod.activo or v_prod.tipo <> 'producto' then raise exception 'Un producto ya no está disponible'; end if;
+    if v_prod.stock is not null then
+      if v_prod.stock < v_cant then raise exception 'Solo quedan % de "%"', v_prod.stock, v_prod.nombre; end if;
+      update productos_servicios set stock = stock - v_cant where id = v_prod.id;
+    end if;
+    v_subtotal := v_subtotal + v_prod.precio * v_cant;
+    if v_prod.incluye_envio_gratis then v_combo := true; end if;
+    v_lineas := v_lineas || jsonb_build_object('producto_id', v_prod.id, 'nombre', v_prod.nombre, 'precio', v_prod.precio, 'cantidad', v_cant);
+  end loop;
+
+  -- Envío gratis: mismas reglas que al crear el pedido
+  if v_p.tipo_entrega = 'domicilio' then
+    v_gratis := (v_com.envio_gratis_siempre
+                 or (v_com.envio_gratis_minimo is not null and v_subtotal >= v_com.envio_gratis_minimo)
+                 or v_combo)
+                and (not v_com.envio_gratis_solo_local or v_p.anillo = 'local');
+    if v_gratis then v_costo := 0; v_subsidio := v_p.tarifa_envio_base; else v_costo := v_p.tarifa_envio_base; v_subsidio := 0; end if;
+  end if;
+  v_total := v_subtotal + v_costo;
+  select string_agg((l ->> 'cantidad') || '× ' || (l ->> 'nombre'), ', ') into v_detalle from jsonb_array_elements(v_lineas) l;
+
+  -- Fiado: ajusta la libreta por la diferencia
+  v_delta := v_total - v_p.total;
+  if v_p.metodo_pago = 'fiado' and v_delta <> 0 then
+    select * into v_cuenta from cuentas_fiado where comercio_id = v_com.id and cliente_id = v_p.cliente_id for update;
+    if not found then raise exception 'No se encontró tu cuenta de fiado'; end if;
+    if v_delta > 0 and v_delta > v_cuenta.limite_credito - v_cuenta.saldo_actual then
+      raise exception 'Con el cambio te pasás de tu crédito disponible ($%). Quitá algo o cancelá y pagá con otro método.',
+        to_char(greatest(v_cuenta.limite_credito - v_cuenta.saldo_actual, 0), 'FM999990.00');
+    end if;
+    update cuentas_fiado set saldo_actual = greatest(saldo_actual + v_delta, 0) where id = v_cuenta.id returning * into v_cuenta;
+    insert into movimientos_fiado (cuenta_fiado_id, pedido_id, tipo, monto, descripcion, saldo_resultante, registrado_por)
+    values (v_cuenta.id, v_p.id, case when v_delta > 0 then 'cargo_pedido' else 'anulacion' end, abs(v_delta),
+            'Pedido #' || v_p.codigo_retiro || ' cambiado: ' || v_detalle, v_cuenta.saldo_actual, auth.uid());
+  end if;
+
+  delete from pedido_items where pedido_id = v_p.id;
+  insert into pedido_items (pedido_id, producto_id, nombre, precio_unitario, cantidad, subtotal)
+  select v_p.id, (l ->> 'producto_id')::uuid, l ->> 'nombre', (l ->> 'precio')::numeric,
+         (l ->> 'cantidad')::int, (l ->> 'precio')::numeric * (l ->> 'cantidad')::int
+    from jsonb_array_elements(v_lineas) l;
+
+  v_paga := case when v_p.metodo_pago = 'efectivo' and v_p.paga_con >= v_total then v_p.paga_con end;
+  update pedidos set
+    subtotal = v_subtotal, total = v_total, costo_envio_cliente = v_costo, subsidio_envio_comercio = v_subsidio,
+    paga_con = v_paga, vuelto = case when v_paga is not null then v_paga - v_total end,
+    pago_verificado = case when metodo_pago = 'transferencia' and v_total <> v_p.total then false else pago_verificado end,
+    veces_modificado = veces_modificado + 1, modificado_at = now(), solicitud_cliente = null,
+    ultimo_cambio = left('El cliente cambió el pedido: ' || v_detalle ||
+                    case when v_p.metodo_pago = 'transferencia' and v_total > v_p.total
+                         then ' (el total subió $' || to_char(v_total - v_p.total, 'FM990.00') || ': cobrale la diferencia)' else '' end, 300)
+  where id = v_p.id returning * into v_p;
+  return v_p;
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.solicitar_cambio_pedido(uuid, text, text)',
+    'public.revertir_estado_pedido(uuid, text)',
+    'public.responder_solicitud_pedido(uuid, boolean, text)',
+    'public.modificar_pedido(uuid, jsonb)'
+  ] loop
+    execute format('revoke execute on function %s from anon, public', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+-- ============================ FIN 9f =========================================
+
+-- =============================================================================
+-- 9g. LA TIENDA EDITA EL PEDIDO Y TRASPASO A OTRAS TIENDAS  (migración 007, re-ejecutable)
+--   · comercio_editar_pedido: la tienda quita productos o baja cantidades (nunca sube
+--     el total sin permiso del vecino). Stock, fiado y vuelto se recalculan.
+--   · Traspaso: cuando una tienda cancela, puede ofrecer el pedido a tiendas cercanas.
+--     Las que lo pueden hacer dan su precio; el vecino elige una y se crea el pedido
+--     nuevo en esa tienda (suena en su mostrador). Antes de aceptar, la tienda candidata
+--     solo ve los productos y la colonia, no la dirección ni el teléfono.
+-- =============================================================================
+
+alter table public.pedidos add column if not exists buscando_otra_tienda boolean not null default false;
+alter table public.pedidos add column if not exists traspasado_a uuid references public.pedidos(id) on delete set null;
+alter table public.pedidos add column if not exists traspasado_de uuid references public.pedidos(id) on delete set null;
+
+-- La tienda quita productos o baja cantidades. p_items: [{ "id": <pedido_items.id>, "cantidad": n }] (0 = quitar)
+create or replace function public.comercio_editar_pedido(p_pedido uuid, p_items jsonb, p_motivo text default null)
+returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare
+  v_p        public.pedidos;
+  v_it       public.pedido_items;
+  v_nueva    int;
+  v_quitado  text := '';
+  v_subtotal numeric;
+  v_total    numeric;
+  v_delta    numeric;
+  v_cuenta   public.cuentas_fiado;
+begin
+  select * into v_p from pedidos where id = p_pedido for update;
+  if not found then raise exception 'Pedido no encontrado'; end if;
+  if not (public.es_dueno_comercio(v_p.comercio_id) or public.es_admin()) then raise exception 'Solo el negocio puede editar el pedido'; end if;
+  if v_p.estado not in ('recibido','preparando','listo') then raise exception 'Este pedido ya salió o está cerrado'; end if;
+  if jsonb_typeof(p_items) <> 'array' then raise exception 'Cambios no válidos'; end if;
+
+  for v_it in select * from pedido_items where pedido_id = v_p.id for update loop
+    select (x ->> 'cantidad')::int into v_nueva from jsonb_array_elements(p_items) x where (x ->> 'id')::uuid = v_it.id;
+    if v_nueva is null or v_nueva = v_it.cantidad then continue; end if;
+    if v_nueva < 0 or v_nueva > v_it.cantidad then raise exception 'Solo podés quitar productos o bajar cantidades. Para agregar, que el vecino cambie su pedido.'; end if;
+    -- Devuelve al inventario lo que se quita
+    if v_it.producto_id is not null then
+      update productos_servicios set stock = stock + (v_it.cantidad - v_nueva) where id = v_it.producto_id and stock is not null;
+    end if;
+    v_quitado := v_quitado || case when v_quitado = '' then '' else ', ' end ||
+                 case when v_nueva = 0 then 'sin ' || v_it.nombre else v_nueva || '× ' || v_it.nombre || ' (eran ' || v_it.cantidad || ')' end;
+    if v_nueva = 0 then delete from pedido_items where id = v_it.id;
+    else update pedido_items set cantidad = v_nueva, subtotal = precio_unitario * v_nueva where id = v_it.id; end if;
+  end loop;
+
+  if v_quitado = '' then raise exception 'No cambiaste nada'; end if;
+  if not exists (select 1 from pedido_items where pedido_id = v_p.id) then
+    raise exception 'Si no queda ningún producto, mejor cancelá el pedido';
+  end if;
+
+  select coalesce(sum(subtotal), 0) into v_subtotal from pedido_items where pedido_id = v_p.id;
+  v_total := v_subtotal + v_p.costo_envio_cliente;   -- el envío nunca sube
+  v_delta := v_total - v_p.total;                     -- siempre <= 0
+
+  if v_p.metodo_pago = 'fiado' and v_delta < 0 then
+    select * into v_cuenta from cuentas_fiado where comercio_id = v_p.comercio_id and cliente_id = v_p.cliente_id for update;
+    if found then
+      update cuentas_fiado set saldo_actual = greatest(saldo_actual + v_delta, 0) where id = v_cuenta.id returning * into v_cuenta;
+      insert into movimientos_fiado (cuenta_fiado_id, pedido_id, tipo, monto, descripcion, saldo_resultante, registrado_por)
+      values (v_cuenta.id, v_p.id, 'anulacion', abs(v_delta), 'Pedido #' || v_p.codigo_retiro || ': el negocio quitó ' || v_quitado, v_cuenta.saldo_actual, auth.uid());
+    end if;
+  end if;
+
+  update pedidos set subtotal = v_subtotal, total = v_total,
+         vuelto = case when metodo_pago = 'efectivo' and paga_con is not null then paga_con - v_total else vuelto end,
+         modificado_at = now(),
+         ultimo_cambio = left('El negocio cambió tu pedido: ' || v_quitado || coalesce(' — ' || nullif(trim(p_motivo), ''), '') ||
+                         case when metodo_pago = 'transferencia' and v_delta < 0 then ' (te devuelve $' || to_char(-v_delta, 'FM990.00') || ')' else '' end, 300)
+   where id = v_p.id returning * into v_p;
+  return v_p;
+end $$;
+
+-- ---------- Traspaso a otras tiendas ----------
+create table if not exists public.ofertas_traspaso (
+  id            uuid primary key default gen_random_uuid(),
+  pedido_id     uuid not null references public.pedidos(id) on delete cascade,
+  comercio_id   uuid not null references public.comercios(id) on delete cascade,
+  estado        text not null default 'pendiente' check (estado in ('pendiente','acepta','rechaza','elegida','cerrada')),
+  total         numeric(10,2) check (total is null or (total > 0 and total <= 9999)),
+  nota          text check (char_length(nota) <= 120),
+  created_at    timestamptz not null default now(),
+  respondida_at timestamptz,
+  expira_at     timestamptz not null default now() + interval '30 minutes',
+  unique (pedido_id, comercio_id)
+);
+create index if not exists ofertas_traspaso_comercio_idx on public.ofertas_traspaso (comercio_id, created_at desc);
+
+-- La tienda que canceló ofrece el pedido a las tiendas cercanas (hasta 8). Devuelve a cuántas.
+create or replace function public.ofrecer_pedido_a_otras(p_pedido uuid) returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  v_p public.pedidos;
+  v_n int;
+  v_vecinas text[];
+  v_grupo text;
+begin
+  select * into v_p from pedidos where id = p_pedido for update;
+  if not found then raise exception 'Pedido no encontrado'; end if;
+  if not (public.es_dueno_comercio(v_p.comercio_id) or public.es_admin()) then raise exception 'Solo la tienda del pedido puede ofrecerlo'; end if;
+  select coalesce(vecinas, '{}'), grupo into v_vecinas, v_grupo from colonias where id = v_p.colonia_id;
+  if v_p.estado <> 'cancelado' then raise exception 'Primero cancelá el pedido'; end if;
+  if v_p.traspasado_a is not null then raise exception 'Este pedido ya pasó a otra tienda'; end if;
+
+  insert into ofertas_traspaso (pedido_id, comercio_id)
+  select v_p.id, c.id
+    from comercios c
+   where c.id <> v_p.comercio_id and c.estado_aprobacion = 'activo' and c.owner_id is not null
+     and c.categoria = 'comida' and c.estado_tienda <> 'cerrado'
+     and (c.colonia_id = v_p.colonia_id
+          or (select grupo from colonias where id = c.colonia_id) = v_grupo
+          or c.colonia_id = any (v_vecinas))
+     and (v_p.tipo_entrega = 'retiro' or c.acepta_domicilio)
+   order by case anillo_entre(v_p.colonia_id, c.colonia_id) when 'local' then 0 when 'etapa' then 1 else 2 end,
+            (c.subcategoria = (select subcategoria from comercios where id = v_p.comercio_id)) desc
+   limit 8
+  on conflict (pedido_id, comercio_id) do nothing;
+  get diagnostics v_n = row_count;
+  update pedidos set buscando_otra_tienda = v_n > 0 where id = v_p.id;
+  return v_n;
+end $$;
+
+-- Lo que ve la tienda candidata: productos, colonia y tipo de entrega (sin dirección ni teléfono)
+create or replace function public.traspasos_para_mi(p_comercio uuid)
+returns table (oferta_id uuid, estado text, total numeric, nota text, created_at timestamptz, expira_at timestamptz,
+               colonia_id text, tipo_entrega text, items jsonb, subtotal_original numeric)
+language sql stable security definer set search_path = public as $$
+  select o.id, o.estado, o.total, o.nota, o.created_at, o.expira_at, p.colonia_id, p.tipo_entrega,
+         coalesce((select jsonb_agg(jsonb_build_object('nombre', i.nombre, 'cantidad', i.cantidad)) from pedido_items i where i.pedido_id = p.id), '[]'::jsonb),
+         p.subtotal
+    from ofertas_traspaso o join pedidos p on p.id = o.pedido_id
+   where o.comercio_id = p_comercio and public.es_dueno_comercio(p_comercio)
+     and o.estado in ('pendiente','acepta') and o.expira_at > now() and p.traspasado_a is null
+   order by o.created_at desc
+$$;
+
+-- La tienda candidata responde: "lo puedo hacer por $X" o "no puedo"
+create or replace function public.responder_traspaso(p_oferta uuid, p_acepta boolean, p_total numeric default null, p_nota text default null)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare v_o public.ofertas_traspaso;
+begin
+  select * into v_o from ofertas_traspaso where id = p_oferta for update;
+  if not found or not public.es_dueno_comercio(v_o.comercio_id) then raise exception 'Oferta no encontrada'; end if;
+  if v_o.estado not in ('pendiente','acepta') or v_o.expira_at < now() then raise exception 'Este pedido ya no está disponible'; end if;
+  if p_acepta and (p_total is null or p_total <= 0 or p_total > 9999) then raise exception 'Escribí cuánto le cobrarías'; end if;
+  update ofertas_traspaso set estado = case when p_acepta then 'acepta' else 'rechaza' end,
+         total = case when p_acepta then round(p_total, 2) end,
+         nota = nullif(left(trim(coalesce(p_nota, '')), 120), ''), respondida_at = now()
+   where id = v_o.id;
+end $$;
+
+-- El vecino elige una tienda: se crea el pedido nuevo allí (pago en efectivo al recibir)
+create or replace function public.elegir_traspaso(p_oferta uuid) returns public.pedidos
+language plpgsql security definer set search_path = public as $$
+declare
+  v_o      public.ofertas_traspaso;
+  v_p      public.pedidos;
+  v_com    public.comercios;
+  v_anillo text;
+  v_tarifa numeric := 0;
+  v_quien  text;
+  v_eta    int;
+  v_codigo text;
+  v_factor numeric;
+  v_nuevo  public.pedidos;
+begin
+  select * into v_o from ofertas_traspaso where id = p_oferta for update;
+  if not found then raise exception 'Oferta no encontrada'; end if;
+  select * into v_p from pedidos where id = v_o.pedido_id for update;
+  if v_p.cliente_id <> auth.uid() then raise exception 'Oferta no encontrada'; end if;
+  if v_p.traspasado_a is not null then raise exception 'Ya elegiste otra tienda para este pedido'; end if;
+  if v_o.estado <> 'acepta' or v_o.expira_at < now() then raise exception 'Esa tienda ya no lo puede tomar. Elegí otra.'; end if;
+  select * into v_com from comercios where id = v_o.comercio_id;
+  if v_com.estado_aprobacion <> 'activo' then raise exception 'Esa tienda ya no está disponible'; end if;
+
+  v_anillo := anillo_entre(v_p.colonia_id, v_com.colonia_id);
+  if v_p.tipo_entrega = 'domicilio' then
+    v_tarifa := tarifa_envio(v_anillo);
+    v_quien := case when v_com.tiene_reparto_propio then 'comercio_propio' else 'repartidor_red' end;
+  else v_quien := 'cliente_retira'; end if;
+  v_eta := v_com.tiempo_base_min + ceil(v_com.pedidos_activos * v_com.min_por_pedido)::int
+           + case v_com.nivel_fila when 'fila' then 10 when 'lleno' then 20 else 0 end;
+  select string_agg(substr('ACDEFGHJKMNPQRTUVWXY34679', 1 + floor(random() * 25)::int, 1), '') into v_codigo from generate_series(1, 4);
+
+  insert into pedidos (comercio_id, cliente_id, cliente_nombre, cliente_telefono, colonia_id, pasaje, casa, referencia, lat, lng,
+    tipo_entrega, momento, codigo_retiro, anillo, tarifa_envio_base, costo_envio_cliente, subsidio_envio_comercio, quien_reparte,
+    subtotal, total, metodo_pago, envio_liquidable_comercio, eta_minutos, eta_listo_at, eta_entrega_at, nota, traspasado_de)
+  values (v_com.id, v_p.cliente_id, v_p.cliente_nombre, v_p.cliente_telefono, v_p.colonia_id, v_p.pasaje, v_p.casa, v_p.referencia, v_p.lat, v_p.lng,
+    v_p.tipo_entrega, 'asap', v_codigo, v_anillo, v_tarifa, v_tarifa, 0, v_quien,
+    v_o.total, v_o.total + v_tarifa, 'efectivo', 0,
+    v_eta + case when v_p.tipo_entrega = 'domicilio' then minutos_reparto(v_anillo) else 0 end,
+    now() + make_interval(mins => v_eta),
+    now() + make_interval(mins => v_eta + case when v_p.tipo_entrega = 'domicilio' then minutos_reparto(v_anillo) else 0 end),
+    left('Pedido traspasado: otra tienda no lo pudo atender. Se paga en efectivo al recibir.' ||
+         case when v_p.metodo_pago = 'transferencia' then ' (La transferencia anterior la devuelve la otra tienda.)' else '' end ||
+         coalesce(' Nota del cliente: ' || v_p.nota, '') || coalesce(' Tu nota: ' || v_o.nota, ''), 500),
+    v_p.id)
+  returning * into v_nuevo;
+
+  -- Mismos productos; los precios se ajustan al total que dio la tienda
+  v_factor := case when v_p.subtotal > 0 then v_o.total / v_p.subtotal else 1 end;
+  insert into pedido_items (pedido_id, producto_id, nombre, precio_unitario, cantidad, subtotal)
+  select v_nuevo.id, null, i.nombre, round(i.precio_unitario * v_factor, 2), i.cantidad, round(i.precio_unitario * v_factor, 2) * i.cantidad
+    from pedido_items i where i.pedido_id = v_p.id;
+
+  update ofertas_traspaso set estado = case when id = v_o.id then 'elegida' else 'cerrada' end where pedido_id = v_p.id;
+  update pedidos set traspasado_a = v_nuevo.id, buscando_otra_tienda = false where id = v_p.id;
+  return v_nuevo;
+end $$;
+
+alter table public.ofertas_traspaso enable row level security;
+drop policy if exists traspaso_leer on public.ofertas_traspaso;
+create policy traspaso_leer on public.ofertas_traspaso for select using (
+  public.es_dueno_comercio(comercio_id) or public.es_admin()
+  or exists (select 1 from public.pedidos p where p.id = pedido_id and p.cliente_id = auth.uid())
+);
+revoke all on public.ofertas_traspaso from anon;
+grant select on public.ofertas_traspaso to authenticated;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.comercio_editar_pedido(uuid, jsonb, text)',
+    'public.ofrecer_pedido_a_otras(uuid)',
+    'public.traspasos_para_mi(uuid)',
+    'public.responder_traspaso(uuid, boolean, numeric, text)',
+    'public.elegir_traspaso(uuid)'
+  ] loop
+    execute format('revoke execute on function %s from anon, public', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ofertas_traspaso') then
+    alter publication supabase_realtime add table public.ofertas_traspaso;
+  end if;
+end $$;
+-- ============================ FIN 9g =========================================
 
 -- =============================================================================
 -- 11. STORAGE: bucket imagenes-red

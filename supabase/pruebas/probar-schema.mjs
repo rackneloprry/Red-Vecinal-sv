@@ -301,5 +301,79 @@ console.log((await uno(U.otro, 'select count(*)::int n from respuestas_pregunta'
 const masp = (await db.query(`select * from mas_pedidos(extract(hour from now() at time zone 'America/El_Salvador')::int)`)).rows
 console.log(masp.length > 0 ? '✔' : '✘', 'lo más pedido a esta hora:', masp.length, 'productos')
 console.log((await como(U.cli, 'select * from mis_frecuentes()')).rows.length > 0 ? '✔' : '✘', 'mis frecuentes: el vecino ve lo que pide seguido | otro:', (await como(U.otro, 'select * from mis_frecuentes()')).rows.length)
+
+// ---------- 9f. Cancelar, regresar y cambiar pedidos ----------
+const est = async (id) => (await db.query('select estado, cancelado_por, solicitud_cliente, solicitud_respuesta, subtotal, total, veces_modificado, ultimo_cambio from pedidos where id=$1', [id])).rows[0]
+const pm = (await pedir(U.cli, { items: [{ producto_id: p2, cantidad: 1 }] })).rows[0].id
+await como(U.cli, 'select modificar_pedido($1, $2::jsonb)', [pm, JSON.stringify([{ producto_id: p2, cantidad: 2 }])])
+let e9 = await est(pm)
+console.log(+e9.subtotal === 8 && e9.veces_modificado === 1 ? '✔' : '✘', 'vecino cambia su pedido recibido (1 → 2 combos):', e9.subtotal, '|', e9.ultimo_cambio)
+await falla('otro vecino cambia un pedido ajeno', U.otro, 'select modificar_pedido($1, $2::jsonb)', [pm, JSON.stringify([{ producto_id: p2, cantidad: 1 }])])
+await falla('dejar el pedido vacío', U.cli, 'select modificar_pedido($1, $2::jsonb)', [pm, '[]'])
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pm])
+await falla('vecino cancela directo un pedido en preparación', U.cli, `select actualizar_estado_pedido($1,'cancelado','ya no')`, [pm])
+await falla('vecino cambia un pedido en preparación', U.cli, 'select modificar_pedido($1, $2::jsonb)', [pm, JSON.stringify([{ producto_id: p2, cantidad: 3 }])])
+await como(U.cli, `select solicitar_cambio_pedido($1, 'cambiar', 'Me faltó agregar algo')`, [pm])
+console.log((await est(pm)).solicitud_cliente === 'cambiar' ? '✔' : '✘', 'vecino pide un cambio con su motivo')
+await falla('otro responde la solicitud', U.otro, 'select responder_solicitud_pedido($1, true)', [pm])
+await como(U.dueno, 'select responder_solicitud_pedido($1, true)', [pm])
+e9 = await est(pm)
+console.log(e9.estado === 'recibido' && !e9.solicitud_cliente ? '✔' : '✘', 'negocio acepta: el pedido vuelve a "recibido" para que lo cambie |', e9.solicitud_respuesta)
+await como(U.cli, 'select modificar_pedido($1, $2::jsonb)', [pm, JSON.stringify([{ producto_id: p2, cantidad: 3 }])])
+console.log(+(await est(pm)).subtotal === 12 ? '✔' : '✘', 'vecino agrega lo que le faltó')
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pm])
+await como(U.dueno, `select actualizar_estado_pedido($1,'listo')`, [pm])
+await como(U.dueno, `select revertir_estado_pedido($1, 'Faltaba empacar la horchata')`, [pm])
+e9 = await est(pm)
+console.log(e9.estado === 'preparando' ? '✔' : '✘', 'negocio regresa de "listo" a "en preparación":', e9.ultimo_cambio)
+await como(U.dueno, 'select revertir_estado_pedido($1)', [pm])
+console.log((await est(pm)).estado === 'recibido' ? '✔' : '✘', 'y de "en preparación" a "recibido"')
+await falla('regresar un pedido que ya está en "recibido"', U.dueno, 'select revertir_estado_pedido($1)', [pm])
+await falla('el vecino regresa el estado', U.cli, 'select revertir_estado_pedido($1)', [pm])
+await falla('negocio cancela sin decir por qué', U.dueno, `select actualizar_estado_pedido($1,'cancelado')`, [pm])
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pm])
+await como(U.cli, `select solicitar_cambio_pedido($1, 'cancelar', 'Tarda demasiado')`, [pm])
+await como(U.dueno, `select responder_solicitud_pedido($1, false, 'Ya casi sale, 5 minutos')`, [pm])
+e9 = await est(pm)
+console.log(e9.estado === 'preparando' && e9.solicitud_respuesta === 'Ya casi sale, 5 minutos' ? '✔' : '✘', 'negocio rechaza la cancelación y le responde al vecino')
+await como(U.cli, `select solicitar_cambio_pedido($1, 'cancelar', 'Ya no lo necesito')`, [pm])
+await como(U.dueno, 'select responder_solicitud_pedido($1, true)', [pm])
+e9 = await est(pm)
+console.log(e9.estado === 'cancelado' && e9.cancelado_por === 'cliente' ? '✔' : '✘', 'negocio acepta la cancelación → cancelado a pedido del cliente')
+const pn = (await pedir(U.cli, { items: [{ producto_id: p2, cantidad: 1 }] })).rows[0].id
+await como(U.cli, `select actualizar_estado_pedido($1,'cancelado','Me equivoqué de tienda')`, [pn])
+console.log((await est(pn)).cancelado_por === 'cliente' ? '✔' : '✘', 'vecino cancela directo un pedido recibido, con motivo')
+
+// ---------- 9g. La tienda edita el pedido y traspaso a otras tiendas ----------
+const pe = (await pedir(U.cli, { paga_con: 20, items: [{ producto_id: p2, cantidad: 3 }] })).rows[0].id
+const itemPe = (await db.query('select id from pedido_items where pedido_id=$1', [pe])).rows[0].id
+await falla('la tienda sube cantidades sin permiso', U.dueno, 'select comercio_editar_pedido($1, $2::jsonb)', [pe, JSON.stringify([{ id: itemPe, cantidad: 5 }])])
+await falla('otro edita el pedido de la tienda', U.otro, 'select comercio_editar_pedido($1, $2::jsonb)', [pe, JSON.stringify([{ id: itemPe, cantidad: 1 }])])
+await como(U.dueno, `select comercio_editar_pedido($1, $2::jsonb, 'Se agotó un producto')`, [pe, JSON.stringify([{ id: itemPe, cantidad: 1 }])])
+let e10 = await est(pe)
+console.log(+e10.subtotal === 4 ? '✔' : '✘', 'la tienda baja de 3 a 1 combo:', e10.ultimo_cambio)
+await falla('dejar el pedido sin productos (hay que cancelar)', U.dueno, 'select comercio_editar_pedido($1, $2::jsonb)', [pe, JSON.stringify([{ id: itemPe, cantidad: 0 }])])
+
+// Segunda tienda cercana (de otro dueño) que puede tomar el pedido
+const com2 = (await db.query(`insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_aprobacion,estado_tienda,acepta_domicilio,requiere_verificacion)
+  values ($1,'Tienda Vecina','c10-2','Senda 1','comida','tienditas','activo','abierto',true,false) returning id`, [U.rep])).rows[0].id
+await falla('ofrecer un pedido que no está cancelado', U.dueno, 'select ofrecer_pedido_a_otras($1)', [pe])
+await como(U.dueno, `select actualizar_estado_pedido($1,'cancelado','Se agotó un producto')`, [pe])
+const nOf = (await uno(U.dueno, 'select ofrecer_pedido_a_otras($1) n', [pe])).n
+console.log(nOf >= 1 ? '✔' : '✘', 'la tienda que canceló lo ofrece a', nOf, 'tienda(s) cercana(s)')
+const vistaCand = (await uno(U.rep, 'select * from traspasos_para_mi($1)', [com2]))
+console.log(vistaCand && vistaCand.items.length === 1 && !('pasaje' in vistaCand) ? '✔' : '✘', 'la tienda candidata ve los productos y la colonia, sin dirección:', JSON.stringify(vistaCand?.items))
+console.log((await como(U.otro, 'select * from traspasos_para_mi($1)', [com2])).rows.length === 0 ? '✔' : '✘', 'otro no ve las ofertas de esa tienda')
+await falla('aceptar sin decir el precio', U.rep, 'select responder_traspaso($1, true)', [vistaCand.oferta_id])
+await como(U.rep, `select responder_traspaso($1, true, 4.25, 'Lo tengo todo')`, [vistaCand.oferta_id])
+const ofCli = (await como(U.cli, `select id, estado, total from ofertas_traspaso where pedido_id=$1 and estado='acepta'`, [pe])).rows
+console.log(ofCli.length === 1 && +ofCli[0].total === 4.25 ? '✔' : '✘', 'el vecino ve qué tiendas lo pueden hacer y a qué precio')
+await falla('otro vecino elige por él', U.otro, 'select elegir_traspaso($1)', [ofCli[0].id])
+const nuevoP = (await uno(U.cli, 'select * from elegir_traspaso($1)', [ofCli[0].id]))
+console.log(nuevoP.comercio_id === com2 && +nuevoP.subtotal === 4.25 && nuevoP.metodo_pago === 'efectivo' && nuevoP.estado === 'recibido' ? '✔' : '✘',
+  'el vecino elige: pedido nuevo en la otra tienda por', nuevoP.total, '(con envío)')
+console.log((await uno(U.rep, 'select count(*)::int n from pedidos where comercio_id=$1', [com2])).n === 1 ? '✔' : '✘', 'la tienda elegida recibe el pedido con la dirección completa')
+await falla('elegir dos veces', U.cli, 'select elegir_traspaso($1)', [ofCli[0].id])
+console.log((await db.query('select traspasado_a is not null t, buscando_otra_tienda b from pedidos where id=$1', [pe])).rows[0].t ? '✔' : '✘', 'el pedido cancelado queda enlazado al nuevo')
 await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)
