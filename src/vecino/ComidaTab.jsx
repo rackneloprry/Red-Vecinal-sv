@@ -2,7 +2,7 @@
  * Pestaña 1: Comida y Diario.
  */
 import { useMemo, useState } from 'react'
-import { Flame, UtensilsCrossed, Gift } from 'lucide-react'
+import { UtensilsCrossed, Gift } from 'lucide-react'
 import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'

@@ -3,7 +3,7 @@
  * Alerta sonora + lectura por voz al entrar un pedido (vía Realtime).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bike, Footprints, ChefHat, CheckCircle2, PackageCheck, XCircle, Clock, Banknote, Smartphone, ShieldCheck, Store, Flame, Moon, Gauge, Image as ImageIcon, Undo2, MessageSquareWarning, PencilLine } from 'lucide-react'
+import { Bike, Footprints, ChefHat, CheckCircle2, PackageCheck, XCircle, Clock, Banknote, Smartphone, ShieldCheck, Store, Moon, Gauge, Image as ImageIcon, Undo2, MessageSquareWarning, PencilLine } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
