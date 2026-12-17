@@ -2,6 +2,7 @@
  * Componentes de interfaz reutilizables.
  */
 import { useEffect, useRef, useState } from 'react'
+import { metrosEntre, textoDistancia } from '../lib/distancia.js'
 import { X, MapPin, Flame, Loader2, AlertTriangle, CheckCircle2, Camera, ImagePlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { ESTADO_TIENDA, TARIFAS } from '../lib/negocio.js'
@@ -109,14 +110,15 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-
 const TONOS = { local: 'bg-vecinal-50 text-vecinal-800 ring-vecinal-200', inter: 'bg-amber-50 text-amber-800 ring-amber-200' }
 
 /** "Local • Envío: 35 centavos" / "En El Cenizal • Envío a otra colonia: 75 centavos" */
-export function EtiquetaProximidad({ anillo, coloniaId, conEnvio = true, className }) {
+export function EtiquetaProximidad({ anillo, coloniaId, conEnvio = true, className, comercio }) {
   const { coloniaPorId, ubicacion } = useApp()
+  const dist = comercio ? textoDistancia(metrosEntre(ubicacion, comercio)) : null
   if (!anillo) return null
   const col = coloniaPorId[coloniaId]
   const otraEtapa = anillo === 'local' && coloniaId && ubicacion?.colonia_id && coloniaId !== ubicacion.colonia_id
   let texto
-  if (anillo === 'local') texto = `${otraEtapa ? `En ${col?.etiqueta ?? 'tu zona'}` : 'Local'}${conEnvio ? ` • Envío: ${centavos(TARIFAS.local)}` : ''}`
-  else texto = `En ${col?.corto ?? 'colonia vecina'}${conEnvio ? ` • Envío a otra colonia: ${centavos(TARIFAS.inter)}` : ''}`
+  if (anillo === 'local') texto = `${otraEtapa ? `En ${col?.etiqueta ?? 'tu zona'}` : 'Local'}${dist ? ` • ${dist}` : ''}${conEnvio ? ` • Envío: ${centavos(TARIFAS.local)}` : ''}`
+  else texto = `En ${col?.corto ?? 'colonia vecina'}${dist ? ` • ${dist}` : ''}${conEnvio ? ` • Envío a otra colonia: ${centavos(TARIFAS.inter)}` : ''}`
   return (
     <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', TONOS[anillo], className)}>
       <MapPin className="h-3 w-3" />{texto}

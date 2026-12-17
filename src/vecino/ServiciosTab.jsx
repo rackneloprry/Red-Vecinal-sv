@@ -84,7 +84,7 @@ export default function ServiciosTab({ catalogo, busqueda }) {
   const [sub, setSub] = useState('todos')
   const [agenda, setAgenda] = useState(null)
   const { intentar, modal } = useAgregarConConfirmacion()
-  const { ubicacion, taxonomia } = useApp()
+  const { ubicacion, taxonomia, infoNegocio } = useApp()
   const deServicios = useMemo(() => catalogo.comercios.filter((c) => c.categoria === 'servicios'), [catalogo])
   const filtros = useFiltrosTaxonomia(deServicios, PESTANA)
   const base = useMemo(() => deServicios.filter((c) => filtros.coincide(c, sub)), [deServicios, filtros, sub])
@@ -102,8 +102,10 @@ export default function ServiciosTab({ catalogo, busqueda }) {
   }, [idsOficios])
   const ordenados = useMemo(() => {
     const espera = (c) => (flujoDe(taxonomia, c) === 'cotizacion_servicio' ? disponibilidad(c, marcas.data ?? []).enDias ?? 99 : 0)
-    return [...items].sort((a, b) => (ORDEN_ANILLO[a.anillo] ?? 2) - (ORDEN_ANILLO[b.anillo] ?? 2) || espera(a) - espera(b))
-  }, [items, marcas.data, taxonomia])
+    const mio = (c) => { const i = infoNegocio(c); return i.favorito ? 0 : i.veces > 0 ? 1 : 2 }
+    return [...items].sort((a, b) => mio(a) - mio(b) || (ORDEN_ANILLO[a.anillo] ?? 2) - (ORDEN_ANILLO[b.anillo] ?? 2) || espera(a) - espera(b)
+      || (infoNegocio(a).metros ?? 1e9) - (infoNegocio(b).metros ?? 1e9))
+  }, [items, marcas.data, taxonomia, infoNegocio])
 
   return (
     <section className={cx('space-y-3')}>

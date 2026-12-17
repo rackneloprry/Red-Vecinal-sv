@@ -9,7 +9,7 @@ import { Phone, MessageCircle, CalendarDays, BadgeDollarSign, Clock } from 'luci
 import { useApp } from '../context/AppContext.jsx'
 import { disponibilidad, textoDisponibilidad, DIAS_CORTOS, diaSemana, enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
 import { Boton, Hoja, EtiquetaProximidad, InsigniaDemo, cx } from '../components/ui.jsx'
-import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
+import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio } from '../components/Negocio.jsx'
 
 export function telefonoDe(c) {
   return c.telefono_contacto || c.telefono || ''
@@ -21,20 +21,24 @@ export function TarjetaOficio({ comercio, marcas }) {
   const tel = telefonoDe(comercio)
   return (
     <article className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-stone-200/70">
-      <button type="button" onClick={() => setAbierto(true)} className="flex w-full gap-3 text-left">
+      <div className="flex gap-1">
+      <button type="button" onClick={() => setAbierto(true)} className="flex min-w-0 flex-1 gap-3 text-left">
         <LogoNegocio comercio={comercio} tono="ambar" />
         <div className="min-w-0 flex-1">
           <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
           <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /></p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <EtiquetaMio comercio={comercio} />
             <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset',
               disp.hoy ? 'bg-vecinal-50 text-vecinal-800 ring-vecinal-200' : disp.proximo ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-stone-100 text-stone-600 ring-stone-200')}>
               <CalendarDays className="h-3 w-3" /> {textoDisponibilidad(disp)}
             </span>
-            <EtiquetaProximidad anillo={comercio.anillo} coloniaId={comercio.colonia_id} conEnvio={false} />
+            <EtiquetaProximidad anillo={comercio.anillo} coloniaId={comercio.colonia_id} conEnvio={false} comercio={comercio} />
           </div>
         </div>
       </button>
+      <BotonFavorito comercio={comercio} />
+      </div>
       <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-stone-800"><BadgeDollarSign className="h-4 w-4 text-amber-600" /> {comercio.tarifa_referencia || 'A convenir'}</p>
       <MiniSemana dias={disp.dias.slice(0, 7)} />
       {tel && (

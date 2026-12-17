@@ -2,6 +2,7 @@
  * Contexto global: sesión (anónima o real), perfil con rol, colonias,
  * ubicación del vecino, carrito y avisos.
  */
+import { useMisNegociosEstado } from '../hooks/useMisNegocios.js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { supabase, q } from '../lib/supabase.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
@@ -176,11 +177,14 @@ export function AppProvider({ children }) {
     }
   }, [taxo])
 
+  const misNegocios = useMisNegociosEstado({ uid, perfil, ubicacion })
+
   const valor = {
     listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
     colonias, coloniaPorId, taxonomia, ubicacion, setUbicacion, verVecinas, setVerVecinas, anillo,
     carrito, setCarrito, vaciarCarrito, agregar, agregarVarios, cambiarCantidad,
     toast, avisar,
+    ...misNegocios,
   }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }

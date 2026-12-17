@@ -3,6 +3,7 @@
  */
 import { useMemo, useState } from 'react'
 import { UtensilsCrossed, Gift } from 'lucide-react'
+import { useApp } from '../context/AppContext.jsx'
 import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
@@ -15,9 +16,9 @@ import { insigniaEnvioGratis } from '../lib/negocio.js'
 import { useFiltrosTaxonomia } from './filtros.js'
 
 const PESTANA = ['comida_diario']
-const PRIORIDAD = { preventa: 1, abierto: 2, tanda: 2, agotado: 3, cerrado: 4 }
 
 export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito }) {
+  const { compararNegocios } = useApp()
   const [sub, setSub] = useState('todos')
   const [soloGratis, setSoloGratis] = useState(false)
   const [preguntar, setPreguntar] = useState(null)
@@ -35,7 +36,8 @@ export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito })
     // También encuentra la tienda si tiene el producto aunque esté mal escrito ("guevos", "arros")
     coincide: (c, b) => buscarEn(b, catalogo.porComercio[c.id] ?? [], 0.8).length > 0,
   })
-  const ordenados = [...items].sort((a, b) => (PRIORIDAD[a.estado_tienda] ?? 9) - (PRIORIDAD[b.estado_tienda] ?? 9))
+  // Favoritos y donde ya compró primero; luego zona, estado y cercanía real
+  const ordenados = [...items].sort((a, b) => compararNegocios(a, b))
 
   return (
     <section className="space-y-3">

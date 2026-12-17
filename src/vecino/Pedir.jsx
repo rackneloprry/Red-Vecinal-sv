@@ -313,11 +313,16 @@ export function useAvisoRespuestas(catalogo) {
 
 /** Resultado del buscador de arriba: el producto en cada tienda cercana. */
 export function ProductosEncontrados({ busqueda, catalogo, tiendas, onPreguntar, onAgregar }) {
-  const encontrados = useMemo(() => tiendas
-    .map((c) => ({ comercio: c, p: buscarEn(busqueda, catalogo.porComercio[c.id] ?? [], 0.75)[0] }))
-    .filter((x) => x.p)
-    .sort((a, b) => Number(a.p.precio) - Number(b.p.precio))
-    .slice(0, 6), [busqueda, catalogo, tiendas])
+  const { infoNegocio } = useApp()
+  // Si lo tiene una tienda favorita o donde ya compra, sale primero; después el más barato
+  const encontrados = useMemo(() => {
+    const mio = (c) => { const i = infoNegocio(c); return i.favorito ? 0 : i.veces > 0 ? 1 : 2 }
+    return tiendas
+      .map((c) => ({ comercio: c, p: buscarEn(busqueda, catalogo.porComercio[c.id] ?? [], 0.75)[0] }))
+      .filter((x) => x.p)
+      .sort((a, b) => mio(a.comercio) - mio(b.comercio) || Number(a.p.precio) - Number(b.p.precio))
+      .slice(0, 6)
+  }, [busqueda, catalogo, tiendas, infoNegocio])
   const buscaUnaTienda = tiendas.some((c) => normalizar(c.nombre).includes(normalizar(busqueda.trim())))
   if (!encontrados.length && buscaUnaTienda) return null
   return (
