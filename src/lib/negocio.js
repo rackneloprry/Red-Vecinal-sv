@@ -76,7 +76,7 @@ export function opcionesPagaCon(total) {
 }
 
 export const ESTADO_TIENDA = {
-  tanda: { texto: '¡Salió tanda caliente!', clase: 'bg-comal-500 text-white', pulso: true },
+  tanda: { texto: 'Abierto', clase: 'bg-vecinal-100 text-vecinal-800' }, // estado viejo: se muestra como abierto
   preventa: { texto: 'Preventa mediodía', clase: 'bg-maiz-100 text-maiz-700 ring-1 ring-inset ring-maiz-300' },
   abierto: { texto: 'Abierto', clase: 'bg-vecinal-100 text-vecinal-800' },
   agotado: { texto: 'Agotado', clase: 'bg-stone-200 text-stone-600' },

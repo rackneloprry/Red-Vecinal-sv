@@ -15,7 +15,7 @@ import { insigniaEnvioGratis } from '../lib/negocio.js'
 import { useFiltrosTaxonomia } from './filtros.js'
 
 const PESTANA = ['comida_diario']
-const PRIORIDAD = { tanda: 0, preventa: 1, abierto: 2, agotado: 3, cerrado: 4 }
+const PRIORIDAD = { preventa: 1, abierto: 2, tanda: 2, agotado: 3, cerrado: 4 }
 
 export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito }) {
   const [sub, setSub] = useState('todos')
@@ -36,7 +36,6 @@ export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito })
     coincide: (c, b) => buscarEn(b, catalogo.porComercio[c.id] ?? [], 0.8).length > 0,
   })
   const ordenados = [...items].sort((a, b) => (PRIORIDAD[a.estado_tienda] ?? 9) - (PRIORIDAD[b.estado_tienda] ?? 9))
-  const tandas = ordenados.filter((c) => c.estado_tienda === 'tanda')
 
   return (
     <section className="space-y-3">
@@ -49,12 +48,6 @@ export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito })
       <AvisosColonia />
       <Chips opciones={filtros.opciones} valor={sub} onChange={setSub} />
       <Interruptor id="gratis" activo={soloGratis} onChange={setSoloGratis} etiqueta={<span className="flex items-center gap-1"><Gift className="h-4 w-4 text-fuchsia-600" /> Solo con envío gratis</span>} />
-      {tandas.length > 0 && (
-        <div className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-comal-500 to-maiz-500 px-4 py-3 text-white shadow-sm">
-          <Flame className="h-5 w-5 animate-steam" />
-          <p className="text-sm font-semibold">¡Tanda caliente ahorita en {tandas.map((t) => t.nombre).join(', ')}!</p>
-        </div>
-      )}
       <AvisoRespaldo visible={respaldo} que="negocios de esta categoría" />
       {ordenados.length === 0 ? (
         <Vacio icono={UtensilsCrossed} titulo="Todavía no hay negocios aquí" texto="Activá “Ver colonias vecinas” o invitá a tu tortillería favorita a registrarse en Red Vecinal." />

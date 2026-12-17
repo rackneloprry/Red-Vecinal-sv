@@ -91,7 +91,7 @@ export default function TarjetaComercio({ comercio, productos, onAgregar, rankin
 
   return (
     <article className={cx('overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-stone-200/70', cerrado && 'opacity-90')}>
-      <div className={cx('h-1.5', comercio.estado_tienda === 'tanda' ? 'bg-gradient-to-r from-comal-500 via-maiz-400 to-comal-500' : comercio.estado_tienda === 'preventa' ? 'bg-maiz-300' : 'bg-transparent')} />
+      <div className={cx('h-1.5', comercio.estado_tienda === 'preventa' ? 'bg-maiz-300' : 'bg-transparent')} />
       <div className="p-4">
         <div className="flex gap-3">
           <LogoNegocio comercio={comercio} />
@@ -112,7 +112,7 @@ export default function TarjetaComercio({ comercio, productos, onAgregar, rankin
         <BotonFiado comercio={comercio} />
         {(cerrado || comercio.estado_tienda === 'agotado') && (
           <p className="mt-2 rounded-xl bg-stone-100 px-3 py-2 text-xs font-medium text-stone-600">
-            {cerrado ? 'Cerrado ahora.' : 'Se acabó la tanda.'} Podés dejar tu pedido programado para más tarde.
+            {cerrado ? 'Cerrado ahora.' : 'Se acabó lo de hoy.'} Podés dejar tu pedido programado para más tarde.
           </p>
         )}
         {lista.length === 0 ? <p className="mt-3 text-sm text-stone-500">Este comercio aún no publica productos.</p> : (

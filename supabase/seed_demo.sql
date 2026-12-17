@@ -28,7 +28,7 @@ begin
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, min_por_pedido, acepta_domicilio, acepta_retiro,
     acepta_efectivo, acepta_transferencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Tortillería y Molino Doña Rosita', 'Tortillas a mano y masa del molino de nixtamal, mañana y tarde.', '7101-0001',
-    'c10-1', 'Calle Principal', '12', 'comida', 'tortilleria-molino', 'activo', 'tanda', '5am-11am y 3pm-7pm', 5, 1,
+    'c10-1', 'Calle Principal', '12', 'comida', 'tortilleria-molino', 'activo', 'abierto', '5am-11am y 3pm-7pm', 5, 1,
     true, true, true, false, true, false, 13.6595, -89.1829) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, stock, orden, es_demo) values
     (c, 'Tortillas (10 por $0.50)', 0.50, 'producto', 120, 1, true),

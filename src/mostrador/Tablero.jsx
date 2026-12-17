@@ -27,7 +27,6 @@ function textoVoz(p, items) {
 export function ControlesEnVivo({ comercio, onActualizar }) {
   const estados = [
     { id: 'abierto', n: 'Abierto', i: Store, a: 'bg-vecinal-600 text-white ring-vecinal-600' },
-    { id: 'tanda', n: 'Salió tanda', i: Flame, a: 'bg-comal-500 text-white ring-comal-500' },
     { id: 'preventa', n: 'Preventa', i: Clock, a: 'bg-maiz-400 text-stone-900 ring-maiz-400' },
     { id: 'agotado', n: 'Agotado', i: XCircle, a: 'bg-stone-500 text-white ring-stone-500' },
     { id: 'cerrado', n: 'Cerrado', i: Moon, a: 'bg-stone-800 text-white ring-stone-800' },
