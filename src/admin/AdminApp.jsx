@@ -10,11 +10,14 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, haceCuanto, hora, hoyLocal, fechaHora, DIAS_CORTOS } from '../lib/formato.js'
-import { SUBCATEGORIAS, ESTADO_PEDIDO, CATEGORIAS_PROVEEDOR, TIPOS_AVISO, ESTADO_AVISO, diasTexto } from '../lib/negocio.js'
+import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
+import DatosDemo, { AvisoDemo } from './DatosDemo.jsx'
+import { FlaskConical } from 'lucide-react'
+import { ESTADO_PEDIDO, CATEGORIAS_PROVEEDOR, TIPOS_AVISO, ESTADO_AVISO, diasTexto } from '../lib/negocio.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
 import { Identidad, Censo, useEstadosDui, ChipDui } from './IdentidadCenso.jsx'
 import { copiarTexto } from '../lib/alertas.js'
-import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Interruptor, inputClase, cx } from '../components/ui.jsx'
+import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Interruptor, InsigniaDemo, inputClase, cx } from '../components/ui.jsx'
 
 const ESTADOS_APROB = { pendiente: 'bg-amber-100 text-amber-900', activo: 'bg-vecinal-100 text-vecinal-800', pausado: 'bg-stone-200 text-stone-600' }
 
@@ -32,10 +35,10 @@ function Comercios() {
       {lista.cargando && !lista.data ? <Cargando /> : items.length === 0 ? <Vacio icono={Store} titulo="Nada por aquí" /> : items.map((c) => (
         <article key={c.id} className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
           <div className="flex items-start gap-3">
-            {c.logo_url ? <img src={c.logo_url} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-stone-100 text-2xl">{SUBCATEGORIAS[c.subcategoria]?.emoji}</span>}
+            <LogoNegocio comercio={c} tono="piedra" />
             <div className="min-w-0 flex-1">
-              <p className="font-bold">{c.nombre}</p>
-              <p className="text-xs text-stone-500">{SUBCATEGORIAS[c.subcategoria]?.nombre} · {coloniaPorId[c.colonia_id]?.nombre} · {c.pasaje}{c.casa ? ` #${c.casa}` : ''}</p>
+              <p className="font-bold">{c.nombre} <InsigniaDemo visible={c.es_demo} className="align-middle" /></p>
+              <p className="text-xs text-stone-500"><NombreRubro comercio={c} /> · {coloniaPorId[c.colonia_id]?.nombre} · {c.pasaje}{c.casa ? ` #${c.casa}` : ''}</p>
               <p className="text-xs text-stone-500">Tel. {c.telefono || '—'} · registrado {haceCuanto(c.created_at)}</p>
               {c.requiere_verificacion && <div className="mt-1"><ChipDui estado={dui[c.owner_id]} /></div>}
               {c.descripcion && <p className="mt-1 text-sm text-stone-600">{c.descripcion}</p>}
@@ -308,6 +311,7 @@ export default function AdminApp() {
     { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },
     { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },
+    { id: 'demo', n: 'Datos demo', i: FlaskConical },
   ]
   return (
     <div className="mx-auto min-h-dvh max-w-2xl bg-stone-100">
@@ -325,7 +329,8 @@ export default function AdminApp() {
         </div>
       </header>
       <main className="px-4 py-4 pb-12">
-        {vista === 'comercios' && <Comercios />}
+        {vista === 'comercios' && <><AvisoDemo onVer={() => setVista('demo')} /><Comercios /></>}
+        {vista === 'demo' && <DatosDemo />}
         {vista === 'personas' && <Personas />}
         {vista === 'rutas' && <Rutas />}
         {vista === 'pedidos' && <Pedidos />}

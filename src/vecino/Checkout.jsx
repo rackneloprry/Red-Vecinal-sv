@@ -8,7 +8,7 @@ import { Minus, Plus, Trash2, Footprints, Bike, AlertTriangle, Banknote, Smartph
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
 import { usd, hoyLocal, localAIso, direccionTexto, centavos } from '../lib/formato.js'
-import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon, disponibleFiado } from '../lib/negocio.js'
+import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon, disponibleFiado, flujoDe } from '../lib/negocio.js'
 import { useFiado } from './Fiado.jsx'
 import { copiarTexto } from '../lib/alertas.js'
 import { Hoja, Boton, ErrorCaja, SubirFoto, Campo, inputClase, EtiquetaProximidad, cx } from '../components/ui.jsx'
@@ -27,7 +27,7 @@ function OpcionEntrega({ activa, onClick, icono: Icono, titulo, precio, eta, des
 }
 
 export default function Checkout({ catalogo, onCerrar, onCreado }) {
-  const { carrito, cambiarCantidad, vaciarCarrito, ubicacion, anillo, coloniaPorId, avisar, cuentaReal } = useApp()
+  const { carrito, cambiarCantidad, vaciarCarrito, ubicacion, anillo, coloniaPorId, avisar, cuentaReal, taxonomia } = useApp()
   const { cuentas } = useFiado()
   const comercio = catalogo.comercios.find((c) => c.id === carrito.comercio_id)
   const productos = catalogo.porComercio[carrito.comercio_id] ?? []
@@ -44,7 +44,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
   const [tipo, setTipo] = useState(comercio?.acepta_domicilio ? 'domicilio' : 'retiro')
   const fueraDeHorario = comercio && ['cerrado', 'agotado'].includes(comercio.estado_tienda)
   const [momento, setMomento] = useState(fueraDeHorario ? 'programado' : 'asap')
-  const permiteFuturo = comercio?.subcategoria === 'pasteles' || comercio?.categoria === 'servicios'
+  const permiteFuturo = flujoDe(taxonomia, comercio) === 'encargo' || comercio?.categoria === 'servicios'
   const [fechaProg, setFechaProg] = useState(hoyLocal(permiteFuturo ? 1 : 0))
   const [horaProg, setHoraProg] = useState('')
   // Fiado: solo con sesión iniciada y libreta activa en este comercio
@@ -67,7 +67,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
   const envio = comercio ? calcularEnvio({ comercio, anillo: a, subtotal, hayComboGratis, tipoEntrega: tipo }) : { costoCliente: 0 }
   const total = +(subtotal + envio.costoCliente).toFixed(2)
   const etaR = comercio ? etaRecoger(comercio) : 0
-  const etaD = etaR + (MIN_REPARTO[a] ?? 18)
+  const etaD = etaR + (MIN_REPARTO[a] ?? MIN_REPARTO.inter)
 
   // Barra de progreso hacia envío gratis (solo si el candado lo permite para esta colonia)
   const minimo = comercio?.envio_gratis_minimo != null ? Number(comercio.envio_gratis_minimo) : null

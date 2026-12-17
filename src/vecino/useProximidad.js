@@ -2,13 +2,13 @@
  * Regla "Consumo Local Primero":
  * 1) por defecto solo la colonia del vecino;
  * 2) si no hay resultados (o activa "Ver colonias vecinas"), se agregan colonias
- *    aledañas, ordenadas local → otra etapa → inter-colonia, y etiquetadas.
+ *    aledañas, ordenadas misma zona (1ª y 2ª Etapa juntas) → otra colonia, y etiquetadas.
  */
 import { useMemo } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { normalizar } from '../lib/formato.js'
 
-const ORDEN = { local: 0, etapa: 1, inter: 2 }
+const ORDEN = { local: 0, inter: 1 }
 
 export function useProximidad(items, { busqueda = '', textoDe, coloniasDe, coincide }) {
   const { ubicacion, verVecinas, anillo, coloniaPorId } = useApp()

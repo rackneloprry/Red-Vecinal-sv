@@ -28,7 +28,7 @@ Storage y Realtime).
 | **Panel de Coordinador**: aprobaciones, identidad (DUI), censo, proveedores, anuncios | `/admin` | Rol `admin` |
 
 ### Reglas clave (todas validadas en el servidor)
-- **Consumo local primero.** Por defecto se ven solo los comercios de la colonia del vecino. Si no hay resultados, o el vecino activa *Ver colonias vecinas*, aparecen las colonias colindantes con su etiqueta. Tarifas: **$0.35** misma colonia, **$0.50** entre 1ª y 2ª etapa, **$0.75** inter-colonia.
+- **Consumo local primero.** Por defecto se ven solo los comercios de la colonia del vecino. Si no hay resultados, o el vecino activa *Ver colonias vecinas*, aparecen las colonias colindantes con su etiqueta. Tarifas planas por zona: **$0.35** dentro de la misma zona (la 1ª y la 2ª Etapa de la 10 de Octubre son una sola zona, unidas por el túnel) y **$0.75** a otra colonia. Tiempo de reparto: +8 min local, +15 min a otra colonia.
 - **ETA honesta.**
   - `eta_recoger = tiempo_base + ceil(pedidos_activos × min_por_pedido) + ajuste_fila` (+10 *Con fila*, +20 *Muy lleno*).
   - `eta_domicilio = eta_recoger + reparto` (+8 misma colonia, +12 entre etapas, +18 inter-colonia).
@@ -78,7 +78,17 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `005_listas_preguntas.sql`: listas de compra con comparación de precios entre tiendas, “mi tienda de siempre”, preguntas a tiendas (“¿Tenés Maseca?”, suena en el mostrador) y “lo más pedido a esta hora”.
   - `006_cancelar_cambiar_pedidos.sql`: cancelar con motivo (quién y por qué), el vecino cambia su pedido mientras está “Recibido” o pide un cambio/cancelación después, y la tienda regresa un pedido un paso.
   - `007_editar_traspasar_pedidos.sql`: la tienda edita el pedido (quita o baja cantidades) y, al cancelar, lo ofrece a tiendas cercanas; el vecino elige cuál lo hace.
+  - `008_tarifas_taxonomia_oficios_demo.sql`: tarifas $0.35/$0.75 por zona (`colonias.zona_tarifa`) y calles reales por colonia; taxonomía de 15 categorías y 71 subcategorías (`categorias`, `subcategorias`, `comercio_subcategorias`, enum `flujo_tipo`) con los negocios existentes pasados a los nuevos tipos; agenda por días para oficios (`agenda_oficios` con nota privada, `dias_laborales`, `tarifa_referencia`, `telefono_contacto`, RPC `agenda_publica`); marca `es_demo` y `limpiar_datos_demo()`.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
+
+### Datos demo (opcional)
+
+Para probar la app con negocios de mentira antes de invitar a vecinos reales. El orden exacto es:
+
+1. `supabase/schema.sql` (o las migraciones hasta la 008).
+2. Crear el primer `admin` (paso 3): el seed le asigna los negocios demo.
+3. `supabase/seed_demo.sql`: 17 negocios (7 en la 1ª Etapa, 6 en la 2ª y 4 en colonias vecinas), con productos, turnos, agenda de oficios, 3 artículos de garaje, 2 vendedores ambulantes y compras consolidadas. Todo lleva `es_demo = true` y la insignia **DEMO** en la app. Se puede re-ejecutar: primero borra lo demo anterior.
+4. `supabase/limpiar_demo.sql` cuando quieras salir en vivo. También está en *Panel de Coordinador → Datos demo → Limpiar datos demo* (pide escribir `LIMPIAR`). Borra los negocios demo y todo lo hecho con ellos; no toca colonias, categorías ni cuentas de personas.
 
 ## 3. Crear el primer usuario `admin`
 
@@ -164,6 +174,8 @@ red-vecinal-sv/
 ├── supabase/
 │   ├── schema.sql                 # Todo el backend: tablas, RLS, RPC, storage, realtime
 │   ├── migraciones/               # Cambios incrementales para proyectos ya instalados
+│   ├── seed_demo.sql              # Negocios demo (es_demo = true)
+│   ├── limpiar_demo.sql           # Borra todo lo demo
 │   └── pruebas/                   # npm run test:db (PGlite + simulación de auth/storage)
 ├── public/                        # manifest, service worker, íconos
 ├── vercel.json

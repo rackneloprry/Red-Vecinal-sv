@@ -84,3 +84,18 @@ export function detectarColonia(texto, colonias) {
   const porNombre = colonias.filter((c) => t.includes(` ${normalizar(c.corto).replace(/[^a-z0-9ª]+/g, ' ').trim()} `))
   return porNombre.length === 1 ? porNombre[0].id : null
 }
+
+/**
+ * Del punto del GPS a la colonia: pregunta a OpenStreetMap qué lugar es y lo pasa por
+ * detectarColonia. Devuelve el id o null (el vecino la elige con un toque).
+ */
+export async function coloniaDelPunto(lat, lng, colonias) {
+  try {
+    const params = new URLSearchParams({ lat: String(lat), lon: String(lng), format: 'jsonv2', zoom: '17', 'accept-language': 'es' })
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' } })
+    if (!r.ok) return null
+    const x = await r.json()
+    const a = x.address ?? {}
+    return detectarColonia([a.neighbourhood, a.suburb, a.quarter, a.residential, x.display_name].filter(Boolean).join(' , '), colonias)
+  } catch { return null }
+}

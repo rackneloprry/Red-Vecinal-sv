@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, MapPin, Flame, Loader2, AlertTriangle, CheckCircle2, Camera, ImagePlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { ESTADO_TIENDA, TARIFAS } from '../lib/negocio.js'
+import { CategoryIcon } from './CategoryIcon.jsx'
 import { centavos } from '../lib/formato.js'
 import { subirImagen } from '../lib/imagen.js'
 
@@ -40,6 +41,7 @@ export function Chips({ opciones, valor, onChange }) {
             valor === o.id ? 'border-vecinal-700 bg-vecinal-700 text-white shadow-sm' : 'border-stone-200 bg-white text-stone-700 hover:border-vecinal-300')}>
           {o.emoji && <span>{o.emoji}</span>}
           {o.icono && <o.icono className="h-4 w-4" />}
+          {o.iconoNombre && <CategoryIcon name={o.iconoNombre} className="h-4 w-4" />}
           {o.nombre}
         </button>
       ))}
@@ -104,16 +106,16 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-
   )
 }
 
-const TONOS = { local: 'bg-vecinal-50 text-vecinal-800 ring-vecinal-200', etapa: 'bg-sky-50 text-sky-800 ring-sky-200', inter: 'bg-amber-50 text-amber-800 ring-amber-200' }
+const TONOS = { local: 'bg-vecinal-50 text-vecinal-800 ring-vecinal-200', inter: 'bg-amber-50 text-amber-800 ring-amber-200' }
 
 /** "Local • Envío: 35 centavos" / "En El Cenizal • Envío a otra colonia: 75 centavos" */
 export function EtiquetaProximidad({ anillo, coloniaId, conEnvio = true, className }) {
-  const { coloniaPorId } = useApp()
+  const { coloniaPorId, ubicacion } = useApp()
   if (!anillo) return null
   const col = coloniaPorId[coloniaId]
+  const otraEtapa = anillo === 'local' && coloniaId && ubicacion?.colonia_id && coloniaId !== ubicacion.colonia_id
   let texto
-  if (anillo === 'local') texto = conEnvio ? `Local • Envío: ${centavos(TARIFAS.local)}` : 'En tu colonia'
-  else if (anillo === 'etapa') texto = `En ${col?.etiqueta ?? 'otra etapa'}${conEnvio ? ` • Envío entre etapas: ${centavos(TARIFAS.etapa)}` : ''}`
+  if (anillo === 'local') texto = `${otraEtapa ? `En ${col?.etiqueta ?? 'tu zona'}` : 'Local'}${conEnvio ? ` • Envío: ${centavos(TARIFAS.local)}` : ''}`
   else texto = `En ${col?.corto ?? 'colonia vecina'}${conEnvio ? ` • Envío a otra colonia: ${centavos(TARIFAS.inter)}` : ''}`
   return (
     <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', TONOS[anillo], className)}>
@@ -238,4 +240,10 @@ export function Confirmar({ abierta, titulo, texto, textoOk = 'Sí, continuar', 
       <p className="text-sm text-stone-600">{texto}</p>
     </Hoja>
   )
+}
+
+/** Insignia discreta para los negocios de prueba */
+export function InsigniaDemo({ visible, className }) {
+  if (!visible) return null
+  return <span className={cx('rounded bg-stone-200 px-1 py-px text-[9px] font-black tracking-wider text-stone-600', className)} title="Negocio de prueba">DEMO</span>
 }

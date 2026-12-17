@@ -25,9 +25,11 @@ import LibretaFiado from './LibretaFiado.jsx'
 import Surtir from './Surtir.jsx'
 import PreguntasMostrador from './PreguntasMostrador.jsx'
 import TraspasosMostrador from './TraspasosMostrador.jsx'
+import AgendaOficio from './AgendaOficio.jsx'
+import { flujoDe } from '../lib/negocio.js'
 
 export default function MostradorApp() {
-  const { sesion, avisar } = useApp()
+  const { sesion, avisar, taxonomia } = useApp()
   const uid = sesion.user.id
   const [comercioId, setComercioId] = useState(() => leerPref('mostrador:comercio', null))
   const [seccion, setSeccion] = useState('pedidos')
@@ -46,6 +48,9 @@ export default function MostradorApp() {
   const mios = useConsulta(() => q(supabase.from('comercios').select('*').eq('owner_id', uid).order('created_at')), [uid], { tablas: [{ tabla: 'comercios', filtro: `owner_id=eq.${uid}` }] })
   const activos = (mios.data ?? []).filter((c) => c.estado_aprobacion === 'activo')
   const comercio = activos.find((c) => c.id === comercioId) ?? activos[0]
+  // Los oficios por obra abren en "Mis días"; los demás en "Pedidos"
+  const flujoActual = comercio ? flujoDe(taxonomia, comercio) : null
+  useEffect(() => { setSeccion(flujoActual === 'cotizacion_servicio' ? 'dias' : 'pedidos') }, [comercio?.id, flujoActual])
 
   // Solicitudes de fiado pendientes (insignia en la barra inferior)
   const solicitudesFiado = useConsulta(
@@ -136,7 +141,9 @@ export default function MostradorApp() {
     )
   }
 
+  const esOficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio'
   const SECCIONES = [
+    ...(esOficio ? [{ id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
     { id: 'productos', n: 'Inventario', i: Package },
     { id: 'agenda', n: 'Turnos', i: CalendarDays },
@@ -196,6 +203,7 @@ export default function MostradorApp() {
         {/* Siempre escuchando preguntas de vecinos; la tarjeta se ve en Pedidos */}
         <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
         <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
+        {seccion === 'dias' && esOficio && <AgendaOficio key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
         {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} />}
         {seccion === 'productos' && <Inventario comercio={comercio} />}
         {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} />}
@@ -205,7 +213,7 @@ export default function MostradorApp() {
         {seccion === 'ajustes' && <Ajustes key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid max-w-2xl grid-cols-7">
+        <div className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${SECCIONES.length}, minmax(0, 1fr))` }}>
           {SECCIONES.map((s) => (
             <button key={s.id} type="button" onClick={() => setSeccion(s.id)} className={cx('relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[10px] font-bold sm:text-[11px]', seccion === s.id ? 'text-vecinal-700' : 'text-stone-500')}>
               <s.i className="h-5 w-5" />{s.n}

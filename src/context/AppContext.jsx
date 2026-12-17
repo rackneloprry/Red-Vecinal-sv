@@ -16,6 +16,7 @@ export function AppProvider({ children }) {
   const [listo, setListo] = useState(false)
   const [errorSesion, setErrorSesion] = useState(null)
   const [colonias, setColonias] = useState([])
+  const [taxo, setTaxo] = useState({ categorias: [], subcategorias: [] })
   const [ubicacion, setUbicacionState] = useState(() => leerPref('ubicacion', null))
   const [verVecinas, setVerVecinasState] = useState(() => leerPref('vecinas', false))
   const [carrito, setCarritoState] = useState(() => leerPref('carrito', CARRITO_VACIO))
@@ -40,12 +41,15 @@ export function AppProvider({ children }) {
     let activo = true
     async function iniciar() {
       try {
-        const [{ data: { session } }, cols] = await Promise.all([
+        const [{ data: { session } }, cols, cats, subs] = await Promise.all([
           supabase.auth.getSession(),
           q(supabase.from('colonias').select('*').order('orden')),
+          q(supabase.from('categorias').select('*').eq('activa', true).order('orden')),
+          q(supabase.from('subcategorias').select('*').eq('activa', true).order('orden')),
         ])
         if (!activo) return
         setColonias(cols)
+        setTaxo({ categorias: cats, subcategorias: subs })
         let s = session
         if (!s) {
           const { data, error } = await supabase.auth.signInAnonymously()
@@ -160,10 +164,21 @@ export function AppProvider({ children }) {
 
   const anillo = useCallback((coloniaComercio) => anilloEntre(colonias, ubicacion?.colonia_id, coloniaComercio), [colonias, ubicacion?.colonia_id])
   const coloniaPorId = useMemo(() => Object.fromEntries(colonias.map((c) => [c.id, c])), [colonias])
+  // Taxonomía: subcategoría por slug y por id, con su categoría
+  const taxonomia = useMemo(() => {
+    const catPorId = Object.fromEntries(taxo.categorias.map((c) => [c.id, c]))
+    const subs = taxo.subcategorias.map((s) => ({ ...s, categoria: catPorId[s.categoria_id] }))
+    return {
+      categorias: taxo.categorias,
+      subcategorias: subs,
+      subPorSlug: Object.fromEntries(subs.map((s) => [s.slug, s])),
+      subPorId: Object.fromEntries(subs.map((s) => [s.id, s])),
+    }
+  }, [taxo])
 
   const valor = {
     listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
-    colonias, coloniaPorId, ubicacion, setUbicacion, verVecinas, setVerVecinas, anillo,
+    colonias, coloniaPorId, taxonomia, ubicacion, setUbicacion, verVecinas, setVerVecinas, anillo,
     carrito, setCarrito, vaciarCarrito, agregar, agregarVarios, cambiarCantidad,
     toast, avisar,
   }

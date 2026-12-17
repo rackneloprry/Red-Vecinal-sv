@@ -60,7 +60,7 @@ export default function Ajustes({ comercio, onActualizar }) {
         <Campo etiqueta="Envío gratis desde (USD)" ayuda="Dejalo vacío para no usar mínimo."><input className={inputClase} inputMode="decimal" value={f.envio_gratis_minimo} onChange={set('envio_gratis_minimo')} placeholder="Ej. 5.00" /></Campo>
         <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
           <Interruptor id="candado" activo={f.envio_gratis_solo_local} onChange={set('envio_gratis_solo_local')} etiqueta={<span className="flex items-center gap-1 font-semibold"><Lock className="h-4 w-4" /> Envío gratis solo en mi colonia</span>} />
-          <p className="mt-1 text-xs text-amber-900">Recomendado: protege tu margen. Entre etapas ($0.50) o inter-colonia ($0.75) el vecino paga el envío.</p>
+          <p className="mt-1 text-xs text-amber-900">Recomendado: protege tu margen. A otra colonia el envío es de $0.75 y lo paga el vecino.</p>
         </div>
         <p className="text-xs text-stone-500">Cuando el envío es gratis, la tarifa del repartidor la asumís vos y aparece en tus estadísticas como subsidio.</p>
       </Seccion>

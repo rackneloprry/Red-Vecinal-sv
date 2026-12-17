@@ -17,7 +17,8 @@ import { haceCuanto } from '../lib/formato.js'
 import { miUbicacion } from '../lib/geo.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { copiarTexto } from '../lib/alertas.js'
-import { SUBCATEGORIAS, PRODUCTOS_SUGERIDOS, HORARIOS_RAPIDOS, ESTADO_CENSO } from '../lib/negocio.js'
+import { PRODUCTOS_SUGERIDOS, HORARIOS_RAPIDOS, ESTADO_CENSO } from '../lib/negocio.js'
+import SelectorRubro from '../components/SelectorRubro.jsx'
 import { Boton, Campo, Cargando, ErrorCaja, Vacio, Hoja, SubirFoto, inputClase, cx } from '../components/ui.jsx'
 import DireccionConMapa from '../components/DireccionConMapa.jsx'
 
@@ -61,12 +62,12 @@ function CodigoListo({ r, onOtro }) {
 function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSenal }) {
   const { coloniaPorId, avisar } = useApp()
   const [f, setF] = useState({
-    colonia_id: inicial?.colonia_id ?? coloniasPermitidas[0] ?? '', nombre: inicial?.nombre ?? '', subcategoria: 'tienditas',
+    colonia_id: inicial?.colonia_id ?? coloniasPermitidas[0] ?? '', nombre: inicial?.nombre ?? '', subcategoria: 'tienda',
     direccion: inicial?.referencia ?? '', telefono: inicial?.telefono ?? '', horario: '', descripcion: '',
     dueno_nombre: '', dui_ultimos4: '', notas: '',
   })
   const [punto, setPunto] = useState(null)
-  const [productos, setProductos] = useState(() => (PRODUCTOS_SUGERIDOS.tienditas ?? []).map(([nombre, precio]) => ({ nombre, precio, si: false })))
+  const [productos, setProductos] = useState(() => (PRODUCTOS_SUGERIDOS.tienda ?? []).map(([nombre, precio]) => ({ nombre, precio, si: false })))
   const [foto, setFoto] = useState(null)
   const [duiVisto, setDuiVisto] = useState(false)
   const [permiso, setPermiso] = useState(false)
@@ -120,16 +121,7 @@ function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSen
         </div>
       )}
       <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería La Bendición" /></Campo>
-      <div>
-        <span className="mb-1 block text-sm font-semibold text-stone-700">Tipo de negocio</span>
-        <div className="grid grid-cols-3 gap-1.5">
-          {Object.entries(SUBCATEGORIAS).map(([id, s]) => (
-            <button key={id} type="button" onClick={() => cambiarTipo(id)} className={cx('rounded-xl border-2 px-1 py-2 text-[11px] font-semibold leading-tight', f.subcategoria === id ? 'border-amber-500 bg-amber-50' : 'border-stone-200')}>
-              <span className="block text-xl">{s.emoji}</span>{s.nombre}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SelectorRubro principal={f.subcategoria} conExtras={false} onCambio={({ principal }) => principal && cambiarTipo(principal)} />
       <DireccionConMapa etiqueta="Dirección (como la dice el dueño)" texto={f.direccion} onTexto={(v) => setF((x) => ({ ...x, direccion: v }))} punto={punto} onPunto={setPunto} coloniaId={f.colonia_id} gpsAlAbrir textoGps="Estoy en el negocio" />
       <Campo etiqueta="Teléfono del negocio"><input className={inputClase} inputMode="tel" value={f.telefono} onChange={set('telefono')} maxLength={20} placeholder="7XXX-XXXX" /></Campo>
       <div>

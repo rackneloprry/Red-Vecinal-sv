@@ -8,7 +8,8 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { usd, haceCuanto, enlaceMapa, direccionTexto } from '../lib/formato.js'
-import { SUBCATEGORIAS, formatoDui } from '../lib/negocio.js'
+import { formatoDui } from '../lib/negocio.js'
+import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, inputClase, cx } from '../components/ui.jsx'
 
 const MOTIVO = { comercio: 'Dueño de negocio', proveedor: 'Proveedor', repartidor: 'Repartidor', reclamo: 'Reclamo de negocio censado' }
@@ -110,10 +111,10 @@ function PorRevisar() {
         return (
           <article key={r.comercio_id} className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
             <div className="flex gap-3">
-              {c.logo_url ? <img src={c.logo_url} alt="" className="h-14 w-14 rounded-xl object-cover" /> : <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-amber-50 text-2xl">{SUBCATEGORIAS[c.subcategoria]?.emoji}</span>}
+              <LogoNegocio comercio={c} tamano="h-14 w-14" tono="ambar" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{c.nombre}</p>
-                <p className="text-xs text-stone-500">{SUBCATEGORIAS[c.subcategoria]?.nombre} · {coloniaPorId[c.colonia_id]?.corto} · {direccionTexto(c)}</p>
+                <p className="text-xs text-stone-500"><NombreRubro comercio={c} /> · {coloniaPorId[c.colonia_id]?.corto} · {direccionTexto(c)}</p>
                 <p className="text-xs text-stone-500">Tel. {c.telefono} · {c.horario || 'sin horario'}{enlaceMapa(c) && <> · <a href={enlaceMapa(c)} target="_blank" rel="noreferrer" className="font-semibold text-sky-700 underline">ver en mapa</a></>}</p>
               </div>
             </div>

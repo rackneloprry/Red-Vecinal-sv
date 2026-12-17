@@ -41,8 +41,8 @@ async function verificar(uid) {
 }
 // Dueño registra comercio (pendiente) y no puede auto-aprobarse
 const com = (await como(U.dueno, `insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_tienda,acepta_transferencia,envio_gratis_minimo)
-  values ($1,'Tortillería Doña Toña','c10-1','Pasaje 3','comida','tortillas','abierto',true,5) returning id`, [U.dueno])).rows[0].id
-await falla('cliente anónimo crea comercio', U.cli, `insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria) values ($1,'X tienda','c10-1','P','comida','tortillas')`, [U.cli])
+  values ($1,'Tortillería Doña Toña','c10-1','Pasaje 3','comida','tortilleria-molino','abierto',true,5) returning id`, [U.dueno])).rows[0].id
+await falla('cliente anónimo crea comercio', U.cli, `insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria) values ($1,'X tienda','c10-1','P','comida','tortilleria-molino')`, [U.cli])
 await como(U.dueno, `update comercios set estado_aprobacion='activo' where id=$1`, [com])
 console.log('✔ auto-aprobación ignorada:', (await db.query('select estado_aprobacion from comercios')).rows[0].estado_aprobacion)
 console.log('✔ cliente NO ve comercio pendiente:', (await como(U.cli, 'select count(*)::int n from comercios')).rows[0].n === 0)
@@ -232,13 +232,13 @@ await falla('verificación con DUI inválido', U.rep, `select enviar_verificacio
 await falla('verificación con fotos de otra persona', U.admin, `select enviar_verificacion('repartidor', null, 'Coordinador', '333333338', $1, $1, $1)`, [`${U.rep}/x.webp`])
 const CS = '00000000-0000-0000-0000-0000000000c5', DN = '00000000-0000-0000-0000-0000000000d7', LADRON = '00000000-0000-0000-0000-0000000000e9'
 await db.exec(`insert into auth.users(id,email,raw_user_meta_data,is_anonymous) values ('${CS}','censista@x.sv','{"nombre":"Kevin censista"}',false),('${DN}','dueno2@x.sv','{}',false),('${LADRON}','ladron@x.sv','{}',false)`)
-const registro = (uid, extra = {}) => como(uid, 'select censo_registrar($1::jsonb) r', [JSON.stringify({ nombre: 'Tortillería La Bendición', subcategoria: 'tortillas', colonia_id: 'c10-2', direccion: 'Polígono 5, Block C, Senda 4', telefono: '7890-1234', horario: 'Lun a Sáb 6 am - 7 pm', lat: 13.6602, lng: -89.1813, dueno_nombre: 'María Elena Ramos', dui_ultimos4: '5678', dui_visto: true, consentimiento: true, productos: [{ nombre: 'Tortillas $1.00', precio: '1.00' }, { nombre: 'Masa por libra', precio: '0.75' }], ...extra })])
+const registro = (uid, extra = {}) => como(uid, 'select censo_registrar($1::jsonb) r', [JSON.stringify({ nombre: 'Tortillería La Bendición', subcategoria: 'tortilleria-molino', colonia_id: 'c10-2', direccion: 'Polígono 5, Block C, Senda 4', telefono: '7890-1234', horario: 'Lun a Sáb 6 am - 7 pm', lat: 13.6602, lng: -89.1813, dueno_nombre: 'María Elena Ramos', dui_ultimos4: '5678', dui_visto: true, consentimiento: true, productos: [{ nombre: 'Tortillas $1.00', precio: '1.00' }, { nombre: 'Masa por libra', precio: '0.75' }], ...extra })])
 await falla('vecino sin rol registra en el censo', U.cli, 'select censo_registrar($1::jsonb)', ['{"colonia_id":"c10-2"}'])
 await como(CS, `update perfiles set rol='censista', colonias_censo='{c10-2}' where id=$1`, [CS])
 console.log((await db.query(`select rol from perfiles where id='${CS}'`)).rows[0].rol === 'cliente' ? '✔' : '✘', 'nadie se hace censista a sí mismo')
 await como(U.admin, `select admin_censista($1, '{c10-2}')`, [CS])
 await falla('censista registra fuera de su colonia', CS, 'select censo_registrar($1::jsonb)', [JSON.stringify({ colonia_id: 'cenizal' })])
-await falla('censo sin permiso del dueño', CS, 'select censo_registrar($1::jsonb)', [JSON.stringify({ nombre: 'Xxxx', subcategoria: 'tortillas', colonia_id: 'c10-2', direccion: 'Senda 1', telefono: '70000000', dueno_nombre: 'Fulano', dui_ultimos4: '1234', dui_visto: true, consentimiento: false })])
+await falla('censo sin permiso del dueño', CS, 'select censo_registrar($1::jsonb)', [JSON.stringify({ nombre: 'Xxxx', subcategoria: 'tortilleria-molino', colonia_id: 'c10-2', direccion: 'Senda 1', telefono: '70000000', dueno_nombre: 'Fulano', dui_ultimos4: '1234', dui_visto: true, consentimiento: false })])
 const reg = (await registro(CS)).rows[0].r
 const cid = reg.comercio_id
 console.log('✔ censado con código', reg.codigo, '| productos:', (await db.query(`select count(*)::int n from productos_servicios where comercio_id='${cid}'`)).rows[0].n)
@@ -356,7 +356,7 @@ await falla('dejar el pedido sin productos (hay que cancelar)', U.dueno, 'select
 
 // Segunda tienda cercana (de otro dueño) que puede tomar el pedido
 const com2 = (await db.query(`insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_aprobacion,estado_tienda,acepta_domicilio,requiere_verificacion)
-  values ($1,'Tienda Vecina','c10-2','Senda 1','comida','tienditas','activo','abierto',true,false) returning id`, [U.rep])).rows[0].id
+  values ($1,'Tienda Vecina','c10-2','Senda 1','comida','tienda','activo','abierto',true,false) returning id`, [U.rep])).rows[0].id
 await falla('ofrecer un pedido que no está cancelado', U.dueno, 'select ofrecer_pedido_a_otras($1)', [pe])
 await como(U.dueno, `select actualizar_estado_pedido($1,'cancelado','Se agotó un producto')`, [pe])
 const nOf = (await uno(U.dueno, 'select ofrecer_pedido_a_otras($1) n', [pe])).n
@@ -375,5 +375,64 @@ console.log(nuevoP.comercio_id === com2 && +nuevoP.subtotal === 4.25 && nuevoP.m
 console.log((await uno(U.rep, 'select count(*)::int n from pedidos where comercio_id=$1', [com2])).n === 1 ? '✔' : '✘', 'la tienda elegida recibe el pedido con la dirección completa')
 await falla('elegir dos veces', U.cli, 'select elegir_traspaso($1)', [ofCli[0].id])
 console.log((await db.query('select traspasado_a is not null t, buscando_otra_tienda b from pedidos where id=$1', [pe])).rows[0].t ? '✔' : '✘', 'el pedido cancelado queda enlazado al nuevo')
+
+// ---------- 9h. Tarifas por zona, taxonomía, agenda de oficios y datos demo ----------
+const tax = (await db.query(`select (select count(*)::int from categorias) c, (select count(*)::int from subcategorias) s,
+  (select count(*)::int from subcategorias where slug in ('encomiendas','tienda-esquina')) prohibidas, (select nombre from subcategorias where slug='tienda') tienda`)).rows[0]
+console.log(tax.c === 15 && tax.s === 71 && tax.prohibidas === 0 && tax.tienda === 'Tienda' ? '✔' : '✘', 'taxonomía:', tax.c, 'categorías,', tax.s, 'subcategorías; "Tienda" sin "de esquina"')
+const tar = (await db.query(`select anillo_entre('c10-1','c10-2') a12, tarifa_envio(anillo_entre('c10-1','c10-2')) t12, tarifa_envio(anillo_entre('c10-1','cenizal')) tc,
+  minutos_reparto(anillo_entre('c10-2','c10-1')) m12, minutos_reparto(anillo_entre('c10-1','urb10')) mu`)).rows[0]
+console.log(tar.a12 === 'local' && +tar.t12 === 0.35 && +tar.tc === 0.75 && tar.m12 === 8 && tar.mu === 15 ? '✔' : '✘', 'tarifas: 1ª↔2ª Etapa $0.35 (+8 min), otra colonia $0.75 (+15 min)')
+await falla('subcategoría que no existe', U.dueno, `update comercios set subcategoria='encomiendas' where id=$1`, [com])
+await falla('vecino crea una categoría', U.cli, `insert into categorias(slug,nombre,pestana_app) values ('x','X','comida_diario')`)
+const subRec = (await db.query(`select id from subcategorias where slug='recargas-pagos'`)).rows[0].id
+await como(U.dueno, 'insert into comercio_subcategorias(comercio_id, subcategoria_id) values ($1,$2)', [com, subRec])
+console.log((await db.query('select count(*)::int n from comercio_subcategorias where comercio_id=$1', [com])).rows[0].n === 2 ? '✔' : '✘', 'un negocio con varias subcategorías (principal + recargas)')
+await falla('otro agrega subcategorías a un negocio ajeno', U.otro, 'insert into comercio_subcategorias(comercio_id, subcategoria_id) values ($1,$2)', [com, (await db.query(`select id from subcategorias where slug='agua-purificada'`)).rows[0].id])
+await como(U.dueno, `update comercios set subcategoria='fontaneria', dias_laborales='{1,2,3}', tarifa_referencia='Visita desde $10', telefono_contacto='7000-1111' where id=$1`, [com])
+console.log((await db.query('select categoria from comercios where id=$1', [com])).rows[0].categoria === 'servicios' ? '✔' : '✘', 'al pasar a fontanería, el negocio se mueve solo a la pestaña de servicios')
+await como(U.dueno, `insert into agenda_oficios(comercio_id, fecha, nota_privada) values ($1, current_date + 1, 'Obra donde Don Luis, $40')`, [com])
+const pub = (await como(U.otro, 'select * from agenda_publica($1)', [[com]])).rows
+console.log(pub.length === 1 && pub[0].estado === 'ocupado' && !('nota_privada' in pub[0]) ? '✔' : '✘', 'el vecino ve el día ocupado, sin la nota privada')
+console.log((await como(U.otro, 'select count(*)::int n from agenda_oficios')).rows[0].n === 0 ? '✔' : '✘', 'el vecino no puede leer la tabla de la agenda directamente')
+await falla('otro marca días en la agenda ajena', U.otro, `insert into agenda_oficios(comercio_id, fecha) values ($1, current_date + 2)`, [com])
+await como(U.dueno, `update comercios set subcategoria='tienda' where id=$1`, [com])
+
+// Datos demo
+await como(U.dueno, 'update comercios set es_demo=true where id=$1', [com])
+console.log((await db.query('select es_demo from comercios where id=$1', [com])).rows[0].es_demo === false ? '✔' : '✘', 'un dueño no puede marcar su negocio como demo')
+// Como en el SQL Editor (sin usuario): así carga seed_demo.sql
+await db.exec(`select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const demo = (await db.query(`insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_aprobacion,estado_tienda,es_demo,requiere_verificacion)
+  values ($1,'Demo Tienda','c10-1','Calle Principal','comida','tienda','activo','abierto',true,false) returning id`, [U.admin])).rows[0].id
+const prodDemo = (await db.query(`insert into productos_servicios(comercio_id,nombre,precio,es_demo) values ($1,'Pan demo',1,true) returning id`, [demo])).rows[0].id
+console.log((await db.query('select es_demo from comercios where id=$1', [demo])).rows[0].es_demo ? '✔' : '✘', 'el SQL Editor (seed_demo.sql) sí puede marcar negocios como demo')
+await pedir(U.cli, { comercio_id: demo, items: [{ producto_id: prodDemo, cantidad: 1 }] })
+await falla('un vecino limpia los datos demo', U.cli, 'select limpiar_datos_demo()')
+const limp = (await uno(U.admin, 'select limpiar_datos_demo() r')).r
+const quedan = (await db.query(`select (select count(*)::int from comercios where es_demo) c, (select count(*)::int from pedidos where comercio_id=$1) p,
+  (select count(*)::int from comercios where id=$2) real, (select count(*)::int from colonias) col, (select count(*)::int from subcategorias) s`, [demo, com])).rows[0]
+console.log(quedan.c === 0 && quedan.p === 0 && quedan.real === 1 && quedan.col === 4 && quedan.s === 71 ? '✔' : '✘', 'limpiar demo: borra negocios demo y sus pedidos (aun de vecinos reales), deja lo real:', JSON.stringify(limp))
 await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)
+
+// ---------- seed_demo.sql y limpiar_demo.sql (como en el SQL Editor) ----------
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const seed = readFileSync(new URL('../seed_demo.sql', import.meta.url), 'utf8')
+await db.exec(seed); await db.exec(seed)   // dos veces: debe ser idempotente
+const sd = (await db.query(`select
+  (select count(*)::int from comercios where es_demo) total,
+  (select count(*)::int from comercios where es_demo and colonia_id in ('c10-1','c10-2')) en10,
+  (select count(*)::int from comercios where es_demo and colonia_id not in ('c10-1','c10-2')) vecinas,
+  (select count(*)::int from productos_servicios where es_demo) prods,
+  (select count(*)::int from agenda_oficios where es_demo) agenda,
+  (select count(*)::int from venta_garaje where es_demo) garaje,
+  (select count(*)::int from rutas_ambulantes where es_demo) rutas,
+  (select count(*)::int from compras_consolidadas where es_demo) compras,
+  (select count(*)::int from comercio_subcategorias cs join comercios c on c.id = cs.comercio_id where c.es_demo) subs`)).rows[0]
+console.log(sd.total === 17 && sd.en10 === 13 && sd.vecinas === 4 && sd.garaje === 3 && sd.rutas === 2 && sd.compras > 0 ? '✔' : '✘', 'seed_demo (cargado 2 veces):', JSON.stringify(sd))
+const tarDemo = (await db.query(`select tarifa_envio(anillo_entre('c10-1', c.colonia_id)) t from comercios c where c.nombre in ('Pupusería El Túnel','Carwash Express El Cenizal') order by c.nombre`)).rows.map((r) => +r.t)
+console.log(tarDemo.join() === '0.75,0.35' ? '✔' : '✘', 'desde la 1ª Etapa: Pupusería El Túnel (2ª Etapa) $0.35, Carwash El Cenizal $0.75')
+await db.exec(readFileSync(new URL('../limpiar_demo.sql', import.meta.url), 'utf8'))
+const tras = (await db.query(`select (select count(*)::int from comercios where es_demo) d, (select count(*)::int from categorias) cat, (select count(*)::int from colonias) col, (select count(*)::int from perfiles) per`)).rows[0]
+console.log(tras.d === 0 && tras.cat === 15 && tras.col === 4 && tras.per > 0 ? '✔' : '✘', 'limpiar_demo.sql: sin demos; colonias, categorías y perfiles intactos')

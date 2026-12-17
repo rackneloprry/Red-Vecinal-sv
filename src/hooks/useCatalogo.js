@@ -5,7 +5,7 @@ import { useConsulta } from './useConsulta.js'
 export function useCatalogo() {
   return useConsulta(async () => {
     const [comercios, productos] = await Promise.all([
-      q(supabase.from('comercios').select('*').eq('estado_aprobacion', 'activo').order('nombre')),
+      q(supabase.from('comercios').select('*, comercio_subcategorias(subcategoria_id)').eq('estado_aprobacion', 'activo').order('nombre')),
       q(supabase.from('productos_servicios').select('*').eq('activo', true).order('orden').order('nombre')),
     ])
     const porComercio = {}

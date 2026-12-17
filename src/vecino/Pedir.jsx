@@ -52,7 +52,7 @@ export function useTiendasCercanas(catalogo) {
     return (catalogo?.comercios ?? []).filter((c) => {
       if (c.categoria !== 'comida' || c.estado_aprobacion !== 'activo' || !c.owner_id) return false
       const a = anillo(c.colonia_id)
-      return a === 'local' || a === 'etapa' || (a === 'inter' && mia?.vecinas?.includes(c.colonia_id))
+      return a === 'local' || (a === 'inter' && mia?.vecinas?.includes(c.colonia_id))
     })
   }, [catalogo, anillo, coloniaPorId, ubicacion?.colonia_id])
 }

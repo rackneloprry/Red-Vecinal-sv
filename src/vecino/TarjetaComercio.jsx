@@ -6,8 +6,9 @@ import { useMemo, useState } from 'react'
 import { Plus, ChevronDown, ChevronUp, Clock, Bike, Footprints, AlertTriangle, Gift, Package, Sparkles } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { usd } from '../lib/formato.js'
-import { etaRecoger, etaDomicilio, insigniaEnvioGratis, NIVEL_FILA, SUBCATEGORIAS } from '../lib/negocio.js'
-import { EstadoTienda, EtiquetaProximidad, cx } from '../components/ui.jsx'
+import { etaRecoger, etaDomicilio, insigniaEnvioGratis, NIVEL_FILA } from '../lib/negocio.js'
+import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
+import { EstadoTienda, EtiquetaProximidad, cx, InsigniaDemo } from '../components/ui.jsx'
 import { BotonFiado } from './Fiado.jsx'
 import { QueNecesitas } from './Pedir.jsx'
 import { ordenarParaAhora } from '../lib/entender.js'
@@ -93,11 +94,10 @@ export default function TarjetaComercio({ comercio, productos, onAgregar, rankin
       <div className={cx('h-1.5', comercio.estado_tienda === 'tanda' ? 'bg-gradient-to-r from-comal-500 via-maiz-400 to-comal-500' : comercio.estado_tienda === 'preventa' ? 'bg-maiz-300' : 'bg-transparent')} />
       <div className="p-4">
         <div className="flex gap-3">
-          {comercio.logo_url ? <img src={comercio.logo_url} alt="" className="h-12 w-12 shrink-0 rounded-2xl object-cover ring-1 ring-stone-200" />
-            : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-maiz-50 text-2xl ring-1 ring-maiz-100">{SUBCATEGORIAS[comercio.subcategoria]?.emoji}</div>}
+          <LogoNegocio comercio={comercio} />
           <div className="min-w-0 flex-1">
-            <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre}</h3>
-            <p className="text-xs text-stone-500">{SUBCATEGORIAS[comercio.subcategoria]?.nombre} · {comercio.pasaje}</p>
+            <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
+            <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /> · {comercio.pasaje}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <EstadoTienda comercio={comercio} />
               <EtiquetaProximidad anillo={a} coloniaId={comercio.colonia_id} />

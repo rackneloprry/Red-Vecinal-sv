@@ -4,21 +4,20 @@
  * con exactamente las mismas fórmulas.
  */
 
-export const TARIFAS = { local: 0.35, etapa: 0.5, inter: 0.75 }
-export const MIN_REPARTO = { local: 8, etapa: 12, inter: 18 }
+// Solo dos tarifas: misma zona $0.35 (la 1ª y 2ª Etapa de la 10 de Octubre son una
+// sola zona, unidas por el túnel) y otra colonia $0.75.
+export const TARIFAS = { local: 0.35, inter: 0.75 }
+export const MIN_REPARTO = { local: 8, inter: 15 }
 export const AJUSTE_FILA = { normal: 0, fila: 10, lleno: 20 }
 
-export const SUBCATEGORIAS = {
-  tortillas: { nombre: 'Tortillas', categoria: 'comida', emoji: '🫓' },
-  pan_tarde: { nombre: 'Pan de la tarde', categoria: 'comida', emoji: '🥖' },
-  tienditas: { nombre: 'Tienditas', categoria: 'comida', emoji: '🏪' },
-  pupuserias: { nombre: 'Pupuserías', categoria: 'comida', emoji: '🫔' },
-  comida_preparada: { nombre: 'Comida preparada', categoria: 'comida', emoji: '🍲' },
-  ropa: { nombre: 'Ropa y calzado', categoria: 'servicios', emoji: '👟' },
-  barberia: { nombre: 'Barbería y cortes', categoria: 'servicios', emoji: '💈' },
-  unas: { nombre: 'Manicura y pedicura', categoria: 'servicios', emoji: '💅' },
-  costura: { nombre: 'Costura', categoria: 'servicios', emoji: '🧵' },
-  pasteles: { nombre: 'Pasteles por encargo', categoria: 'servicios', emoji: '🎂' },
+/** Subcategoría principal de un negocio (de la taxonomía en Supabase). */
+export const subDe = (taxonomia, comercio) => taxonomia?.subPorSlug?.[comercio?.subcategoria] ?? null
+/** Flujo del negocio: carrito_productos | agenda_citas | cotizacion_servicio | encargo */
+export const flujoDe = (taxonomia, comercio) => subDe(taxonomia, comercio)?.flujo ?? (comercio?.categoria === 'servicios' ? 'agenda_citas' : 'carrito_productos')
+/** Slugs de todas las subcategorías de un negocio (principal + extras). */
+export function subsDe(taxonomia, comercio) {
+  const extras = (comercio?.comercio_subcategorias ?? []).map((x) => taxonomia?.subPorId?.[x.subcategoria_id]?.slug).filter(Boolean)
+  return [...new Set([comercio?.subcategoria, ...extras].filter(Boolean))]
 }
 
 export function anilloEntre(colonias, coloniaCliente, coloniaComercio) {
@@ -26,7 +25,7 @@ export function anilloEntre(colonias, coloniaCliente, coloniaComercio) {
   if (coloniaCliente === coloniaComercio) return 'local'
   const a = colonias.find((c) => c.id === coloniaCliente)
   const b = colonias.find((c) => c.id === coloniaComercio)
-  if (a && b && a.grupo === b.grupo) return 'etapa'
+  if (a && b && (a.zona_tarifa ?? a.id) === (b.zona_tarifa ?? b.id)) return 'local'
   return 'inter'
 }
 
@@ -40,7 +39,7 @@ export function etaRecoger(comercio) {
 }
 
 export function etaDomicilio(comercio, anillo) {
-  return etaRecoger(comercio) + (MIN_REPARTO[anillo] ?? 18)
+  return etaRecoger(comercio) + (MIN_REPARTO[anillo] ?? MIN_REPARTO.inter)
 }
 
 /** ¿Aplica envío gratis? Mismo criterio que el servidor. */
@@ -232,16 +231,16 @@ export const ESTADO_CENSO = {
 
 /** Productos sugeridos por tipo de negocio para el censo (el censista ajusta los precios). */
 export const PRODUCTOS_SUGERIDOS = {
-  tortillas: [['Tortillas $1.00', '1.00'], ['Tortillas $0.50', '0.50'], ['Masa por libra', '0.75'], ['Tortillas de harina', '1.00']],
-  pan_tarde: [['Pan dulce (bolsa)', '1.00'], ['Pan francés (bolsa)', '1.00'], ['Semita', '0.50'], ['Quesadilla', '1.00']],
-  tienditas: [['Fardo de agua en bolsa', '3.50'], ['Gaseosa 2.5 L', '2.00'], ['Huevos (cartón)', '4.50'], ['Frijoles (libra)', '1.25'], ['Arroz (libra)', '0.75']],
-  pupuserias: [['Pupusa revuelta', '0.75'], ['Pupusa de queso', '0.75'], ['Pupusa de frijol con queso', '0.75'], ['Pupusa de loroco', '0.85']],
-  comida_preparada: [['Almuerzo del día', '3.00'], ['Desayuno típico', '2.50'], ['Refresco natural', '0.75']],
+  'tortilleria-molino': [['Tortillas $1.00', '1.00'], ['Tortillas $0.50', '0.50'], ['Masa por libra', '0.75'], ['Tortillas de harina', '1.00']],
+  'pan-de-la-tarde': [['Pan dulce (bolsa)', '1.00'], ['Pan francés (bolsa)', '1.00'], ['Semita', '0.50'], ['Quesadilla', '1.00']],
+  tienda: [['Fardo de agua en bolsa', '3.50'], ['Gaseosa 2.5 L', '2.00'], ['Huevos (cartón)', '4.50'], ['Frijoles (libra)', '1.25'], ['Arroz (libra)', '0.75']],
+  pupuseria: [['Pupusa revuelta', '0.75'], ['Pupusa de queso', '0.75'], ['Pupusa de frijol con queso', '0.75'], ['Pupusa de loroco', '0.85']],
+  'comida-casera': [['Almuerzo del día', '3.00'], ['Desayuno típico', '2.50'], ['Refresco natural', '0.75']],
   barberia: [['Corte de cabello', '3.00'], ['Corte y barba', '4.00'], ['Corte de niño', '2.50']],
   unas: [['Manicure', '5.00'], ['Uñas acrílicas', '15.00'], ['Pedicure', '8.00']],
-  costura: [['Ruedo de pantalón', '2.00'], ['Arreglo de zíper', '2.50'], ['Ajuste de prenda', '3.00']],
-  ropa: [['Camisa', '8.00'], ['Pantalón', '12.00']],
-  pasteles: [['Pastel pequeño', '12.00'], ['Porción de pastel', '1.50'], ['Cupcake', '1.00']],
+  'arreglos-ropa': [['Ruedo de pantalón', '2.00'], ['Arreglo de zíper', '2.50'], ['Ajuste de prenda', '3.00']],
+  'ropa-americana': [['Camisa', '8.00'], ['Pantalón', '12.00']],
+  reposteria: [['Pastel pequeño', '12.00'], ['Porción de pastel', '1.50'], ['Cupcake', '1.00']],
 }
 
 export const HORARIOS_RAPIDOS = ['Lun a Sáb 6 am – 7 pm', 'Todos los días 6 am – 8 pm', 'Lun a Vie 7 am – 5 pm', 'Solo por la tarde 2 – 8 pm']
