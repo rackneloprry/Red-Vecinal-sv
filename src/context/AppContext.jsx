@@ -129,6 +129,23 @@ export function AppProvider({ children }) {
     return true
   }, [carrito, setCarrito, avisar])
 
+  /** Agrega varios productos con su cantidad (respeta el stock). false si el carrito es de otro comercio. */
+  const agregarVarios = useCallback((comercio, lineas, { reemplazar = false } = {}) => {
+    if (carrito.comercio_id && carrito.comercio_id !== comercio.id && carrito.items.length && !reemplazar) return false
+    let items = carrito.comercio_id === comercio.id ? [...carrito.items] : []
+    for (const { producto, cantidad } of lineas) {
+      const existe = items.find((i) => i.producto_id === producto.id)
+      const tope = producto.stock ?? Infinity
+      const nueva = Math.min((existe?.cantidad ?? 0) + Math.max(1, cantidad || 1), tope)
+      if (nueva <= 0) continue
+      items = existe
+        ? items.map((i) => (i.producto_id === producto.id ? { ...i, cantidad: nueva } : i))
+        : [...items, { producto_id: producto.id, nombre: producto.nombre, precio: Number(producto.precio), cantidad: nueva, incluye_envio_gratis: producto.incluye_envio_gratis, stock: producto.stock }]
+    }
+    if (items.length) setCarrito({ comercio_id: comercio.id, items })
+    return true
+  }, [carrito, setCarrito])
+
   const cambiarCantidad = useCallback((productoId, delta) => {
     const items = carrito.items
       .map((i) => {
@@ -147,7 +164,7 @@ export function AppProvider({ children }) {
   const valor = {
     listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
     colonias, coloniaPorId, ubicacion, setUbicacion, verVecinas, setVerVecinas, anillo,
-    carrito, setCarrito, vaciarCarrito, agregar, cambiarCantidad,
+    carrito, setCarrito, vaciarCarrito, agregar, agregarVarios, cambiarCantidad,
     toast, avisar,
   }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>

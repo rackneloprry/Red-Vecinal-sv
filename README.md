@@ -75,6 +75,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `002_endurecer_seguridad.sql`: `search_path` fijo y RPC cerradas para quien no tiene sesión.
   - `003_proveedores_anunciantes.sql`: proveedores, ofertas, solicitudes de visita, anunciantes, avisos y el interruptor `anunciantes_activos`.
   - `004_direccion_identidad_censo.sql`: dirección libre con punto del mapa, verificación de identidad con DUI (bucket privado `identidad`), censo de negocios con código de reclamo, rol `censista` y recomendaciones.
+  - `005_listas_preguntas.sql`: listas de compra con comparación de precios entre tiendas, “mi tienda de siempre”, preguntas a tiendas (“¿Tenés Maseca?”, suena en el mostrador) y “lo más pedido a esta hora”.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
 ## 3. Crear el primer usuario `admin`

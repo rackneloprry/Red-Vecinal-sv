@@ -19,6 +19,7 @@ import Numeros from './Numeros.jsx'
 import RegistrarComercio from './RegistrarComercio.jsx'
 import LibretaFiado from './LibretaFiado.jsx'
 import Surtir from './Surtir.jsx'
+import PreguntasMostrador from './PreguntasMostrador.jsx'
 
 export default function MostradorApp() {
   const { sesion, avisar } = useApp()
@@ -121,6 +122,8 @@ export default function MostradorApp() {
         )}
       </header>
       <main className="px-4 pb-28 pt-4">
+        {/* Siempre escuchando preguntas de vecinos; la tarjeta se ve en Pedidos */}
+        <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
         {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} />}
         {seccion === 'productos' && <Inventario comercio={comercio} />}
         {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} />}

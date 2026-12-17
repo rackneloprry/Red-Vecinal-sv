@@ -2,13 +2,15 @@
  * Tarjeta de comercio con estado en vivo, ETA honesta (retiro y domicilio),
  * insignias de envío gratis y productos con stock real.
  */
-import { useState } from 'react'
-import { Plus, ChevronDown, ChevronUp, Clock, Bike, Footprints, AlertTriangle, Gift, Package } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Plus, ChevronDown, ChevronUp, Clock, Bike, Footprints, AlertTriangle, Gift, Package, Sparkles } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { usd } from '../lib/formato.js'
 import { etaRecoger, etaDomicilio, insigniaEnvioGratis, NIVEL_FILA, SUBCATEGORIAS } from '../lib/negocio.js'
 import { EstadoTienda, EtiquetaProximidad, cx } from '../components/ui.jsx'
 import { BotonFiado } from './Fiado.jsx'
+import { QueNecesitas } from './Pedir.jsx'
+import { ordenarParaAhora } from '../lib/entender.js'
 
 export function InsigniaGratis({ texto }) {
   if (!texto) return null
@@ -45,7 +47,9 @@ export function AvisoFila({ comercio }) {
   )
 }
 
-export function FilaProducto({ p, onAgregar, bloqueado }) {
+const MOTIVO = { tuyo: 'Siempre lo pedís', ahora: 'Se pide a esta hora' }
+
+export function FilaProducto({ p, onAgregar, bloqueado, motivo }) {
   const agotado = p.stock === 0
   return (
     <li className="flex items-center gap-3 py-2">
@@ -54,6 +58,7 @@ export function FilaProducto({ p, onAgregar, bloqueado }) {
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-tight text-stone-800">{p.nombre}</p>
         <div className="mt-0.5 flex flex-wrap gap-1">
+          {motivo && <span className="rounded bg-sky-50 px-1 text-[10px] font-bold text-sky-700">{MOTIVO[motivo]}</span>}
           {p.es_combo && <span className="rounded bg-maiz-100 px-1 text-[10px] font-bold text-maiz-700">COMBO</span>}
           {p.incluye_envio_gratis && <span className="rounded bg-fuchsia-50 px-1 text-[10px] font-bold text-fuchsia-700">ENVÍO GRATIS</span>}
           {p.stock != null && p.stock > 0 && p.stock <= 5 && <span className="text-[10px] font-semibold text-comal-600">Quedan {p.stock}</span>}
@@ -69,11 +74,15 @@ export function FilaProducto({ p, onAgregar, bloqueado }) {
   )
 }
 
-export default function TarjetaComercio({ comercio, productos, onAgregar }) {
+const VISIBLES = 5
+
+export default function TarjetaComercio({ comercio, productos, onAgregar, ranking, cercanas }) {
   const { anillo } = useApp()
   const [expandido, setExpandido] = useState(false)
-  const lista = productos.filter((p) => p.tipo === 'producto')
-  const visibles = expandido ? lista : lista.slice(0, 4)
+  // Primero lo que este vecino pide siempre y lo que más se pide a esta hora
+  const ordenada = useMemo(() => ordenarParaAhora(productos.filter((p) => p.tipo === 'producto'), ranking ?? {}), [productos, ranking])
+  const lista = ordenada.map((x) => x.p)
+  const visibles = expandido ? ordenada : ordenada.slice(0, VISIBLES)
   const a = comercio.anillo ?? anillo(comercio.colonia_id)
   const cerrado = comercio.estado_tienda === 'cerrado'
   // Cerrado/agotado: se puede seguir pidiendo, pero programado (el servidor lo valida)
@@ -107,11 +116,15 @@ export default function TarjetaComercio({ comercio, productos, onAgregar }) {
           </p>
         )}
         {lista.length === 0 ? <p className="mt-3 text-sm text-stone-500">Este comercio aún no publica productos.</p> : (
-          <ul className="mt-2 divide-y divide-stone-100">
-            {visibles.map((p) => <FilaProducto key={p.id} p={p} bloqueado={bloqueado} onAgregar={(x) => onAgregar(comercio, x)} />)}
-          </ul>
+          <>
+            {lista.length > 2 && <QueNecesitas comercio={comercio} productos={productos} cercanas={cercanas} />}
+            {lista.length > VISIBLES && !expandido && <p className="mt-3 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-stone-500"><Sparkles className="h-3.5 w-3.5 text-maiz-500" /> Lo más pedido ahora</p>}
+            <ul className="mt-1 divide-y divide-stone-100">
+              {visibles.map(({ p, motivo }) => <FilaProducto key={p.id} p={p} motivo={motivo} bloqueado={bloqueado} onAgregar={(x) => onAgregar(comercio, x)} />)}
+            </ul>
+          </>
         )}
-        {lista.length > 4 && (
+        {lista.length > VISIBLES && (
           <button type="button" onClick={() => setExpandido(!expandido)} className="mt-1 flex w-full items-center justify-center gap-1 py-2 text-xs font-semibold text-vecinal-700">
             {expandido ? <>Ver menos <ChevronUp className="h-3.5 w-3.5" /></> : <>Ver los {lista.length} productos <ChevronDown className="h-3.5 w-3.5" /></>}
           </button>

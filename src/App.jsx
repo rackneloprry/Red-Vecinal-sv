@@ -3,6 +3,7 @@
  *   /              Vecino (4 pestañas)
  *   /mis-pedidos   Pedidos y citas en vivo
  *   /cuenta        Acceso, roles y registros
+ *   /listas        Mis listas de compra (comparar precios entre tiendas)
  *   /mostrador     Comercio (KDS)
  *   /repartidor    Repartidor de la Red
  *   /ambulante     Vendedor ambulante
@@ -24,6 +25,7 @@ import MisPedidos from './vecino/MisPedidos.jsx'
 
 // Los modos de trabajo se cargan aparte: el vecino no descarga código que no usa
 const Cuenta = lazy(() => import('./cuenta/Cuenta.jsx'))
+const MisListas = lazy(() => import('./vecino/MisListas.jsx'))
 const MostradorApp = lazy(() => import('./mostrador/MostradorApp.jsx'))
 const RepartidorApp = lazy(() => import('./repartidor/RepartidorApp.jsx'))
 const AmbulanteApp = lazy(() => import('./ambulante/AmbulanteApp.jsx'))
@@ -79,6 +81,7 @@ export default function App() {
         <Route path="/" element={<VecinoApp />} />
         <Route path="/mis-pedidos" element={<MisPedidos />} />
         <Route path="/cuenta" element={<Cuenta />} />
+        <Route path="/listas" element={<MisListas />} />
         <Route path="/mostrador" element={<Guardia permitido={activo} texto="Tu cuenta está pausada."><MostradorApp /></Guardia>} />
         <Route path="/repartidor" element={<Guardia permitido={(p) => activo(p) && ['repartidor', 'admin'].includes(p.rol)} texto="Solo repartidores aprobados por el coordinador."><RepartidorApp /></Guardia>} />
         <Route path="/ambulante" element={<Guardia permitido={activo} texto="Tu cuenta está pausada."><AmbulanteApp /></Guardia>} />

@@ -4,9 +4,9 @@
  */
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag } from 'lucide-react'
+import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { supabase, q } from '../lib/supabase.js'
+import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { usd, direccionTexto } from '../lib/formato.js'
 import { calcularEnvio } from '../lib/negocio.js'
@@ -18,6 +18,9 @@ import GarajeTab from './GarajeTab.jsx'
 import RutasTab from './RutasTab.jsx'
 import Checkout from './Checkout.jsx'
 import { FiadoProvider } from './Fiado.jsx'
+import { useCatalogo } from '../hooks/useCatalogo.js'
+import { useAvisoRespuestas } from './Pedir.jsx'
+import { horaSV } from '../lib/entender.js'
 
 const PESTANAS = [
   { id: 'comida', nombre: 'Comida', largo: 'Comida y Diario', icono: UtensilsCrossed },
@@ -26,17 +29,23 @@ const PESTANAS = [
   { id: 'rutas', nombre: 'Ambulantes', largo: 'Vendedores ambulantes', icono: Route },
 ]
 
-/** Catálogo de comercios activos y sus productos, en vivo. */
-function useCatalogo() {
-  return useConsulta(async () => {
-    const [comercios, productos] = await Promise.all([
-      q(supabase.from('comercios').select('*').eq('estado_aprobacion', 'activo').order('nombre')),
-      q(supabase.from('productos_servicios').select('*').eq('activo', true).order('orden').order('nombre')),
+
+/** Lo más pedido en la Red a esta hora y lo que este vecino pide siempre (solo conteos). */
+export function useRanking() {
+  const { sesion } = useApp()
+  const uid = sesion?.user?.id
+  const r = useConsulta(async () => {
+    if (!uid) return { red: {}, mios: {} }
+    const [red, mios] = await Promise.all([
+      supabase.rpc('mas_pedidos', { p_hora: horaSV() }),
+      supabase.rpc('mis_frecuentes'),
     ])
-    const porComercio = {}
-    for (const p of productos) (porComercio[p.comercio_id] ??= []).push(p)
-    return { comercios, porComercio }
-  }, [], { tablas: [{ tabla: 'comercios' }, { tabla: 'productos_servicios' }] })
+    return {
+      red: Object.fromEntries((red.data ?? []).map((x) => [x.producto_id, Number(x.veces)])),
+      mios: Object.fromEntries((mios.data ?? []).map((x) => [x.producto_id, Number(x.veces)])),
+    }
+  }, [uid])
+  return r.data
 }
 
 function CarritoFlotante({ catalogo, onAbrir }) {
@@ -71,7 +80,9 @@ export default function VecinoApp() {
   const [editando, setEditando] = useState(false)
   const [checkout, setCheckout] = useState(false)
   const catalogo = useCatalogo()
+  const ranking = useRanking()
   const uid = sesion?.user?.id
+  useAvisoRespuestas(catalogo.data)
 
   const activos = useConsulta(
     async () => {
@@ -87,7 +98,7 @@ export default function VecinoApp() {
   )
 
   const actual = PESTANAS.find((p) => p.id === pestana)
-  const props = useMemo(() => ({ catalogo: catalogo.data, busqueda, abrirCarrito: () => setCheckout(true) }), [catalogo.data, busqueda])
+  const props = useMemo(() => ({ catalogo: catalogo.data, ranking, busqueda, abrirCarrito: () => setCheckout(true) }), [catalogo.data, ranking, busqueda])
 
   if (!ubicacion) return <Bienvenida />
   const col = coloniaPorId[ubicacion.colonia_id]
@@ -101,6 +112,7 @@ export default function VecinoApp() {
             <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-vecinal-200"><MapPin className="h-3 w-3" /> Entregar en</span>
             <span className="block truncate text-[15px] font-bold leading-tight">{col?.corto} · {direccionTexto(ubicacion)}</span>
           </button>
+          <Link to="/listas" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20" aria-label="Mis listas de compra"><ListChecks className="h-5 w-5" /></Link>
           <Link to="/mis-pedidos" className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20" aria-label="Mis pedidos y turnos">
             <Receipt className="h-5 w-5" />
             {activos.data > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-maiz-400 px-1 text-[11px] font-extrabold text-stone-900">{activos.data}</span>}

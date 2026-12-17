@@ -274,5 +274,32 @@ console.log('✔ recomendación de vecino → la ve el censista de la colonia:',
 await falla('subir foto de DUI a carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('identidad',$1)`, [`${U.rep}/dui.webp`])
 await como(U.cli, `insert into storage.objects(bucket_id,name) values ('identidad',$1)`, [`${U.cli}/dui/a.webp`])
 console.log((await uno(U.cli, `select count(*)::int n from storage.objects where bucket_id='identidad'`)).n === 0 ? '✔' : '✘', 'nadie lee fotos de DUI, ni siquiera quien las subió (solo el coordinador:', (await uno(U.admin, `select count(*)::int n from storage.objects where bucket_id='identidad'`)).n + ')')
+
+// ---------- 9e. Listas, preguntas a tiendas y "lo más pedido" ----------
+const lista = (await uno(U.cli, `insert into listas_compra(nombre, items) values ('Lo del desayuno', '[{"texto":"huevos","cantidad":6},{"texto":"pan","cantidad":4}]') returning id, owner_id`))
+console.log(lista.owner_id === U.cli ? '✔' : '✘', 'vecino invitado crea su lista (dueño automático)')
+console.log((await uno(U.otro, 'select count(*)::int n from listas_compra')).n === 0 ? '✔' : '✘', 'otro vecino no ve listas ajenas')
+await como(U.otro, `update listas_compra set nombre='robada' where id=$1`, [lista.id])
+await como(U.cli, `update listas_compra set owner_id=$2 where id=$1`, [lista.id, U.otro])
+const l2 = (await db.query(`select nombre, owner_id from listas_compra where id='${lista.id}'`)).rows[0]
+console.log(l2.nombre === 'Lo del desayuno' && l2.owner_id === U.cli ? '✔' : '✘', 'nadie cambia ni se roba la lista de otro')
+await falla('lista con más de 60 productos', U.cli, `insert into listas_compra(nombre, items) select 'Grande', jsonb_agg(jsonb_build_object('texto','x')) from generate_series(1,61)`)
+await como(U.cli, `update perfiles set tienda_favorita=$1 where id=$2`, [com, U.cli])
+console.log((await uno(U.cli, 'select tienda_favorita t from perfiles where id=$1', [U.cli])).t === com ? '✔' : '✘', 'tienda de siempre guardada en el perfil')
+
+const preg = (await uno(U.cli, `select preguntar_tiendas('¿Tenés Maseca?', $1, 'c10-1', 'Niña Carmen') id`, [[com]])).id
+console.log('✔ vecino pregunta a la tienda | la tienda la ve:', (await uno(U.dueno, 'select count(*)::int n from preguntas_tienda')).n, '| otro vecino:', (await uno(U.otro, 'select count(*)::int n from preguntas_tienda')).n)
+await falla('preguntar sin tiendas activas', U.cli, `select preguntar_tiendas('hola', '{}'::uuid[], 'c10-1')`)
+await falla('insertar pregunta directo (sin RPC)', U.cli, `insert into preguntas_tienda(colonia_id, texto, comercios) values ('c10-1', 'x?', $1)`, [[com]])
+await falla('un tercero responde por la tienda', U.otro, `select responder_pregunta($1, $2, true, 1)`, [preg, com])
+const resp = (await uno(U.dueno, `select responder_pregunta($1, $2, true, 1.10, 'Bolsa de 2 lb', 'Maseca 2 lb') r`, [preg, com])).r
+const nuevoProd = (await db.query(`select nombre, precio from productos_servicios where id=$1`, [resp.producto_id])).rows[0]
+console.log(nuevoProd?.nombre === 'Maseca 2 lb' && +nuevoProd.precio === 1.1 ? '✔' : '✘', 'la tienda responde "sí, $1.10" y queda en su catálogo:', nuevoProd?.nombre)
+const vista = (await uno(U.cli, 'select tiene, precio, producto_id from respuestas_pregunta where pregunta_id=$1', [preg]))
+console.log(vista.tiene && +vista.precio === 1.1 && vista.producto_id ? '✔' : '✘', 'el vecino ve la respuesta con el producto para pedirlo')
+console.log((await uno(U.otro, 'select count(*)::int n from respuestas_pregunta')).n === 0 ? '✔' : '✘', 'otro vecino no ve respuestas ajenas')
+const masp = (await db.query(`select * from mas_pedidos(extract(hour from now() at time zone 'America/El_Salvador')::int)`)).rows
+console.log(masp.length > 0 ? '✔' : '✘', 'lo más pedido a esta hora:', masp.length, 'productos')
+console.log((await como(U.cli, 'select * from mis_frecuentes()')).rows.length > 0 ? '✔' : '✘', 'mis frecuentes: el vecino ve lo que pide seguido | otro:', (await como(U.otro, 'select * from mis_frecuentes()')).rows.length)
 await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)

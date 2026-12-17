@@ -10,14 +10,14 @@ import { normalizar } from '../lib/formato.js'
 
 const ORDEN = { local: 0, etapa: 1, inter: 2 }
 
-export function useProximidad(items, { busqueda = '', textoDe, coloniasDe }) {
+export function useProximidad(items, { busqueda = '', textoDe, coloniasDe, coincide }) {
   const { ubicacion, verVecinas, anillo, coloniaPorId } = useApp()
   return useMemo(() => {
     const mia = coloniaPorId[ubicacion?.colonia_id]
     const q = normalizar(busqueda.trim())
     const conAnillo = []
     for (const it of items ?? []) {
-      if (q && !normalizar(textoDe(it)).includes(q)) continue
+      if (q && !normalizar(textoDe(it)).includes(q) && !(coincide && coincide(it, busqueda))) continue
       const ids = coloniasDe ? coloniasDe(it) : [it.colonia_id]
       let mejor = null
       let colMejor = null
