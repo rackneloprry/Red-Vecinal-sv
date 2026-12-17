@@ -12,6 +12,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { useVoz } from '../hooks/useVoz.js'
+import { leerPref, guardarPref } from '../lib/prefs.js'
 import { interpretar, buscarEn, paquetesPara } from '../lib/entender.js'
 import { usd, haceCuanto, normalizar } from '../lib/formato.js'
 import { Boton, Hoja, cx, inputClase } from '../components/ui.jsx'
@@ -213,7 +214,13 @@ export function MisPreguntas({ catalogo, abrirCarrito }) {
     return preguntas.map((p) => ({ ...p, respuestas: resp.filter((r) => r.pregunta_id === p.id) }))
   }, [uid], { tablas: uid ? [{ tabla: 'preguntas_tienda', filtro: `cliente_id=eq.${uid}` }, { tabla: 'respuestas_pregunta' }] : [] })
 
-  const [ocultas, setOcultas] = useState(() => new Set())
+  // Las que el vecino cierra con la X quedan ocultas también al refrescar (se guardan en el teléfono)
+  const [ocultas, setOcultas] = useState(() => new Set(leerPref('preguntas:ocultas', [])))
+  const ocultar = (id) => setOcultas((s) => {
+    const n = new Set(s).add(id)
+    guardarPref('preguntas:ocultas', [...n].slice(-100))
+    return n
+  })
   const [otroCarrito, setOtroCarrito] = useState(null)
   const lista = (datos.data ?? []).filter((p) => !ocultas.has(p.id))
   if (!lista.length) return null
@@ -242,7 +249,7 @@ export function MisPreguntas({ catalogo, abrirCarrito }) {
           <div key={p.id} className="rounded-xl bg-white p-3 text-sm ring-1 ring-sky-100">
             <div className="flex items-start gap-2">
               <p className="flex-1 font-semibold text-stone-900">“{p.texto}”</p>
-              <button type="button" onClick={() => setOcultas((s) => new Set(s).add(p.id))} className="text-stone-400" aria-label="Ocultar"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => ocultar(p.id)} className="text-stone-400" aria-label="Ocultar"><X className="h-4 w-4" /></button>
             </div>
             <p className="text-[11px] text-stone-500">{haceCuanto(p.created_at)} · {p.respuestas.length} de {p.comercios.length} respondieron</p>
             {si.map((r) => {
