@@ -231,6 +231,7 @@ export default function Cuenta() {
             <Acceso />
           </div>
         )}
+        <p className="pt-2 text-center text-xs text-stone-500"><Link className="underline" to="/privacidad">Privacidad</Link> · <Link className="underline" to="/terminos">Condiciones del servicio</Link></p>
       </main>
     </div>
   )
