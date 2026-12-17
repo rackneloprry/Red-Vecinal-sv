@@ -10,7 +10,7 @@ import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo } from './VecinoApp.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
-import { horaTexto, DIAS_CORTOS, diaSemanaLocal, minutosAhoraLocal, haceCuanto } from '../lib/formato.js'
+import { horaTexto, DIAS_CORTOS, diaSemanaLocal, minutosAhoraLocal, haceCuanto, direccionTexto } from '../lib/formato.js'
 import { Vacio, Boton, Hoja, EtiquetaProximidad, Cargando, ErrorCaja, inputClase, cx } from '../components/ui.jsx'
 
 const aMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
@@ -57,7 +57,7 @@ export default function RutasTab({ busqueda }) {
     try {
       await q(supabase.from('solicitudes_parada').insert({
         ruta_id: solicitar.id, cliente_id: uid, cliente_nombre: ubicacion.nombre || null,
-        colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa, nota: nota.trim() || null,
+        colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa || null, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null, nota: nota.trim() || null,
       }))
       avisar(`Le avisamos a ${solicitar.nombre}`)
       setSolicitar(null); setNota('')
@@ -123,7 +123,7 @@ export default function RutasTab({ busqueda }) {
       )}
       <Hoja abierta={Boolean(solicitar)} onCerrar={() => setSolicitar(null)} titulo={`Avisar a ${solicitar?.nombre ?? ''}`}
         pie={<Boton tamano="lg" className="w-full" cargando={enviando} onClick={enviar}><BellRing className="h-5 w-5" /> Enviar solicitud</Boton>}>
-        <p className="text-sm text-stone-600">Le llegará al instante que lo esperás en <b>{ubicacion?.pasaje}</b>, casa #{ubicacion?.casa}.</p>
+        <p className="text-sm text-stone-600">Le llegará al instante que lo esperás en <b>{direccionTexto(ubicacion)}</b>.</p>
         <textarea className={cx(inputClase, 'mt-3 min-h-[70px] text-sm')} placeholder="¿Qué necesitás? Ej. pegar suela de 2 pares de zapatos" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={300} />
       </Hoja>
     </section>

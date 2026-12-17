@@ -16,15 +16,16 @@ Storage y Realtime).
 | Módulo | Ruta | Quién |
 |---|---|---|
 | **Vecino**: Comida y Diario, Barrio y Servicios, Venta de Garaje, Rutas Hoy | `/` | Cualquiera, sin crear cuenta |
-| **Mis pedidos y citas** en vivo | `/mis-pedidos` | Cualquiera |
-| **Mi cuenta**: entrar, registrarse, registrar negocio, ser repartidor o ambulante | `/cuenta` | Cualquiera |
+| **Mis pedidos y turnos** en vivo | `/mis-pedidos` | Cualquiera |
+| **Mi cuenta**: entrar, registrarse, registrar negocio, reclamar un negocio censado (código + DUI), ser repartidor o ambulante, verificar identidad | `/cuenta` | Cualquiera |
 | **Mi Libreta de Fiado**: saldo, crédito disponible e historial | `/mis-pedidos?vista=libreta` | Vecino con cuenta |
-| **Modo Mostrador**: pedidos, inventario, agenda, **fiado**, **surtir** (proveedores), números y ajustes | `/mostrador` | Dueño de un comercio aprobado |
+| **Modo Mostrador**: pedidos, inventario, turnos, **fiado**, **comprar** (proveedores al por mayor), números y ajustes | `/mostrador` | Dueño de un comercio aprobado |
 | **Modo Repartidor**: cola por pasaje | `/repartidor` | Rol `repartidor` |
 | **Mi ruta de ambulante**: solicitudes de parada en vivo | `/ambulante` | Dueño de una ruta aprobada |
 | **Modo Proveedor**: solicitudes de tiendas, demanda de su zona y ofertas por volumen | `/proveedor` | Dueño de un proveedor aprobado |
 | **Mis avisos**: avisos para las colonias (perifoneo, promociones, eventos) | `/anunciante` | Dueño de un anunciante aprobado (módulo activable) |
-| **Panel de Coordinador** | `/admin` | Rol `admin` |
+| **Modo Censo**: registrar negocios en persona, cola sin señal, recomendaciones de vecinos | `/censo` | Rol `censista` (con colonias asignadas) o `admin` |
+| **Panel de Coordinador**: aprobaciones, identidad (DUI), censo, proveedores, anuncios | `/admin` | Rol `admin` |
 
 ### Reglas clave (todas validadas en el servidor)
 - **Consumo local primero.** Por defecto se ven solo los comercios de la colonia del vecino. Si no hay resultados, o el vecino activa *Ver colonias vecinas*, aparecen las colonias colindantes con su etiqueta. Tarifas: **$0.35** misma colonia, **$0.50** entre 1ª y 2ª etapa, **$0.75** inter-colonia.
@@ -73,6 +74,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `001_fiado.sql`: módulo de fiado.
   - `002_endurecer_seguridad.sql`: `search_path` fijo y RPC cerradas para quien no tiene sesión.
   - `003_proveedores_anunciantes.sql`: proveedores, ofertas, solicitudes de visita, anunciantes, avisos y el interruptor `anunciantes_activos`.
+  - `004_direccion_identidad_censo.sql`: dirección libre con punto del mapa, verificación de identidad con DUI (bucket privado `identidad`), censo de negocios con código de reclamo, rol `censista` y recomendaciones.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
 ## 3. Crear el primer usuario `admin`
@@ -139,6 +141,9 @@ Para instalarla como app: en Android, Chrome → menú ⋮ → **Instalar app**.
 - **Fiado.** El vecino solo ve sus libretas; el comercio solo las de su negocio. Nadie puede cambiar un saldo directamente.
 - **Proveedores.** Solo los comercios aprobados ven el directorio y las ofertas. Las solicitudes de visita se crean y responden por RPC (la tienda solo puede cancelar; el proveedor acepta, rechaza o marca atendida). El proveedor ve la demanda sumada de su zona **sin** saber qué tienda pidió qué.
 - **Anunciantes.** Vienen **apagados**. El coordinador los activa en *Admin → Anuncios*. Apagado, nadie ve avisos ni puede registrarse como anunciante, pero lo creado se conserva. Cada aviso entra en revisión, vuelve a revisión si el anunciante lo edita, dura máximo 31 días y vence solo. Los vecinos ven la marca, nunca el teléfono del anunciante.
+- **Dirección.** Un solo cuadro de texto libre + pin en el mapa (OpenStreetMap). La búsqueda se limita a San Marcos, así “10 de Octubre” nunca cae en la de Soyapango. El GPS es opcional. Pedidos, turnos y paradas guardan `lat`/`lng`, y el repartidor tiene “Abrir en el mapa”.
+- **Identidad (DUI).** Para aprobar un negocio registrado por su dueño, un proveedor o un repartidor, la base exige una verificación aprobada: número con dígito verificador, foto del frente, reverso y selfie. Las fotos van al bucket **privado** `identidad` (solo el coordinador las lee). Al decidir, se borran el número completo y las fotos; queda el DUI enmascarado y un hash para detectar el mismo DUI en dos cuentas. Los negocios y proveedores aprobados antes de este cambio quedan exentos (`requiere_verificacion = false`).
+- **Censo.** El censista registra el negocio en persona: ve el DUI del dueño y anota solo los últimos 4 dígitos, con el permiso del dueño. El negocio **no aparece** en la app hasta pasar por tres pasos: el coordinador aprueba el registro, el dueño lo reclama con su código + nombre + DUI (los últimos 4 dígitos deben coincidir, con máximo 5 intentos) y el coordinador aprueba el reclamo. Los datos del dueño solo los ven su censista y el coordinador.
 - **Privacidad.** Garaje muestra solo la colonia. Los chats los ven solo comprador y vendedor. La dirección del pedido la ven el negocio y el repartidor asignado.
 
 ## Seguridad y límites conocidos
@@ -175,6 +180,7 @@ red-vecinal-sv/
     ├── mostrador/                 # KDS, inventario, agenda, libreta de fiado, ajustes, números, compras
     ├── repartidor/                # Cola por pasaje y liquidación
     ├── ambulante/                 # Ruta en vivo y solicitudes de parada
+    ├── censo/                     # Modo Censo (registro en campo, cola sin señal)
     ├── proveedor/                 # Registro, solicitudes, demanda y ofertas
     ├── anunciante/                # Registro y avisos para las colonias
     └── admin/                     # Aprobaciones, interruptor de anunciantes, monitoreo y exportación

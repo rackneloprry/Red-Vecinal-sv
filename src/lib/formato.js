@@ -68,3 +68,21 @@ export function minutosAhoraLocal() {
 export function diaSemanaLocal() {
   return new Date(`${hoyLocal()}T12:00:00Z`).getUTCDay()
 }
+
+/** Dirección para mostrar: texto libre (antes "pasaje") + casa si la hay. */
+export function direccionTexto(o) {
+  if (!o) return ''
+  const base = (o.pasaje ?? '').trim()
+  const casa = (o.casa ?? '').toString().trim()
+  if (!casa) return base
+  return /casa/i.test(base) ? base : `${base}, casa #${casa}`
+}
+
+/** Enlace universal que abre Google Maps (app o web) en el punto exacto, si lo hay. */
+export function enlaceMapa(o) {
+  if (o?.lat == null || o?.lng == null) return null
+  return `https://www.google.com/maps/search/?api=1&query=${Number(o.lat)},${Number(o.lng)}`
+}
+
+/** Montos menores a un dólar, en palabras: 0.35 → "35 centavos". */
+export const centavos = (n) => (Number(n) < 1 ? `${Math.round(Number(n) * 100)} centavos` : usd(n))

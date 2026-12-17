@@ -7,7 +7,7 @@ import { BookOpen, Check, X, Plus, HandCoins, History, PauseCircle, PlayCircle, 
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { usd, haceCuanto } from '../lib/formato.js'
+import { usd, haceCuanto, direccionTexto } from '../lib/formato.js'
 import { FRECUENCIAS_PAGO, disponibleFiado, usoFiado } from '../lib/negocio.js'
 import { BarraCredito, ListaMovimientos } from '../vecino/Fiado.jsx'
 import { Boton, Hoja, Campo, inputClase, Interruptor, Segmentado, Cargando, ErrorCaja, Vacio, cx } from '../components/ui.jsx'
@@ -36,7 +36,7 @@ function Solicitud({ c, onListo }) {
   return (
     <article className="rounded-2xl bg-white p-4 ring-2 ring-amber-300">
       <p className="font-bold text-stone-900">{c.cliente_nombre || 'Vecino/a sin nombre'}</p>
-      <p className="text-xs text-stone-500">{coloniaPorId[c.colonia_id]?.corto ?? 'Colonia no indicada'}{c.pasaje ? ` · ${c.pasaje}` : ''}{c.casa ? ` #${c.casa}` : ''} · {haceCuanto(c.created_at)}</p>
+      <p className="text-xs text-stone-500">{coloniaPorId[c.colonia_id]?.corto ?? 'Colonia no indicada'}{c.pasaje ? ` · ${direccionTexto(c)}` : ''} · {haceCuanto(c.created_at)}</p>
       {c.cliente_telefono && <p className="mt-0.5 flex items-center gap-1 text-xs text-stone-600"><Phone className="h-3 w-3" />{c.cliente_telefono}</p>}
       {c.mensaje_cliente && <p className="mt-2 rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-700">“{c.mensaje_cliente}”</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -150,7 +150,7 @@ function Cliente({ c, onAccion }) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-bold text-stone-900">{c.cliente_nombre || 'Vecino/a'}</p>
-          <p className="text-xs text-stone-500">{coloniaPorId[c.colonia_id]?.corto}{c.pasaje ? ` · ${c.pasaje}` : ''}{c.casa ? ` #${c.casa}` : ''} · paga {FRECUENCIAS_PAGO[c.frecuencia_pago].toLowerCase()}</p>
+          <p className="text-xs text-stone-500">{coloniaPorId[c.colonia_id]?.corto}{c.pasaje ? ` · ${direccionTexto(c)}` : ''} · paga {FRECUENCIAS_PAGO[c.frecuencia_pago].toLowerCase()}</p>
         </div>
         <div className="text-right">
           <p className={cx('text-xl font-black', alerta ? 'text-red-600' : 'text-stone-900')}>{usd(c.saldo_actual)}</p>

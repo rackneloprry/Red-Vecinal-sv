@@ -8,7 +8,7 @@ import { ArrowLeft, Inbox, TrendingUp, Tag, Building2, Check, X, CheckCheck, Pho
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { usd, haceCuanto, DIAS_CORTOS } from '../lib/formato.js'
+import { usd, haceCuanto, DIAS_CORTOS, direccionTexto } from '../lib/formato.js'
 import { CATEGORIAS_PROVEEDOR, ESTADO_SOLICITUD_PROVEEDOR, diasTexto } from '../lib/negocio.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Hoja, Campo, Interruptor, Confirmar, inputClase, cx } from '../components/ui.jsx'
 import RegistrarProveedor from './RegistrarProveedor.jsx'
@@ -30,7 +30,7 @@ function Solicitudes({ proveedor }) {
     <article className={cx('rounded-2xl bg-white p-4 ring-1', s.estado === 'pendiente' ? 'ring-2 ring-comal-500' : 'ring-stone-200')}>
       <span className={cx('inline-block rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADO_SOLICITUD_PROVEEDOR[s.estado].clase)}>{s.tipo === 'cotizacion' ? 'Cotización' : 'Visita'} · {ESTADO_SOLICITUD_PROVEEDOR[s.estado].texto}</span>
       <p className="mt-1 font-bold text-stone-900">{s.comercios?.nombre ?? 'Tienda'}</p>
-      <p className="flex items-center gap-1 text-xs text-stone-500"><MapPin className="h-3 w-3 shrink-0" />{coloniaPorId[s.comercios?.colonia_id]?.corto} · {s.comercios?.pasaje}{s.comercios?.casa ? ` #${s.comercios.casa}` : ''} · {haceCuanto(s.created_at)}</p>
+      <p className="flex items-center gap-1 text-xs text-stone-500"><MapPin className="h-3 w-3 shrink-0" />{coloniaPorId[s.comercios?.colonia_id]?.corto} · {direccionTexto(s.comercios)} · {haceCuanto(s.created_at)}</p>
       <p className="mt-2 rounded-xl bg-stone-50 p-2.5 text-sm text-stone-800">“{s.mensaje}”</p>
       {s.respuesta && <p className="mt-1 text-xs text-stone-500">Tu respuesta: {s.respuesta}</p>}
       {s.comercios?.telefono && <a href={`tel:${s.comercios.telefono}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-vecinal-700"><Phone className="h-4 w-4" />{s.comercios.telefono}</a>}
@@ -220,7 +220,7 @@ export default function ProveedorApp() {
         <ErrorCaja error={mios.error} onReintentar={mios.recargar} />
         {!proveedor ? (
           <Vacio icono={Truck} titulo={mios.data?.length ? 'Tu registro está en revisión' : 'Todavía no sos proveedor de la Red'}
-            texto={mios.data?.length ? (mios.data[0].estado_aprobacion === 'pausado' ? 'Tu perfil está pausado. Contactá al coordinador.' : 'Cuando el coordinador lo apruebe, esta pantalla se activa sola.') : 'Registrate desde Mi cuenta → Soy proveedor.'} />
+            texto={mios.data?.length ? (mios.data[0].estado_aprobacion === 'pausado' ? 'Tu perfil está pausado. Contactá al coordinador.' : 'Cuando el coordinador lo apruebe, esta pantalla se activa sola.') : 'Registrate desde Mi cuenta → “Vendo al por mayor a tiendas”.'} />
         ) : (
           <>
             {vista === 'solicitudes' && <Solicitudes proveedor={proveedor} />}

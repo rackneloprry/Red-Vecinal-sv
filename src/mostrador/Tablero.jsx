@@ -7,7 +7,7 @@ import { Bike, Footprints, ChefHat, CheckCircle2, PackageCheck, XCircle, Clock, 
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
-import { usd, hora, minutosHasta, haceCuanto } from '../lib/formato.js'
+import { usd, hora, minutosHasta, haceCuanto, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { sonarTimbre, hablar } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Hoja, cx } from '../components/ui.jsx'
 
@@ -15,7 +15,7 @@ const MOTIVOS = ['Se agotó el producto', 'Estamos por cerrar', 'Dirección fuer
 
 function textoVoz(p, items) {
   const prods = items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ')
-  const entrega = p.tipo_entrega === 'domicilio' ? `Para domicilio en ${p.pasaje}, casa ${p.casa}` : `Para recoger, código ${p.codigo_retiro.split('').join(' ')}`
+  const entrega = p.tipo_entrega === 'domicilio' ? `Para domicilio en ${direccionTexto(p)}` : `Para recoger, código ${p.codigo_retiro.split('').join(' ')}`
   const prog = p.momento === 'programado' ? `Programado para las ${hora(p.hora_programada)}.` : ''
   const pago = p.metodo_pago === 'efectivo'
     ? (p.paga_con ? `Paga con ${Number(p.paga_con)} dólares, vuelto ${usd(p.vuelto).replace('$', '')}.` : 'Paga en efectivo exacto.')
@@ -96,7 +96,7 @@ function Ticket({ p, onAccion, onCancelar, onPago, destacado }) {
       <div className="mt-3 grid grid-cols-2 gap-2 border-t border-stone-100 pt-2 text-xs text-stone-600">
         <div>
           <p className="font-semibold text-stone-900">{p.cliente_nombre || 'Vecino/a'}</p>
-          {domicilio && <p>{p.pasaje}, casa #{p.casa}{p.referencia ? ` · ${p.referencia}` : ''}</p>}
+          {domicilio && <p>{direccionTexto(p)}{p.referencia ? ` · ${p.referencia}` : ''}{enlaceMapa(p) && <a href={enlaceMapa(p)} target="_blank" rel="noreferrer" className="ml-2 font-bold underline">Ver en mapa</a>}</p>}
           {p.cliente_telefono && <p>{p.cliente_telefono}</p>}
           {domicilio && <p className="mt-0.5 font-semibold">{p.quien_reparte === 'repartidor_red' ? (p.repartidor_nombre ? `Lo lleva: ${p.repartidor_nombre}` : 'Esperando repartidor de la red') : 'Reparto propio'}</p>}
         </div>

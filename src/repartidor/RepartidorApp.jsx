@@ -8,7 +8,7 @@ import { ArrowLeft, Bike, MapPin, Banknote, Smartphone, Gift, CheckCircle2, Hand
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
-import { usd, hora, haceCuanto, hoyLocal, localAIso, minutosHasta } from '../lib/formato.js'
+import { usd, hora, haceCuanto, hoyLocal, localAIso, minutosHasta, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { ESTADO_PEDIDO, envioLiquidable } from '../lib/negocio.js'
 import { desbloquearAudio, sonarTimbre, mantenerPantalla } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, cx } from '../components/ui.jsx'
@@ -21,14 +21,15 @@ function Tarjeta({ p, mio, coloniaPorId, onAccion }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="flex items-center gap-1.5 font-bold text-stone-900"><Store className="h-4 w-4 text-stone-400" />{p.comercios?.nombre}</p>
-          <p className="text-xs text-stone-500">Recoger en {p.comercios?.pasaje}{p.comercios?.casa ? ` #${p.comercios.casa}` : ''} · {coloniaPorId[p.comercios?.colonia_id]?.corto}</p>
+          <p className="text-xs text-stone-500">Recoger en {direccionTexto(p.comercios)} · {coloniaPorId[p.comercios?.colonia_id]?.corto}</p>
         </div>
         <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', p.estado === 'listo' ? 'bg-vecinal-600 text-white' : p.estado === 'en_camino' ? 'bg-violet-600 text-white' : 'bg-stone-100 text-stone-600')}>
           {p.estado === 'listo' ? '¡Listo para recoger!' : ESTADO_PEDIDO[p.estado]}
         </span>
       </div>
       <div className="mt-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
-        <p className="flex items-center gap-1.5 text-base font-black text-stone-900"><MapPin className="h-4 w-4 text-comal-500" />{p.pasaje}, casa #{p.casa}</p>
+        <p className="flex items-center gap-1.5 text-base font-black text-stone-900"><MapPin className="h-4 w-4 shrink-0 text-comal-500" />{direccionTexto(p)}</p>
+        {enlaceMapa(p) && <a href={enlaceMapa(p)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800 ring-1 ring-sky-200"><MapPin className="h-3.5 w-3.5" /> Abrir en el mapa</a>}
         <p className="text-xs text-stone-600">{coloniaPorId[p.colonia_id]?.nombre}{p.referencia ? ` · ${p.referencia}` : ''}</p>
         <p className="mt-1 text-sm">{p.cliente_nombre || 'Vecino/a'}{p.cliente_telefono ? ` · ${p.cliente_telefono}` : ''}</p>
       </div>

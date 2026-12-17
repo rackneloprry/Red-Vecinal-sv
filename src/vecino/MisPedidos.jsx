@@ -93,8 +93,8 @@ function TarjetaCita({ c, destacada, onCancelar }) {
       <p className="mt-2 flex items-center gap-2 text-sm text-stone-800"><CalendarDays className="h-4 w-4 text-vecinal-700" /><span className="capitalize">{fechaLarga(c.fecha)}</span> · <b>{horaTexto(c.hora_inicio)}</b></p>
       {c.estado === 'cancelada' ? <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Cancelada {c.cancelada_por === 'comercio' ? 'por el negocio' : ''}</p>
         : <Linea pasos={pasos.map((k) => [k, ESTADO_CITA[k]])} actual={c.estado} />}
-      <p className="mt-2 text-sm font-semibold text-stone-800">{usd(c.precio)} <span className="font-normal text-stone-500">(se paga en la cita)</span></p>
-      {['pendiente', 'confirmada'].includes(c.estado) && <Boton variante="contorno" tamano="sm" className="mt-3 w-full text-red-600" onClick={() => onCancelar(c)}><XCircle className="h-4 w-4" /> Cancelar cita</Boton>}
+      <p className="mt-2 text-sm font-semibold text-stone-800">{usd(c.precio)} <span className="font-normal text-stone-500">(se paga al atenderte)</span></p>
+      {['pendiente', 'confirmada'].includes(c.estado) && <Boton variante="contorno" tamano="sm" className="mt-3 w-full text-red-600" onClick={() => onCancelar(c)}><XCircle className="h-4 w-4" /> Cancelar turno</Boton>}
     </article>
   )
 }
@@ -150,10 +150,10 @@ export default function MisPedidos() {
     <div className="mx-auto min-h-dvh max-w-md bg-stone-100">
       <header className="sticky top-0 z-30 flex items-center gap-2 bg-vecinal-800 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] text-white">
         <Link to="/" className="rounded-full p-2 hover:bg-white/10" aria-label="Volver"><ArrowLeft className="h-5 w-5" /></Link>
-        <h1 className="flex-1 font-bold">Mis pedidos y citas</h1>
+        <h1 className="flex-1 font-bold">Mis pedidos y turnos</h1>
       </header>
       <main className="space-y-3 px-4 py-4 pb-12">
-        <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Citas', cuenta: (citas.data ?? []).filter((c) => ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)).length }, { id: 'libreta', nombre: '📒 Libreta' }]} />
+        <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Turnos', cuenta: (citas.data ?? []).filter((c) => ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)).length }, { id: 'libreta', nombre: '📒 Libreta' }]} />
         {vista === 'pedidos' && (
           <>
             <ErrorCaja error={pedidos.error} onReintentar={pedidos.recargar} />
@@ -172,12 +172,12 @@ export default function MisPedidos() {
         {vista === 'citas' && (
           <>
             <ErrorCaja error={citas.error} onReintentar={citas.recargar} />
-            {citas.cargando && !citas.data ? <Cargando /> : (citas.data ?? []).length === 0 ? <Vacio icono={CalendarDays} titulo="No tenés citas" />
+            {citas.cargando && !citas.data ? <Cargando /> : (citas.data ?? []).length === 0 ? <Vacio icono={CalendarDays} titulo="No tenés turnos reservados" />
               : citas.data.map((c) => <TarjetaCita key={c.id} c={c} destacada={params.get('cita') === c.id} onCancelar={(item) => setCancelar({ tipo: 'cita', item })} />)}
           </>
         )}
       </main>
-      <Confirmar abierta={Boolean(cancelar)} titulo={cancelar?.tipo === 'pedido' ? '¿Cancelar el pedido?' : '¿Cancelar la cita?'}
+      <Confirmar abierta={Boolean(cancelar)} titulo={cancelar?.tipo === 'pedido' ? '¿Cancelar el pedido?' : '¿Cancelar el turno?'}
         texto={cancelar?.tipo === 'pedido' ? 'Solo se puede cancelar mientras el negocio no empieza a prepararlo.' : 'El horario quedará libre para otro vecino.'}
         textoOk="Sí, cancelar" peligro cargando={cancelando} onOk={confirmarCancelacion} onCancelar={() => setCancelar(null)} />
     </div>

@@ -7,6 +7,7 @@ import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
+import RecomendarNegocio from './RecomendarNegocio.jsx'
 import { Chips, Vacio, Interruptor } from '../components/ui.jsx'
 import { SUBCATEGORIAS, insigniaEnvioGratis } from '../lib/negocio.js'
 
@@ -50,6 +51,7 @@ export default function ComidaTab({ catalogo, busqueda }) {
       ) : (
         <div className="space-y-3">{ordenados.map((c) => <TarjetaComercio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} onAgregar={intentar} />)}</div>
       )}
+      <RecomendarNegocio />
       {modal}
     </section>
   )

@@ -1,0 +1,86 @@
+/**
+ * Ubicación: búsqueda de direcciones con OpenStreetMap (Nominatim) limitada a la
+ * zona donde opera la Red (San Marcos), GPS del teléfono y detección de colonia
+ * a partir del texto que escribe el vecino.
+ *
+ * Nominatim pide máximo 1 búsqueda por segundo: solo se busca al tocar "Buscar".
+ */
+import { normalizar } from './formato.js'
+
+// Centro de San Marcos (San Salvador) y recuadro de búsqueda.
+// Deja fuera Soyapango, que también tiene una "Col. 10 de Octubre".
+export const CENTRO_ZONA = { lat: 13.6589, lng: -89.1831 }
+const CAJA = { oeste: -89.225, norte: 13.695, este: -89.150, sur: 13.620 }
+
+export const dentroDeZona = (lat, lng) => lat <= CAJA.norte && lat >= CAJA.sur && lng >= CAJA.oeste && lng <= CAJA.este
+
+/** Quita lo que los mapas no conocen (polígono, block, senda, casa) para buscar la colonia. */
+function soloLugar(texto) {
+  return texto
+    .replace(/\b(pol[ií]gono|pol\.?|block|bloque|blk|senda|pasaje|psje|casa|lote|#)\s*[\w-]*/gi, ' ')
+    .replace(/[,#]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+async function nominatim(q) {
+  const params = new URLSearchParams({
+    q, format: 'jsonv2', limit: '3', countrycodes: 'sv', 'accept-language': 'es', bounded: '1',
+    viewbox: `${CAJA.oeste},${CAJA.norte},${CAJA.este},${CAJA.sur}`,
+  })
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' } })
+  if (!r.ok) throw new Error('El buscador de mapas no respondió. Probá de nuevo o marcá tu casa en el mapa.')
+  const lista = await r.json()
+  return lista.map((x) => ({ lat: Number(x.lat), lng: Number(x.lon), nombre: x.display_name })).filter((x) => dentroDeZona(x.lat, x.lng))
+}
+
+/**
+ * Busca la dirección escrita. Devuelve { lat, lng, exacta } o null.
+ * exacta=false significa que solo se encontró la colonia: el vecino debe acercar el pin.
+ */
+export async function buscarDireccion(texto, colonia) {
+  const limpio = texto.trim()
+  if (limpio.length < 3) return null
+  let r = await nominatim(`${limpio}, San Marcos, San Salvador`)
+  if (r.length) return { ...r[0], exacta: true }
+  const lugar = soloLugar(limpio) || colonia?.nombre
+  if (lugar && lugar !== limpio) {
+    r = await nominatim(`${lugar}, San Marcos, San Salvador`)
+    if (r.length) return { ...r[0], exacta: false }
+  }
+  if (colonia && colonia.nombre !== lugar) {
+    r = await nominatim(`${colonia.nombre}, San Marcos, San Salvador`)
+    if (r.length) return { ...r[0], exacta: false }
+  }
+  return null
+}
+
+/** GPS del teléfono. Lanza un Error con un mensaje claro si no se puede. */
+export function miUbicacion() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('Este teléfono no permite usar la ubicación.'))
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, precision: Math.round(p.coords.accuracy) }),
+      (e) => reject(new Error(e.code === 1
+        ? 'No diste permiso para usar tu ubicación. Podés escribir tu dirección o tocar tu casa en el mapa.'
+        : 'No pudimos encontrar tu ubicación. Salí a un lugar con mejor señal o marcá tu casa en el mapa.')),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    )
+  })
+}
+
+/**
+ * Adivina la colonia por lo que escribió el vecino ("10 de octubre segunda etapa" → c10-2).
+ * Devuelve el id o null si no está claro (el vecino la elige con un toque).
+ */
+export function detectarColonia(texto, colonias) {
+  const t = ` ${normalizar(texto).replace(/[^a-z0-9ª]+/g, ' ')} `
+  if (/ cenizal /.test(t)) return colonias.find((c) => c.id === 'cenizal')?.id ?? null
+  if (/ (urb|urbanizacion|urbanizaci) /.test(t)) return colonias.find((c) => c.id === 'urb10')?.id ?? null
+  if (/ (10|diez) (de )?octubre /.test(t)) {
+    if (/ (segunda|2da|2ª|2a) /.test(t) || / (2|ii|dos) etapa /.test(t) || / etapa (2|ii|dos) /.test(t)) return 'c10-2'
+    if (/ (primera|1ra|1ª|1a) /.test(t) || / (1|i|uno) etapa /.test(t) || / etapa (1|i|uno) /.test(t)) return 'c10-1'
+    return null
+  }
+  // Colonias que se agreguen después: por su nombre corto
+  const porNombre = colonias.filter((c) => t.includes(` ${normalizar(c.corto).replace(/[^a-z0-9ª]+/g, ' ').trim()} `))
+  return porNombre.length === 1 ? porNombre[0].id : null
+}

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, MapPin, Flame, Loader2, AlertTriangle, CheckCircle2, Camera, ImagePlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { ESTADO_TIENDA, TARIFAS } from '../lib/negocio.js'
-import { usd } from '../lib/formato.js'
+import { centavos } from '../lib/formato.js'
 import { subirImagen } from '../lib/imagen.js'
 
 export const cx = (...c) => c.filter(Boolean).join(' ')
@@ -106,15 +106,15 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-
 
 const TONOS = { local: 'bg-vecinal-50 text-vecinal-800 ring-vecinal-200', etapa: 'bg-sky-50 text-sky-800 ring-sky-200', inter: 'bg-amber-50 text-amber-800 ring-amber-200' }
 
-/** "Local • Envío: $0.35" / "En El Cenizal • Envío inter-colonia: $0.75" */
+/** "Local • Envío: 35 centavos" / "En El Cenizal • Envío a otra colonia: 75 centavos" */
 export function EtiquetaProximidad({ anillo, coloniaId, conEnvio = true, className }) {
   const { coloniaPorId } = useApp()
   if (!anillo) return null
   const col = coloniaPorId[coloniaId]
   let texto
-  if (anillo === 'local') texto = conEnvio ? `Local • Envío: ${usd(TARIFAS.local)}` : 'En tu colonia'
-  else if (anillo === 'etapa') texto = `En ${col?.etiqueta ?? 'otra etapa'}${conEnvio ? ` • Envío entre etapas: ${usd(TARIFAS.etapa)}` : ''}`
-  else texto = `En ${col?.corto ?? 'colonia vecina'}${conEnvio ? ` • Envío inter-colonia: ${usd(TARIFAS.inter)}` : ''}`
+  if (anillo === 'local') texto = conEnvio ? `Local • Envío: ${centavos(TARIFAS.local)}` : 'En tu colonia'
+  else if (anillo === 'etapa') texto = `En ${col?.etiqueta ?? 'otra etapa'}${conEnvio ? ` • Envío entre etapas: ${centavos(TARIFAS.etapa)}` : ''}`
+  else texto = `En ${col?.corto ?? 'colonia vecina'}${conEnvio ? ` • Envío a otra colonia: ${centavos(TARIFAS.inter)}` : ''}`
   return (
     <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', TONOS[anillo], className)}>
       <MapPin className="h-3 w-3" />{texto}

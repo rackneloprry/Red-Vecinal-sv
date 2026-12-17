@@ -8,6 +8,7 @@ import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import { FilaProducto, InsigniaGratis, LineaEta } from './TarjetaComercio.jsx'
 import AgendarCita from './AgendarCita.jsx'
+import RecomendarNegocio from './RecomendarNegocio.jsx'
 import { BotonFiado } from './Fiado.jsx'
 import { Chips, Vacio, Boton, EtiquetaProximidad, EstadoTienda, cx } from '../components/ui.jsx'
 import { SUBCATEGORIAS, insigniaEnvioGratis } from '../lib/negocio.js'
@@ -54,8 +55,8 @@ function TarjetaServicio({ comercio, productos, onAgregar, onAgendar }) {
             ))}
           </ul>
           {comercio.agenda_activa ? (
-            <Boton className="mt-3 w-full" onClick={() => onAgendar(comercio, servicios)}><CalendarPlus className="h-4 w-4" /> Agendar Cita</Boton>
-          ) : <p className="mt-2 text-xs text-stone-500">Este negocio todavía no abrió su agenda en línea.</p>}
+            <Boton className="mt-3 w-full" onClick={() => onAgendar(comercio, servicios)}><CalendarPlus className="h-4 w-4" /> Reservar mi turno aquí</Boton>
+          ) : <p className="mt-2 text-xs text-stone-500">Este negocio todavía no recibe reservas de turno por la app.</p>}
         </>
       )}
       {articulos.length > 0 && (
@@ -83,12 +84,13 @@ export default function ServiciosTab({ catalogo, busqueda }) {
     <section className={cx('space-y-3')}>
       <div>
         <h1 className="text-xl font-extrabold text-stone-900">Barrio y Servicios</h1>
-        <p className="text-sm text-stone-500">Agendá con emprendedores de tu colonia, sin llamadas.</p>
+        <p className="text-sm text-stone-500">Reservá turno en barberías, salones de uñas, costureras y otros negocios del barrio, sin llamadas.</p>
       </div>
       <Chips opciones={SUBS} valor={sub} onChange={setSub} />
       <AvisoRespaldo visible={respaldo} que="emprendedores de esta categoría" />
       {items.length === 0 ? <Vacio icono={Scissors} titulo="Todavía no hay emprendedores aquí" texto="Activá “Ver colonias vecinas” para ver más." />
         : <div className="space-y-3">{items.map((c) => <TarjetaServicio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} onAgregar={intentar} onAgendar={(com, s) => setAgenda({ com, s })} />)}</div>}
+      <RecomendarNegocio />
       {agenda && ubicacion && <AgendarCita comercio={agenda.com} servicios={agenda.s} onCerrar={() => setAgenda(null)} />}
       {modal}
     </section>

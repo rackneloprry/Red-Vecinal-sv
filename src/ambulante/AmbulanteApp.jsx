@@ -8,7 +8,7 @@ import { ArrowLeft, Radio, MapPin, Check, X, CheckCheck, Power } from 'lucide-re
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { haceCuanto } from '../lib/formato.js'
+import { haceCuanto, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { desbloquearAudio, sonarTimbre, hablar } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Interruptor, cx } from '../components/ui.jsx'
 
@@ -56,7 +56,8 @@ export default function AmbulanteApp() {
             {sols.data?.length === 0 && <Vacio icono={MapPin} titulo="Sin solicitudes todavía" />}
             {sols.data?.map((s) => (
               <article key={s.id} className={cx('rounded-2xl bg-white p-4 ring-2', s.estado === 'pendiente' ? 'ring-comal-500' : 'ring-transparent')}>
-                <p className="flex items-center gap-1.5 text-base font-black"><MapPin className="h-4 w-4 text-comal-500" />{s.pasaje}{s.casa ? `, casa #${s.casa}` : ''}</p>
+                <p className="flex items-center gap-1.5 text-base font-black"><MapPin className="h-4 w-4 text-comal-500" />{direccionTexto(s)}</p>
+                {enlaceMapa(s) && <a href={enlaceMapa(s)} target="_blank" rel="noreferrer" className="text-xs font-bold text-sky-700 underline">Ver en mapa</a>}
                 <p className="text-xs text-stone-500">{coloniaPorId[s.colonia_id]?.nombre} · {s.cliente_nombre || 'Vecino/a'} · {haceCuanto(s.created_at)}</p>
                 {s.nota && <p className="mt-1 text-sm text-stone-700">“{s.nota}”</p>}
                 <div className="mt-3 flex gap-2">

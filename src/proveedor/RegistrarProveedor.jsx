@@ -9,6 +9,7 @@ import { supabase, q } from '../lib/supabase.js'
 import { DIAS_CORTOS } from '../lib/formato.js'
 import { CATEGORIAS_PROVEEDOR } from '../lib/negocio.js'
 import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../components/ui.jsx'
+import VerificarIdentidad, { useMiVerificacion } from '../components/VerificarIdentidad.jsx'
 
 export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
   const { sesion, perfil, colonias, avisar } = useApp()
@@ -23,6 +24,8 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
   const [logo, setLogo] = useState(inicial?.logo_url ?? null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
+  const [verificar, setVerificar] = useState(null)
+  const identidad = useMiVerificacion()
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   const alternar = (lista, setLista, v) => setLista(lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v])
   const valido = f.nombre.trim().length >= 2 && f.telefono.trim().length >= 7 && cols.length > 0
@@ -39,18 +42,24 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
         await q(supabase.from('proveedores').update(datos).eq('id', inicial.id))
         avisar('Datos actualizados')
       } else {
-        await q(supabase.from('proveedores').insert({ ...datos, owner_id: sesion.user.id }))
+        const nuevo = await q(supabase.from('proveedores').insert({ ...datos, owner_id: sesion.user.id }).select('id').single())
         avisar('Enviado. El coordinador revisará tu registro.')
+        if (!identidad.verificada && !identidad.pendiente) { setVerificar(nuevo.id); return }
       }
       onListo()
     } catch (e) { setError(e.message) } finally { setGuardando(false) }
   }
 
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo={editando ? 'Datos del proveedor' : 'Registrarme como proveedor'}
+    <Hoja abierta onCerrar={onCerrar} titulo={editando ? 'Datos del proveedor' : 'Vendo al por mayor a tiendas'}
       pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Truck className="h-5 w-5" /> {editando ? 'Guardar cambios' : 'Enviar a revisión'}</Boton>}>
       <div className="space-y-4">
-        {!editando && <p className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">Las tiendas aprobadas de la Red van a ver tus datos, pedirte visitas y cotizaciones. También vas a ver cuánto piden en total las tiendas de tu zona.</p>}
+        {!editando && (
+          <div className="space-y-2 rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">
+            <p><b>Esto es para distribuidores y mayoristas que le VENDEN a tiendas.</b> Las tiendas de la Red van a ver tus datos, pedirte visitas y cotizaciones, y vas a ver cuánto piden en total en tu zona.</p>
+            <p className="text-xs">¿Tenés una tienda y querés <b>comprar</b> al por mayor? Registrá tu negocio en Mi cuenta y usá la pestaña <b>Comprar</b> del Mostrador.</p>
+          </div>
+        )}
         <Campo etiqueta="Empresa o distribuidora"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Distribuidora El Sol" /></Campo>
         <div className="grid grid-cols-2 gap-2">
           <Campo etiqueta="Persona de contacto"><input className={inputClase} value={f.contacto} onChange={set('contacto')} maxLength={60} /></Campo>
@@ -80,8 +89,10 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
         </div>
         <Campo etiqueta="Descripción (opcional)"><textarea className={cx(inputClase, 'min-h-[60px]')} value={f.descripcion} onChange={set('descripcion')} maxLength={500} /></Campo>
         <div><span className="mb-1 block text-sm font-semibold text-stone-700">Logo (opcional)</span><SubirFoto compacto valor={logo} onChange={setLogo} carpeta="proveedores" /></div>
+        {!editando && !identidad.verificada && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">Al enviar te vamos a pedir tu DUI (número, fotos y una selfie) para confirmar tu identidad.</p>}
         <ErrorCaja error={error} />
       </div>
+      {verificar && <VerificarIdentidad motivo="proveedor" referencia={verificar} onCerrar={() => { setVerificar(null); onListo() }} onListo={() => { setVerificar(null); onListo() }} />}
     </Hoja>
   )
 }

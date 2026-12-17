@@ -200,3 +200,48 @@ export const ESTADO_AVISO = {
 
 /** "Lun, Jue" a partir de [1,4] */
 export const diasTexto = (dias, cortos) => (dias?.length ? [...dias].sort().map((d) => cortos[d]).join(', ') : 'A convenir')
+
+// ---------------------------------------------------------------------------
+// Identidad (DUI) y censo
+// ---------------------------------------------------------------------------
+/** Dígito verificador del DUI (9 dígitos, pesos 9..2, módulo 10). Igual que dui_valido() en la base. */
+export function duiValido(texto) {
+  const d = String(texto ?? '').replace(/\D/g, '')
+  if (d.length !== 9 || d === '000000000') return false
+  let s = 0
+  for (let i = 0; i < 8; i++) s += Number(d[i]) * (9 - i)
+  return (10 - (s % 10)) % 10 === Number(d[8])
+}
+/** "012345678" → "01234567-8" mientras se escribe */
+export const formatoDui = (texto) => { const d = String(texto ?? '').replace(/\D/g, '').slice(0, 9); return d.length > 8 ? `${d.slice(0, 8)}-${d.slice(8)}` : d }
+
+export const ESTADO_VERIFICACION = {
+  pendiente: { texto: 'Identidad en revisión', clase: 'bg-amber-100 text-amber-900' },
+  aprobada: { texto: 'Identidad verificada', clase: 'bg-vecinal-100 text-vecinal-800' },
+  rechazada: { texto: 'Verificación rechazada', clase: 'bg-red-100 text-red-800' },
+}
+
+export const ESTADO_CENSO = {
+  censo_revision: { texto: 'En revisión del coordinador', clase: 'bg-amber-100 text-amber-900' },
+  esperando_dueno: { texto: 'Aprobado: esperando que el dueño lo reclame', clase: 'bg-sky-100 text-sky-800' },
+  reclamo_revision: { texto: 'El dueño lo reclamó: en verificación', clase: 'bg-violet-100 text-violet-800' },
+  activo: { texto: 'Activo en la app', clase: 'bg-vecinal-100 text-vecinal-800' },
+  pausado: { texto: 'Pausado', clase: 'bg-stone-200 text-stone-600' },
+  rechazado: { texto: 'Rechazado', clase: 'bg-red-100 text-red-800' },
+}
+
+/** Productos sugeridos por tipo de negocio para el censo (el censista ajusta los precios). */
+export const PRODUCTOS_SUGERIDOS = {
+  tortillas: [['Tortillas $1.00', '1.00'], ['Tortillas $0.50', '0.50'], ['Masa por libra', '0.75'], ['Tortillas de harina', '1.00']],
+  pan_tarde: [['Pan dulce (bolsa)', '1.00'], ['Pan francés (bolsa)', '1.00'], ['Semita', '0.50'], ['Quesadilla', '1.00']],
+  tienditas: [['Fardo de agua en bolsa', '3.50'], ['Gaseosa 2.5 L', '2.00'], ['Huevos (cartón)', '4.50'], ['Frijoles (libra)', '1.25'], ['Arroz (libra)', '0.75']],
+  pupuserias: [['Pupusa revuelta', '0.75'], ['Pupusa de queso', '0.75'], ['Pupusa de frijol con queso', '0.75'], ['Pupusa de loroco', '0.85']],
+  comida_preparada: [['Almuerzo del día', '3.00'], ['Desayuno típico', '2.50'], ['Refresco natural', '0.75']],
+  barberia: [['Corte de cabello', '3.00'], ['Corte y barba', '4.00'], ['Corte de niño', '2.50']],
+  unas: [['Manicure', '5.00'], ['Uñas acrílicas', '15.00'], ['Pedicure', '8.00']],
+  costura: [['Ruedo de pantalón', '2.00'], ['Arreglo de zíper', '2.50'], ['Ajuste de prenda', '3.00']],
+  ropa: [['Camisa', '8.00'], ['Pantalón', '12.00']],
+  pasteles: [['Pastel pequeño', '12.00'], ['Porción de pastel', '1.50'], ['Cupcake', '1.00']],
+}
+
+export const HORARIOS_RAPIDOS = ['Lun a Sáb 6 am – 7 pm', 'Todos los días 6 am – 8 pm', 'Lun a Vie 7 am – 5 pm', 'Solo por la tarde 2 – 8 pm']

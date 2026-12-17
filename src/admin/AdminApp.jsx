@@ -5,13 +5,14 @@
  */
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power } from 'lucide-react'
+import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power, IdCard, ClipboardList as Censar } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, haceCuanto, hora, hoyLocal, fechaHora, DIAS_CORTOS } from '../lib/formato.js'
 import { SUBCATEGORIAS, ESTADO_PEDIDO, CATEGORIAS_PROVEEDOR, TIPOS_AVISO, ESTADO_AVISO, diasTexto } from '../lib/negocio.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
+import { Identidad, Censo, useEstadosDui, ChipDui } from './IdentidadCenso.jsx'
 import { copiarTexto } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Interruptor, inputClase, cx } from '../components/ui.jsx'
 
@@ -19,6 +20,7 @@ const ESTADOS_APROB = { pendiente: 'bg-amber-100 text-amber-900', activo: 'bg-ve
 
 function Comercios() {
   const { coloniaPorId, avisar } = useApp()
+  const dui = useEstadosDui()
   const [filtro, setFiltro] = useState('pendiente')
   const lista = useConsulta(() => q(supabase.from('comercios').select('*').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'comercios' }] })
   const cambiar = async (c, estado) => { try { await rpc('admin_estado_comercio', { p_comercio: c.id, p_estado: estado }); avisar(`${c.nombre}: ${estado}`); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
@@ -35,6 +37,7 @@ function Comercios() {
               <p className="font-bold">{c.nombre}</p>
               <p className="text-xs text-stone-500">{SUBCATEGORIAS[c.subcategoria]?.nombre} · {coloniaPorId[c.colonia_id]?.nombre} · {c.pasaje}{c.casa ? ` #${c.casa}` : ''}</p>
               <p className="text-xs text-stone-500">Tel. {c.telefono || '—'} · registrado {haceCuanto(c.created_at)}</p>
+              {c.requiere_verificacion && <div className="mt-1"><ChipDui estado={dui[c.owner_id]} /></div>}
               {c.descripcion && <p className="mt-1 text-sm text-stone-600">{c.descripcion}</p>}
             </div>
             <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADOS_APROB[c.estado_aprobacion])}>{c.estado_aprobacion}</span>
@@ -51,6 +54,7 @@ function Comercios() {
 
 function Personas() {
   const { sesion, avisar } = useApp()
+  const dui = useEstadosDui()
   const lista = useConsulta(() => rpc('admin_perfiles'), [], { tablas: [{ tabla: 'perfiles' }] })
   const [buscar, setBuscar] = useState('')
   const cambiar = async (p, rol, estado = 'activo') => { try { await rpc('admin_rol_perfil', { p_perfil: p.id, p_rol: rol, p_estado: estado }); avisar('Actualizado'); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
@@ -65,12 +69,13 @@ function Personas() {
             <div className="min-w-0"><p className="truncate font-bold">{p.nombre || 'Sin nombre'}</p><p className="truncate text-xs text-stone-500">{p.email}{p.telefono ? ` · ${p.telefono}` : ''}</p></div>
             <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold capitalize', p.estado === 'pausado' ? 'bg-stone-200' : 'bg-vecinal-100 text-vecinal-800')}>{p.rol}{p.estado === 'pausado' ? ' (pausado)' : ''}</span>
           </div>
+          <div className="mt-1"><ChipDui estado={dui[p.id]} /></div>
           {p.solicitud_rol && <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-amber-900"><Bike className="h-4 w-4" /> Pide ser repartidor</p>}
           {p.id !== sesion.user.id && (
             <div className="mt-3 flex flex-wrap gap-2">
               {p.solicitud_rol === 'repartidor' && <Boton tamano="sm" onClick={() => cambiar(p, 'repartidor')}><Check className="h-4 w-4" /> Aprobar repartidor</Boton>}
               <select className="rounded-lg border border-stone-300 px-2 py-1.5 text-sm" value={p.rol} onChange={(e) => cambiar(p, e.target.value)} aria-label="Rol">
-                {['cliente', 'comercio', 'repartidor', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
+                {['cliente', 'comercio', 'repartidor', 'censista', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
               {p.estado === 'activo' ? <Boton tamano="sm" variante="contorno" onClick={() => cambiar(p, p.rol, 'pausado')}><Pause className="h-4 w-4" /> Pausar</Boton>
                 : <Boton tamano="sm" variante="contorno" onClick={() => cambiar(p, p.rol, 'activo')}><Play className="h-4 w-4" /> Reactivar</Boton>}
@@ -204,6 +209,7 @@ function Compras() {
 
 function Proveedores() {
   const { coloniaPorId, avisar } = useApp()
+  const dui = useEstadosDui()
   const [filtro, setFiltro] = useState('pendiente')
   const lista = useConsulta(() => q(supabase.from('proveedores').select('*').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'proveedores' }] })
   const cambiar = async (p, estado) => { try { await rpc('admin_estado_proveedor', { p_proveedor: p.id, p_estado: estado }); avisar(`${p.nombre}: ${estado}`); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
@@ -222,6 +228,7 @@ function Proveedores() {
               <p className="text-xs text-stone-500">{CATEGORIAS_PROVEEDOR[p.categoria]?.nombre} · {p.contacto || 'sin contacto'} · Tel. {p.telefono}</p>
               <p className="text-xs text-stone-500">{p.colonias.map((c) => coloniaPorId[c]?.corto).join(', ')} · {diasTexto(p.dias_visita, DIAS_CORTOS)} · {haceCuanto(p.created_at)}</p>
               {p.productos && <p className="mt-1 text-sm text-stone-600">{p.productos}</p>}
+              {p.requiere_verificacion && <div className="mt-1"><ChipDui estado={dui[p.owner_id]} /></div>}
             </div>
             <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADOS_APROB[p.estado_aprobacion])}>{p.estado_aprobacion}</span>
           </div>
@@ -298,6 +305,7 @@ export default function AdminApp() {
   const [vista, setVista] = useState('comercios')
   const VISTAS = [
     { id: 'comercios', n: 'Comercios', i: Store }, { id: 'personas', n: 'Personas', i: Users }, { id: 'rutas', n: 'Rutas', i: Route },
+    { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },
     { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },
   ]
@@ -323,6 +331,8 @@ export default function AdminApp() {
         {vista === 'pedidos' && <Pedidos />}
         {vista === 'compras' && <Compras />}
         {vista === 'proveedores' && <Proveedores />}
+        {vista === 'identidad' && <Identidad />}
+        {vista === 'censo' && <Censo />}
         {vista === 'anuncios' && <Anuncios />}
       </main>
     </div>

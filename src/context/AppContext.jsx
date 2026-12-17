@@ -95,13 +95,13 @@ export function AppProvider({ children }) {
     setUbicacionState(u)
     guardarPref('ubicacion', u)
     // Si hay sesión, también queda en el perfil para el historial
-    if (uid && u) supabase.from('perfiles').update({ colonia_id: u.colonia_id, pasaje: u.pasaje, casa: u.casa, referencia: u.referencia || null, nombre: u.nombre || null, telefono: u.telefono || null }).eq('id', uid).then(() => {})
+    if (uid && u) supabase.from('perfiles').update({ colonia_id: u.colonia_id, pasaje: u.pasaje, casa: u.casa || null, lat: u.lat ?? null, lng: u.lng ?? null, referencia: u.referencia || null, nombre: u.nombre || null, telefono: u.telefono || null }).eq('id', uid).then(() => {})
   }, [uid])
 
   // Si el vecino inició sesión en otro teléfono, recupera su dirección del perfil
   useEffect(() => {
-    if (!ubicacion && perfil?.colonia_id && perfil?.pasaje && perfil?.casa) {
-      const u = { colonia_id: perfil.colonia_id, pasaje: perfil.pasaje, casa: perfil.casa, referencia: perfil.referencia ?? '', nombre: perfil.nombre ?? '', telefono: perfil.telefono ?? '' }
+    if (!ubicacion && perfil?.colonia_id && perfil?.pasaje) {
+      const u = { colonia_id: perfil.colonia_id, pasaje: perfil.pasaje, casa: perfil.casa ?? '', lat: perfil.lat ?? null, lng: perfil.lng ?? null, referencia: perfil.referencia ?? '', nombre: perfil.nombre ?? '', telefono: perfil.telefono ?? '' }
       setUbicacionState(u)
       guardarPref('ubicacion', u)
     }

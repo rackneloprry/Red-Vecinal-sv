@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, Trash2, Footprints, Bike, AlertTriangle, Banknote, Smartphone, Copy, MapPin, Gift, CalendarClock, Zap, BookOpen } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
-import { usd, hoyLocal, localAIso } from '../lib/formato.js'
+import { usd, hoyLocal, localAIso, direccionTexto, centavos } from '../lib/formato.js'
 import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon, disponibleFiado } from '../lib/negocio.js'
 import { useFiado } from './Fiado.jsx'
 import { copiarTexto } from '../lib/alertas.js'
@@ -95,7 +95,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
       const pedido = await rpc('crear_pedido_con_stock', {
         payload: {
           comercio_id: comercio.id, tipo_entrega: tipo, momento, hora_programada: horaProgramadaIso,
-          colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa, referencia: ubicacion.referencia,
+          colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa ?? '', referencia: ubicacion.referencia, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null,
           cliente_nombre: nombre, cliente_telefono: telefono, metodo_pago: metodo, paga_con: pagaConFinal,
           comprobante_url: metodo === 'transferencia' ? comprobante : null, nota,
           items: items.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad })),
@@ -258,7 +258,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
         <div className="rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500"><MapPin className="h-3.5 w-3.5" /> {tipo === 'domicilio' ? 'Entregar en' : 'Tus datos'}</p>
           <p className="mt-1 text-sm font-semibold text-stone-800">{coloniaPorId[ubicacion.colonia_id]?.nombre}</p>
-          <p className="text-sm text-stone-700">{ubicacion.pasaje} · Casa #{ubicacion.casa}{ubicacion.referencia ? ` · ${ubicacion.referencia}` : ''}</p>
+          <p className="text-sm text-stone-700">{direccionTexto(ubicacion)}{ubicacion.referencia ? ` · ${ubicacion.referencia}` : ''}</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <input className={inputClase} placeholder="Tu nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} />
             <input className={inputClase} inputMode="tel" placeholder="Teléfono" value={telefono} onChange={(e) => setTelefono(e.target.value)} maxLength={15} />
@@ -271,7 +271,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
           {tipo === 'domicilio' && (
             <div className="flex justify-between text-stone-600">
               <span>Envío {envio.gratis && <span className="text-fuchsia-700">(lo cubre el negocio)</span>}</span>
-              <span>{envio.gratis ? <><s className="mr-1 text-stone-400">{usd(envio.tarifa)}</s>Gratis</> : usd(envio.costoCliente)}</span>
+              <span>{envio.gratis ? <><s className="mr-1 text-stone-400">{usd(envio.tarifa)}</s>Gratis</> : <>{usd(envio.costoCliente)}{Number(envio.costoCliente) < 1 && <span className="ml-1 text-xs text-stone-500">({centavos(envio.costoCliente)})</span>}</>}</span>
             </div>
           )}
           <div className="flex justify-between pt-1 text-lg font-extrabold text-stone-900"><span>Total</span><span>{usd(total)}</span></div>

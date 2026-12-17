@@ -4,11 +4,12 @@
  * y solicitudes de visita / cotización con su respuesta en vivo.
  */
 import { useMemo, useState } from 'react'
-import { Truck, Phone, CalendarDays, Send, Tag, Inbox, Sparkles, X } from 'lucide-react'
+import { Truck, Phone, CalendarDays, Send, Tag, Inbox, Sparkles, X, Search, ShoppingCart, Users } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { usd, haceCuanto, normalizar, hoyLocal, DIAS_CORTOS } from '../lib/formato.js'
+import { usd, haceCuanto, normalizar, hoyLocal, diaSemanaLocal, DIAS_CORTOS } from '../lib/formato.js'
+import { leerPref, guardarPref } from '../lib/prefs.js'
 import { CATEGORIAS_PROVEEDOR, ESTADO_SOLICITUD_PROVEEDOR, diasTexto } from '../lib/negocio.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Chips, Segmentado, Hoja, Campo, Interruptor, inputClase, cx } from '../components/ui.jsx'
 
@@ -45,6 +46,10 @@ export default function Surtir({ comercio }) {
   const [cat, setCat] = useState('todos')
   const [todaZona, setTodaZona] = useState(false)
   const [pedir, setPedir] = useState(null)
+  const [busqueda, setBusqueda] = useState('')
+  const [pasaPronto, setPasaPronto] = useState(false)
+  const [conOferta, setConOferta] = useState(false)
+  const [intro, setIntro] = useState(() => !leerPref('comprar:intro-vista', false))
 
   const provs = useConsulta(() => q(supabase.from('proveedores').select('*').eq('estado_aprobacion', 'activo').order('nombre')), [], { tablas: [{ tabla: 'proveedores' }] })
   const ofertas = useConsulta(() => q(supabase.from('ofertas_proveedor').select('*, proveedores(id, nombre, telefono, colonias, estado_aprobacion)').eq('activa', true).order('created_at', { ascending: false })), [],
@@ -54,12 +59,19 @@ export default function Surtir({ comercio }) {
   const misCompras = useConsulta(() => q(supabase.from('compras_consolidadas').select('insumo').eq('comercio_id', comercio.id).eq('estado', 'pendiente')), [comercio.id])
 
   const enZona = (cols) => todaZona || cols?.includes(comercio.colonia_id)
-  const lista = (provs.data ?? []).filter((p) => enZona(p.colonias) && (cat === 'todos' || p.categoria === cat))
+  const hoyDia = diaSemanaLocal()
+  const pasaHoyOManana = (p) => (p.dias_visita ?? []).some((d) => d === hoyDia || d === (hoyDia + 1) % 7)
+  const busq = normalizar(busqueda.trim())
+  const coincideBusqueda = (texto) => !busq || busq.split(/\s+/).every((w) => normalizar(texto).includes(w))
+  const conOfertaIds = new Set((ofertas.data ?? []).map((o) => o.proveedor_id))
+  const lista = (provs.data ?? []).filter((p) => enZona(p.colonias) && (cat === 'todos' || p.categoria === cat)
+    && (!pasaPronto || pasaHoyOManana(p)) && (!conOferta || conOfertaIds.has(p.id))
+    && coincideBusqueda(`${p.nombre} ${p.productos ?? ''} ${p.descripcion ?? ''} ${CATEGORIAS_PROVEEDOR[p.categoria]?.nombre ?? ''} ${(ofertas.data ?? []).filter((o) => o.proveedor_id === p.id).map((o) => o.insumo).join(' ')}`))
   const cats = [{ id: 'todos', nombre: 'Todos' }, ...Object.entries(CATEGORIAS_PROVEEDOR).filter(([id]) => (provs.data ?? []).some((p) => p.categoria === id)).map(([id, c]) => ({ id, nombre: c.nombre, emoji: c.emoji }))]
   const hoy = hoyLocal()
   const palabras = useMemo(() => (misCompras.data ?? []).flatMap((c) => normalizar(c.insumo).split(/\W+/).filter((w) => w.length > 3)), [misCompras.data])
   const coincide = (o) => palabras.some((w) => normalizar(o.insumo).includes(w))
-  const listaOfertas = (ofertas.data ?? []).filter((o) => o.proveedores && enZona(o.proveedores.colonias) && (!o.vigente_hasta || o.vigente_hasta >= hoy))
+  const listaOfertas = (ofertas.data ?? []).filter((o) => o.proveedores && enZona(o.proveedores.colonias) && (!o.vigente_hasta || o.vigente_hasta >= hoy) && coincideBusqueda(`${o.insumo} ${o.proveedores.nombre}`))
     .sort((a, b) => Number(coincide(b)) - Number(coincide(a)))
   const abiertas = (sols.data ?? []).filter((s) => ['pendiente', 'aceptada'].includes(s.estado)).length
   const pendienteCon = (pid) => (sols.data ?? []).some((s) => s.proveedor_id === pid && s.estado === 'pendiente')
@@ -68,14 +80,35 @@ export default function Surtir({ comercio }) {
   return (
     <div className="space-y-3">
       <div>
-        <h1 className="text-xl font-extrabold text-stone-900">Surtir mi negocio</h1>
-        <p className="text-sm text-stone-500">Proveedores aprobados por la Red. Solo los ven los comercios.</p>
+        <h1 className="text-xl font-extrabold text-stone-900">Comprar para mi negocio</h1>
+        <p className="text-sm text-stone-500">Distribuidores que le venden al por mayor a las tiendas de tu zona.</p>
+      </div>
+      {intro && (
+        <div className="relative rounded-2xl bg-sky-900 p-4 pr-10 text-white">
+          <button type="button" onClick={() => { setIntro(false); guardarPref('comprar:intro-vista', true) }} className="absolute right-2 top-2 rounded-full p-1.5 text-sky-200 hover:bg-white/10" aria-label="Cerrar explicación"><X className="h-4 w-4" /></button>
+          <p className="font-bold">¿Cómo funciona?</p>
+          <ol className="mt-2 space-y-2 text-sm text-sky-50">
+            <li className="flex gap-2"><Search className="mt-0.5 h-4 w-4 shrink-0 text-maiz-300" /><span><b>1. Buscá lo que necesitás</b> para tu negocio: agua, leche, gas, boquitas…</span></li>
+            <li className="flex gap-2"><Send className="mt-0.5 h-4 w-4 shrink-0 text-maiz-300" /><span><b>2. Pedí que te visiten o te coticen.</b> El proveedor te responde aquí mismo.</span></li>
+            <li className="flex gap-2"><Users className="mt-0.5 h-4 w-4 shrink-0 text-maiz-300" /><span><b>3. Juntate con otras tiendas y pagá menos.</b> Anotá tus compras en Números → Reabastecimiento y te mostramos las ofertas por volumen.</span></li>
+          </ol>
+        </div>
+      )}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400" />
+        <input type="search" className={cx(inputClase, 'py-3 pl-10 text-base')} placeholder="¿Qué necesitás comprar?" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       </div>
       <Segmentado className="w-full" valor={vista} onChange={setVista} opciones={[
         { id: 'proveedores', nombre: 'Proveedores', icono: Truck },
         { id: 'ofertas', nombre: 'Ofertas', icono: Tag, cuenta: listaOfertas.filter(coincide).length },
         { id: 'solicitudes', nombre: 'Enviadas', icono: Inbox, cuenta: abiertas },
       ]} />
+      {vista === 'proveedores' && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setPasaPronto((v) => !v)} className={cx('rounded-full border px-3 py-1.5 text-sm font-semibold', pasaPronto ? 'border-vecinal-700 bg-vecinal-700 text-white' : 'border-stone-300 bg-white text-stone-700')}>🗓️ Pasa hoy o mañana</button>
+          <button type="button" onClick={() => setConOferta((v) => !v)} className={cx('rounded-full border px-3 py-1.5 text-sm font-semibold', conOferta ? 'border-vecinal-700 bg-vecinal-700 text-white' : 'border-stone-300 bg-white text-stone-700')}>🏷️ Con oferta</button>
+        </div>
+      )}
       {vista !== 'solicitudes' && <Interruptor id="todazona" activo={todaZona} onChange={setTodaZona} etiqueta={`Ver también los que no pasan por ${coloniaPorId[comercio.colonia_id]?.corto ?? 'mi colonia'}`} />}
 
       {vista === 'proveedores' && (
@@ -83,7 +116,8 @@ export default function Surtir({ comercio }) {
           {cats.length > 2 && <Chips opciones={cats} valor={cat} onChange={setCat} />}
           <ErrorCaja error={provs.error} onReintentar={provs.recargar} />
           {provs.cargando && !provs.data ? <Cargando /> : lista.length === 0 ? (
-            <Vacio icono={Truck} titulo="Todavía no hay proveedores en tu zona" texto="Si tu distribuidor te visita, decile que se registre en Red Vecinal → Mi cuenta → Soy proveedor." />
+            <Vacio icono={ShoppingCart} titulo={busqueda || pasaPronto || conOferta ? 'Ningún proveedor coincide' : 'Todavía no hay proveedores en tu zona'}
+              texto={busqueda || pasaPronto || conOferta ? 'Probá con otra palabra o quitá los filtros.' : 'Si tu distribuidor te visita, decile que se registre en Red Vecinal → Mi cuenta → “Vendo al por mayor a tiendas”.'} />
           ) : lista.map((p) => {
             const c = CATEGORIAS_PROVEEDOR[p.categoria]
             return (

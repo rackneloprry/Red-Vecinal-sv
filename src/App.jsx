@@ -8,6 +8,7 @@
  *   /ambulante     Ruta del ambulante
  *   /proveedor     Proveedor (solicitudes de tiendas, demanda, ofertas)
  *   /anunciante    Anunciante (avisos para las colonias)
+ *   /censo         Censista: registrar negocios en persona
  *   /admin         Coordinador
  */
 import { lazy, Suspense } from 'react'
@@ -27,6 +28,7 @@ const AmbulanteApp = lazy(() => import('./ambulante/AmbulanteApp.jsx'))
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
 const ProveedorApp = lazy(() => import('./proveedor/ProveedorApp.jsx'))
 const AnuncianteApp = lazy(() => import('./anunciante/AnuncianteApp.jsx'))
+const CensoApp = lazy(() => import('./censo/CensoApp.jsx'))
 
 const Girando = () => <div className="flex min-h-dvh items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-vecinal-700" /></div>
 
@@ -78,6 +80,7 @@ export default function App() {
         <Route path="/ambulante" element={<Guardia permitido={activo} texto="Tu cuenta está pausada."><AmbulanteApp /></Guardia>} />
         <Route path="/proveedor" element={<Guardia permitido={activo} texto="Tu cuenta está pausada."><ProveedorApp /></Guardia>} />
         <Route path="/anunciante" element={<Guardia permitido={activo} texto="Tu cuenta está pausada."><AnuncianteApp /></Guardia>} />
+        <Route path="/censo" element={<Guardia permitido={(p) => activo(p) && ['censista', 'admin'].includes(p.rol)} texto="Solo censistas asignados por el coordinador."><CensoApp /></Guardia>} />
         <Route path="/admin" element={<Guardia permitido={(p) => activo(p) && p.rol === 'admin'} texto="Solo coordinadores."><AdminApp /></Guardia>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

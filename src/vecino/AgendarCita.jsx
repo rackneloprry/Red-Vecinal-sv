@@ -9,7 +9,7 @@ import { CalendarCheck, Store, Home, Clock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { usd, hoyLocal, horaTexto, DIAS_CORTOS, minutosAhoraLocal } from '../lib/formato.js'
+import { usd, hoyLocal, horaTexto, DIAS_CORTOS, minutosAhoraLocal, direccionTexto } from '../lib/formato.js'
 import { Hoja, Boton, Cargando, ErrorCaja, Campo, inputClase, cx } from '../components/ui.jsx'
 
 const PASO_MIN = 30
@@ -81,10 +81,10 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
         payload: {
           servicio_id: servicioId, fecha, hora_inicio: aHHMM(horaValida), modalidad, nota,
           cliente_nombre: nombre, cliente_telefono: telefono,
-          colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa, referencia: ubicacion.referencia,
+          colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa ?? '', referencia: ubicacion.referencia, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null,
         },
       })
-      avisar('¡Cita agendada! Te avisamos cuando la confirmen.')
+      avisar('¡Turno reservado! Te avisamos cuando el negocio lo confirme.')
       onCerrar()
       navigate(`/mis-pedidos?cita=${cita.id}`)
     } catch (e) {
@@ -96,9 +96,9 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
   }
 
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo={`Agendar en ${comercio.nombre}`}
+    <Hoja abierta onCerrar={onCerrar} titulo={`Reservar turno en ${comercio.nombre}`}
       pie={<Boton tamano="lg" className="w-full" disabled={!horaValida || !servicio} cargando={enviando} onClick={confirmar}>
-        <CalendarCheck className="h-5 w-5" /> {horaValida ? `Agendar ${horaTexto(aHHMM(horaValida))} · ${usd(servicio?.precio)}` : 'Elegí día y hora'}
+        <CalendarCheck className="h-5 w-5" /> {horaValida ? `Reservar a las ${horaTexto(aHHMM(horaValida))} · ${usd(servicio?.precio)}` : 'Elegí día y hora'}
       </Boton>}>
       {datos.cargando && !datos.data ? <Cargando /> : (
         <div className="space-y-5">
@@ -130,7 +130,7 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
                 )
               })}
             </div>
-            {modalidad === 'a_domicilio' && <p className="mt-2 text-xs text-stone-500">Te atenderán en {ubicacion.pasaje}, casa #{ubicacion.casa}.</p>}
+            {modalidad === 'a_domicilio' && <p className="mt-2 text-xs text-stone-500">Te atenderán en {direccionTexto(ubicacion)}.</p>}
           </div>
           <div>
             <p className="mb-2 text-sm font-semibold text-stone-700">3. Día</p>

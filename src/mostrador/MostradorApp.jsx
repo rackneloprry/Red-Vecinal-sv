@@ -84,9 +84,9 @@ export default function MostradorApp() {
   const SECCIONES = [
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
     { id: 'productos', n: 'Inventario', i: Package },
-    { id: 'agenda', n: 'Agenda', i: CalendarDays },
+    { id: 'agenda', n: 'Turnos', i: CalendarDays },
     { id: 'fiado', n: 'Fiado', i: BookOpen, badge: solicitudesFiado.data },
-    { id: 'surtir', n: 'Surtir', i: Truck, badge: respuestasProv.data },
+    { id: 'surtir', n: 'Comprar', i: Truck, badge: respuestasProv.data },
     { id: 'numeros', n: 'Números', i: BarChart3 },
     { id: 'ajustes', n: 'Ajustes', i: Settings },
   ]

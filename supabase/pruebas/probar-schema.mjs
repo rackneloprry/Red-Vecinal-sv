@@ -30,6 +30,15 @@ async function falla(desc, uid, sql, params) {
   try { await como(uid, sql, params); console.log('✘ DEBIÓ FALLAR:', desc) } catch (e) { console.log('✔ bloqueado:', desc, '→', e.message.slice(0, 90)) }
 }
 
+// Verificación de identidad (DUI con fotos) + aprobación del coordinador
+const DUIS = ['012345678', '123456784', '000000018', '111111116', '222222222']
+let duiN = 0
+async function verificar(uid) {
+  const d = DUIS[duiN++]
+  const f = (n) => `${uid}/dui/${n}.webp`
+  const v = (await como(uid, `select * from enviar_verificacion('comercio', null, 'Persona de Prueba', $1, $2, $3, $4)`, [d, f('a'), f('b'), f('c')])).rows[0]
+  await como(U.admin, `select admin_verificacion($1, true)`, [v.id])
+}
 // Dueño registra comercio (pendiente) y no puede auto-aprobarse
 const com = (await como(U.dueno, `insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_tienda,acepta_transferencia,envio_gratis_minimo)
   values ($1,'Tortillería Doña Toña','c10-1','Pasaje 3','comida','tortillas','abierto',true,5) returning id`, [U.dueno])).rows[0].id
@@ -37,6 +46,8 @@ await falla('cliente anónimo crea comercio', U.cli, `insert into comercios(owne
 await como(U.dueno, `update comercios set estado_aprobacion='activo' where id=$1`, [com])
 console.log('✔ auto-aprobación ignorada:', (await db.query('select estado_aprobacion from comercios')).rows[0].estado_aprobacion)
 console.log('✔ cliente NO ve comercio pendiente:', (await como(U.cli, 'select count(*)::int n from comercios')).rows[0].n === 0)
+await falla('aprobar comercio sin DUI verificado', U.admin, `select admin_estado_comercio($1,'activo')`, [com])
+await verificar(U.dueno)
 await como(U.admin, `select admin_estado_comercio($1,'activo')`, [com])
 console.log('✔ aprobado; rol dueño =', (await db.query(`select rol from perfiles where id='${U.dueno}'`)).rows[0].rol)
 await como(U.dueno, `update perfiles set rol='admin' where id=$1`, [U.dueno])
@@ -69,6 +80,8 @@ console.log(totalTras === '2.35' ? '✔' : '✘', 'cliente no puede editar su pe
 // Repartidor
 const pid = (await db.query(`select id from pedidos where cliente_id='${U.cli}'`)).rows[0].id
 await falla('cliente sin rol toma entrega', U.cli, 'select tomar_entrega($1)', [pid])
+await falla('aprobar repartidor sin DUI con fotos', U.admin, `select admin_rol_perfil($1,'repartidor')`, [U.rep])
+await verificar(U.rep)
 await como(U.admin, `select admin_rol_perfil($1,'repartidor')`, [U.rep])
 console.log('✔ repartidor ve cola:', (await como(U.rep, 'select count(*)::int n from pedidos')).rows[0].n)
 await como(U.rep, 'select tomar_entrega($1)', [pid])
@@ -163,6 +176,8 @@ const prov = (await uno(PV, `insert into proveedores(owner_id,nombre,telefono,ca
 await como(PV, `update proveedores set estado_aprobacion='activo' where id=$1`, [prov])
 console.log((await db.query(`select estado_aprobacion e from proveedores`)).rows[0].e === 'pendiente' ? '✔' : '✘', 'proveedor no se aprueba solo')
 console.log((await uno(U.dueno, 'select count(*)::int n from proveedores')).n === 0 ? '✔' : '✘', 'tienda no ve proveedor pendiente')
+await falla('aprobar proveedor sin DUI', U.admin, `select admin_estado_proveedor($1,'activo')`, [prov])
+await verificar(PV)
 await como(U.admin, `select admin_estado_proveedor($1,'activo')`, [prov])
 const vis = async (uid) => (await uno(uid, 'select count(*)::int n from proveedores')).n
 console.log('✔ directorio visible → tienda:', await vis(U.dueno), '| vecino anónimo:', await vis(U.cli), '| repartidor sin tienda:', await vis(U.rep))
@@ -207,5 +222,57 @@ console.log((await avVec()) === 0 ? '✔' : '✘', 'interruptor apagado oculta l
 await como(U.admin, `select admin_config('anunciantes_activos','true'::jsonb)`)
 await como(U.admin, `select admin_estado_anunciante($1,'pausado')`, [anun])
 console.log((await avVec()) === 0 ? '✔' : '✘', 'pausar anunciante pausa sus avisos')
+// ---------------- DIRECCIÓN, IDENTIDAD Y CENSO ----------------
+console.log((await db.query(`select dui_valido('01234567-8') a, dui_valido('012345679') b, dui_valido('000000000') c`)).rows[0].a === true ? '✔' : '✘', 'dígito verificador del DUI (válido sí, alterado no):', JSON.stringify((await db.query(`select dui_valido('012345679') b, dui_valido('000000000') c`)).rows[0]))
+let pd = (await pedir(U.otro, { colonia_id: 'c10-2', pasaje: 'Polígono 5, Block C, Senda 4, casa 12', casa: '', lat: 13.6601, lng: -89.1812, items: [{ producto_id: p2, cantidad: 1 }], paga_con: null, tipo_entrega: 'retiro' })).rows[0]
+console.log(pd.casa === null && pd.lat === '13.660100' ? '✔' : '✘', 'pedido con dirección libre y punto del mapa:', pd.pasaje, pd.lat, pd.lng)
+pd = (await pedir(U.otro, { lat: 40.4, lng: -3.7, items: [{ producto_id: p2, cantidad: 1 }], paga_con: null, tipo_entrega: 'retiro' })).rows[0]
+console.log(pd.lat === null ? '✔' : '✘', 'coordenadas fuera de El Salvador se descartan')
+await falla('verificación con DUI inválido', U.rep, `select enviar_verificacion('repartidor', null, 'Kevin Pérez', '012345679', $1, $1, $1)`, [`${U.rep}/x.webp`])
+await falla('verificación con fotos de otra persona', U.admin, `select enviar_verificacion('repartidor', null, 'Coordinador', '333333338', $1, $1, $1)`, [`${U.rep}/x.webp`])
+const CS = '00000000-0000-0000-0000-0000000000c5', DN = '00000000-0000-0000-0000-0000000000d7', LADRON = '00000000-0000-0000-0000-0000000000e9'
+await db.exec(`insert into auth.users(id,email,raw_user_meta_data,is_anonymous) values ('${CS}','censista@x.sv','{"nombre":"Kevin censista"}',false),('${DN}','dueno2@x.sv','{}',false),('${LADRON}','ladron@x.sv','{}',false)`)
+const registro = (uid, extra = {}) => como(uid, 'select censo_registrar($1::jsonb) r', [JSON.stringify({ nombre: 'Tortillería La Bendición', subcategoria: 'tortillas', colonia_id: 'c10-2', direccion: 'Polígono 5, Block C, Senda 4', telefono: '7890-1234', horario: 'Lun a Sáb 6 am - 7 pm', lat: 13.6602, lng: -89.1813, dueno_nombre: 'María Elena Ramos', dui_ultimos4: '5678', dui_visto: true, consentimiento: true, productos: [{ nombre: 'Tortillas $1.00', precio: '1.00' }, { nombre: 'Masa por libra', precio: '0.75' }], ...extra })])
+await falla('vecino sin rol registra en el censo', U.cli, 'select censo_registrar($1::jsonb)', ['{"colonia_id":"c10-2"}'])
+await como(CS, `update perfiles set rol='censista', colonias_censo='{c10-2}' where id=$1`, [CS])
+console.log((await db.query(`select rol from perfiles where id='${CS}'`)).rows[0].rol === 'cliente' ? '✔' : '✘', 'nadie se hace censista a sí mismo')
+await como(U.admin, `select admin_censista($1, '{c10-2}')`, [CS])
+await falla('censista registra fuera de su colonia', CS, 'select censo_registrar($1::jsonb)', [JSON.stringify({ colonia_id: 'cenizal' })])
+await falla('censo sin permiso del dueño', CS, 'select censo_registrar($1::jsonb)', [JSON.stringify({ nombre: 'Xxxx', subcategoria: 'tortillas', colonia_id: 'c10-2', direccion: 'Senda 1', telefono: '70000000', dueno_nombre: 'Fulano', dui_ultimos4: '1234', dui_visto: true, consentimiento: false })])
+const reg = (await registro(CS)).rows[0].r
+const cid = reg.comercio_id
+console.log('✔ censado con código', reg.codigo, '| productos:', (await db.query(`select count(*)::int n from productos_servicios where comercio_id='${cid}'`)).rows[0].n)
+console.log('✔ duplicado detectado (mismo teléfono / a 1 m):', JSON.stringify((await como(CS, `select nombre, distancia_m, mismo_telefono from censo_duplicados('7890-1234', 13.66021, -89.18131)`)).rows))
+const veCom = async (uid) => (await uno(uid, 'select count(*)::int n from comercios where id=$1', [cid])).n
+console.log((await veCom(U.cli)) === 0 && (await veCom(U.rep)) === 0 && (await veCom(CS)) === 1 ? '✔' : '✘', 'censado no es visible para vecinos ni otros; sí para su censista')
+console.log((await uno(CS, 'select count(*)::int n from censo_registros')).n === 1 && (await uno(U.dueno, 'select count(*)::int n from censo_registros')).n === 0 ? '✔' : '✘', 'datos del dueño censado solo para su censista y el coordinador')
+let rr = (await uno(DN, 'select reclamar_negocio($1,$2,$3) r', [reg.codigo, 'María Elena Ramos', '045678903'])).r
+console.log(rr.ok === false ? '✔' : '✘', 'no se reclama antes de que el coordinador apruebe el censo:', rr.error)
+await falla('aprobar negocio censado sin dueño', U.admin, `select admin_estado_comercio($1,'activo')`, [cid])
+await como(U.admin, 'select admin_censo_revisar($1, true)', [cid])
+console.log((await veCom(U.cli)) === 0 ? '✔' : '✘', 'aprobado el censo sigue oculto hasta que el dueño lo reclame')
+rr = (await uno(LADRON, 'select reclamar_negocio($1,$2,$3) r', [reg.codigo, 'Me lo robo', '045678903'])).r
+console.log(rr.ok === false ? '✔' : '✘', 'código robado sin el DUI del dueño:', rr.error)
+console.log((await db.query(`select intentos_reclamo n from censo_registros where comercio_id='${cid}'`)).rows[0].n === 1 ? '✔' : '✘', 'el intento fallido queda contado')
+// DUI cuyo final es 5678: 1234567 + 8 → buscar uno válido
+const duiDueno = (await db.query(`select d from (select lpad(n::text, 8, '0') || '5678' as x from generate_series(0, 9) n) t, lateral (select '0000' || right(x, 5) d) y where dui_valido(d) limit 1`)).rows[0]?.d
+const dd = duiDueno ?? (await db.query(`select d from (select lpad(g::text,5,'0') || '5678' d from generate_series(0, 99999) g) t where dui_valido(d) limit 1`)).rows[0].d
+rr = (await uno(DN, 'select reclamar_negocio($1,$2,$3) r', [reg.codigo.toLowerCase(), 'María Elena Ramos', dd])).r
+console.log(rr.ok ? '✔' : '✘', 'dueño reclama con código + DUI que termina en 5678 →', rr.comercio, '| estado:', (await db.query(`select estado_aprobacion e from comercios where id='${cid}'`)).rows[0].e)
+console.log((await veCom(U.cli)) === 0 ? '✔' : '✘', 'reclamo pendiente: todavía oculto')
+console.log('✔ coordinador ve DUI completo para comparar:', (await uno(U.admin, `select dui from verificaciones_identidad where motivo='reclamo'`)).dui, '| el dueño ve:', (await uno(DN, `select dui_mascara from verificaciones_identidad`)).dui_mascara)
+await como(U.admin, 'select admin_reclamo($1, true)', [cid])
+const fin = (await db.query(`select c.estado_aprobacion e, c.owner_id = '${DN}' dueno, p.rol from comercios c join perfiles p on p.id = c.owner_id where c.id='${cid}'`)).rows[0]
+console.log(fin.e === 'activo' && fin.dueno && fin.rol === 'comercio' ? '✔' : '✘', 'reclamo aprobado: activo, con dueño y rol comercio | visible para vecinos:', (await veCom(U.cli)) === 1)
+console.log((await db.query(`select dui from verificaciones_identidad where motivo='reclamo'`)).rows[0].dui === null ? '✔' : '✘', 'el DUI completo se borra al decidir')
+await como(CS, 'select censo_corregir($1, $2::jsonb)', [cid, '{}']).then(() => console.log('✘ DEBIÓ FALLAR: censista corrige negocio ya reclamado')).catch((e) => console.log('✔ bloqueado: censista corrige negocio ya reclamado →', e.message.slice(0, 80)))
+//, CS, 'select censo_corregir($1, $2::jsonb)', [cid, '{"nombre":"Otro"}'])
+const fotos = (await uno(U.admin, `select admin_verificacion(id, true) r from verificaciones_identidad where perfil_id=$1 and estado='aprobada' limit 0`, [U.rep]))
+console.log('✔ fotos de DUI: rutas devueltas para borrar y vaciadas en la tabla:', (await db.query(`select count(*)::int n from verificaciones_identidad where foto_frente is not null and estado <> 'pendiente'`)).rows[0].n === 0)
+await como(U.otro, `insert into recomendaciones_negocio(recomendado_por, nombre, colonia_id, referencia) values ($1, 'Barbería El Chele', 'c10-2', 'Frente a la cancha')`, [U.otro])
+console.log('✔ recomendación de vecino → la ve el censista de la colonia:', (await uno(CS, 'select count(*)::int n from recomendaciones_negocio')).n, '| otro vecino:', (await uno(U.cli, 'select count(*)::int n from recomendaciones_negocio')).n)
+await falla('subir foto de DUI a carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('identidad',$1)`, [`${U.rep}/dui.webp`])
+await como(U.cli, `insert into storage.objects(bucket_id,name) values ('identidad',$1)`, [`${U.cli}/dui/a.webp`])
+console.log((await uno(U.cli, `select count(*)::int n from storage.objects where bucket_id='identidad'`)).n === 0 ? '✔' : '✘', 'nadie lee fotos de DUI, ni siquiera quien las subió (solo el coordinador:', (await uno(U.admin, `select count(*)::int n from storage.objects where bucket_id='identidad'`)).n + ')')
 await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)

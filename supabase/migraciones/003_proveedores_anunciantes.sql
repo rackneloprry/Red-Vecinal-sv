@@ -62,6 +62,9 @@ create table if not exists public.proveedores (
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
 );
+-- Los proveedores ya registrados antes de la verificación quedan exentos; los nuevos la necesitan
+alter table public.proveedores add column if not exists requiere_verificacion boolean not null default false;
+alter table public.proveedores alter column requiere_verificacion set default true;
 create index if not exists proveedores_owner_idx on public.proveedores (owner_id);
 create index if not exists proveedores_colonias_idx on public.proveedores using gin (colonias);
 
@@ -80,6 +83,7 @@ begin
   if auth.uid() is not null and not public.es_admin() then
     new.estado_aprobacion := old.estado_aprobacion;
     new.owner_id := old.owner_id;
+    new.requiere_verificacion := old.requiere_verificacion;
   end if;
   return new;
 end $$;
@@ -291,6 +295,11 @@ language plpgsql security definer set search_path = public as $$
 declare v public.proveedores;
 begin
   if not public.es_admin() then raise exception 'Solo coordinadores'; end if;
+  select * into v from proveedores where id = p_proveedor;
+  if not found then raise exception 'Proveedor no encontrado'; end if;
+  if p_estado = 'activo' and v.requiere_verificacion and not public.persona_verificada(v.owner_id, true) then
+    raise exception 'Falta verificar la identidad (DUI con fotos) del proveedor. Revisala en la pestaña Identidad.';
+  end if;
   update proveedores set estado_aprobacion = p_estado where id = p_proveedor returning * into v;
   return v;
 end $$;

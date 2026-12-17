@@ -8,7 +8,7 @@ import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRou
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { usd } from '../lib/formato.js'
+import { usd, direccionTexto } from '../lib/formato.js'
 import { calcularEnvio } from '../lib/negocio.js'
 import { Interruptor, Hoja, Boton, Cargando, ErrorCaja, cx } from '../components/ui.jsx'
 import Bienvenida, { FormUbicacion } from './Ubicacion.jsx'
@@ -99,9 +99,9 @@ export default function VecinoApp() {
         <div className="flex items-center gap-2 px-4 pb-2 pt-3">
           <button type="button" onClick={() => setEditando(true)} className="min-w-0 flex-1 text-left" aria-label="Cambiar mi dirección">
             <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-vecinal-200"><MapPin className="h-3 w-3" /> Entregar en</span>
-            <span className="block truncate text-[15px] font-bold leading-tight">{col?.corto} · {ubicacion.pasaje} #{ubicacion.casa}</span>
+            <span className="block truncate text-[15px] font-bold leading-tight">{col?.corto} · {direccionTexto(ubicacion)}</span>
           </button>
-          <Link to="/mis-pedidos" className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20" aria-label="Mis pedidos y citas">
+          <Link to="/mis-pedidos" className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20" aria-label="Mis pedidos y turnos">
             <Receipt className="h-5 w-5" />
             {activos.data > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-maiz-400 px-1 text-[11px] font-extrabold text-stone-900">{activos.data}</span>}
           </Link>
