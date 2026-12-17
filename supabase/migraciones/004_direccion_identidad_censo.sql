@@ -356,6 +356,10 @@ begin
   return v_p;
 end $$;
 
+-- Conserva el endurecimiento de la migración 002 (create or replace borra el search_path fijo)
+alter function public.proteger_perfil() set search_path = public;
+alter function public.proteger_comercio() set search_path = public;
+
 drop policy if exists comercios_leer on public.comercios;
 create policy comercios_leer on public.comercios for select
   using (estado_aprobacion = 'activo' or owner_id = auth.uid() or public.es_admin()
