@@ -3,7 +3,7 @@
  * Se guarda en el teléfono (y en el perfil si hay sesión) para autocompletar entregas.
  */
 import { useState } from 'react'
-import { MapPin, Home, ChevronRight, Truck, HeartHandshake, Clock } from 'lucide-react'
+import { MapPin, Home, ChevronRight, Truck, HeartHandshake, Clock, Megaphone } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { Boton, Campo, inputClase, cx } from '../components/ui.jsx'
 
@@ -74,9 +74,10 @@ export default function Bienvenida() {
           <h1 className="text-3xl font-extrabold tracking-tight">Red Vecinal</h1>
           <p className="mt-1 text-vecinal-100">Lo que necesitás, a la vuelta del pasaje.</p>
           <ul className="mt-5 space-y-2 text-sm text-vecinal-50">
-            <li className="flex items-center gap-2"><Clock className="h-4 w-4 text-maiz-300" /> Tiempo de espera real antes de salir de tu casa</li>
-            <li className="flex items-center gap-2"><Truck className="h-4 w-4 text-maiz-300" /> Envíos desde $0.35 con repartidores del barrio</li>
-            <li className="flex items-center gap-2"><HeartHandshake className="h-4 w-4 text-maiz-300" /> Citas, venta de garaje y rutas de confianza</li>
+            <li className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-maiz-300" /> Tiempo de espera real antes de salir de tu casa</li>
+            <li className="flex items-center gap-2"><Truck className="h-4 w-4 shrink-0 text-maiz-300" /> Envíos desde $0.35 con repartidores locales</li>
+            <li className="flex items-center gap-2"><HeartHandshake className="h-4 w-4 shrink-0 text-maiz-300" /> Citas, venta de garaje y rutas de comerciantes ambulantes</li>
+            <li className="flex items-center gap-2"><Megaphone className="h-4 w-4 shrink-0 text-maiz-300" /> Anunciantes y proveedores de tu zona</li>
           </ul>
         </div>
         <div className="rounded-3xl bg-white p-5 shadow-xl"><FormUbicacion onGuardar={setUbicacion} textoBoton="Entrar a mi colonia" /></div>
