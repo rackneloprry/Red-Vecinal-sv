@@ -41,8 +41,8 @@ function Acceso() {
     const desc = q.get('error_description') || h.get('error_description')
     if (!codigo && !desc && !q.get('error') && !h.get('error')) return
     window.history.replaceState(null, '', window.location.pathname)
-    if (codigo === 'identity_already_exists' || /already linked|already exists/i.test(desc || '')) {
-      // Ese Google ya tiene cuenta en la Red: entrar directo a esa cuenta
+    if (['identity_already_exists', 'email_exists', 'user_already_exists'].includes(codigo) || /already linked|already exists|already been registered/i.test(desc || '')) {
+      // Ese Google o ese correo ya tienen cuenta en la Red: entrar directo a esa cuenta (Supabase une el Google con el correo)
       supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: volver } })
       return
     }
