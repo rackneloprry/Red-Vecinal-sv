@@ -19,13 +19,30 @@ let siguiente = 1
 let ignorar = 0 // pasos que quitamos nosotros con history.back()
 let escuchando = false
 
+// Pantalla principal: "atrás" dos veces para salir (como Facebook o TikTok)
+const guardia = { activa: false, puesta: false, alPrimerAtras: null }
+function ponerGuardia() {
+  if (!guardia.activa || guardia.puesta || pila.length) return
+  if (window.history.state?.rvGuardia) { guardia.puesta = true; return }
+  window.history.pushState({ ...(window.history.state ?? {}), rvGuardia: true }, '')
+  guardia.puesta = true
+}
+
 function escuchar() {
   if (escuchando || typeof window === 'undefined') return
   escuchando = true
   window.addEventListener('popstate', () => {
     if (ignorar > 0) { ignorar -= 1; return }
     const arriba = pila[pila.length - 1]
-    if (!arriba) return
+    if (!arriba) {
+      // Primer "atrás" en la pantalla principal: no se sale; se avisa y se actualiza.
+      // El siguiente "atrás" ya sale. Si la persona vuelve a tocar la pantalla, se rearma.
+      if (guardia.activa && guardia.puesta) {
+        guardia.puesta = false
+        guardia.alPrimerAtras?.()
+      }
+      return
+    }
     const cerrar = arriba.cerrar.current
     if (!cerrar) {
       // No se puede cerrar con "atrás": se vuelve a poner su paso y la persona se queda aquí
@@ -36,6 +53,32 @@ function escuchar() {
     arriba.cerradaConAtras = true
     cerrar()
   })
+}
+
+/**
+ * En la pantalla principal: el primer "atrás" llama a alPrimerAtras() (subir, actualizar y
+ * avisar "Tocá atrás otra vez para salir"); el segundo sale de la app.
+ * El paso extra se pone después de que la persona toca algo, porque los teléfonos ignoran
+ * pasos agregados sin que la persona haya tocado la página.
+ */
+export function useDobleAtrasParaSalir(activo, alPrimerAtras) {
+  const ref = useRef(alPrimerAtras)
+  ref.current = alPrimerAtras
+  useEffect(() => {
+    if (!activo) return undefined
+    escuchar()
+    guardia.activa = true
+    guardia.alPrimerAtras = () => ref.current?.()
+    const alTocar = () => ponerGuardia()
+    window.addEventListener('pointerup', alTocar, true)
+    window.addEventListener('keydown', alTocar, true)
+    return () => {
+      guardia.activa = false
+      guardia.alPrimerAtras = null
+      window.removeEventListener('pointerup', alTocar, true)
+      window.removeEventListener('keydown', alTocar, true)
+    }
+  }, [activo])
 }
 
 export function useBotonAtras(abierta, cerrar) {
