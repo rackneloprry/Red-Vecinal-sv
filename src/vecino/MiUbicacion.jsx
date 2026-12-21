@@ -17,12 +17,18 @@ import RecomendarNegocio from './RecomendarNegocio.jsx'
 
 const r6 = (n) => Math.round(n * 1e6) / 1e6
 
+/** 'granted' si el teléfono ya nos dejó usar la ubicación; si no, 'prompt' o 'denied'. No pide nada. */
+export async function permisoUbicacion() {
+  try { return (await navigator.permissions?.query({ name: 'geolocation' }))?.state ?? 'prompt' } catch { return 'prompt' }
+}
+
 export function useUsarMiUbicacion() {
   const { coloniaPorId, ubicacion, setUbicacion, setVisita, cargarColonias, avisar } = useApp()
   const [cargando, setCargando] = useState(false)
   const [hoja, setHoja] = useState(null) // { tipo: 'pregunta'|'colonia'|'fuera', punto, colonia_id }
 
-  const ubicar = async () => {
+  // siEnCasa: qué hacer si resulta que está en su propio vecindario (por defecto, avisar)
+  const ubicar = async ({ siEnCasa } = {}) => {
     setCargando(true)
     try {
       const p = await miUbicacion()
@@ -37,7 +43,8 @@ export function useUsarMiUbicacion() {
       if (aqui && aqui !== colonia) await cargarColonias([aqui])
       if (!aqui || aqui === ubicacion.colonia_id) {
         setVisita(null)
-        avisar(`Estás en tu vecindario: ${coloniaPorId[ubicacion.colonia_id]?.corto ?? ''}`)
+        if (siEnCasa) siEnCasa()
+        else avisar(`Estás en tu vecindario: ${coloniaPorId[ubicacion.colonia_id]?.corto ?? ''}`)
         return
       }
       setVisita({ colonia_id: aqui, ...punto })

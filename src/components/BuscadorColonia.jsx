@@ -78,7 +78,7 @@ function FilaColonia({ c, onClick }) {
   )
 }
 
-export default function BuscadorColonia({ onElegir, punto = null, placeholder = 'Escribí el nombre de tu residencial, colonia o barrio', autoFocus = false, conSugerencias = true }) {
+export default function BuscadorColonia({ onElegir, punto = null, placeholder = 'Escribí el nombre de tu residencial, colonia o barrio', autoFocus = false, conSugerencias = true, explorar = false }) {
   const { colonias, sesion, avisar } = useApp()
   const distritos = useDistritos()
   const [texto, setTexto] = useState('')
@@ -193,7 +193,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
   }
 
   // Solo los que quedan cerca de esta persona; sin ubicación no se sugieren
-  const conRed = ref?.lat == null ? [] : colonias
+  const conRed = explorar ? colonias.filter((c) => c.servicio !== false).slice(0, 8) : ref?.lat == null ? [] : colonias
     .filter((c) => c.servicio !== false && c.lat != null)
     .map((c) => ({ c, m: metrosEntre(ref, { lat: Number(c.lat), lng: Number(c.lng) }) }))
     .filter((x) => x.m <= RADIO_RED_CERCA).sort((a, b) => a.m - b.m).slice(0, 6).map((x) => x.c)
@@ -216,7 +216,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
 
       {!resultados && conSugerencias && cercanos.length > 0 && (
         <div>
-          <p className="mb-2 text-sm font-bold text-stone-600">¿Vivís por aquí? Tocá tu municipio</p>
+          <p className="mb-2 text-sm font-bold text-stone-600">{explorar ? 'Municipios cerca de vos' : '¿Vivís por aquí? Tocá tu municipio'}</p>
           <div className="flex flex-wrap gap-2">
             {cercanos.map((d) => (
               <button key={d.id} type="button" onClick={() => abrirDistrito(d)} className="min-h-[44px] rounded-full bg-white px-4 text-base font-bold text-stone-800 ring-1 ring-stone-300 active:bg-vecinal-50">{d.nombre}</button>
@@ -227,7 +227,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
 
       {!resultados && conSugerencias && conRed.length > 0 && (
         <div>
-          <p className="mb-2 text-sm font-bold text-stone-600">Cerca de vos, ya con negocios en Red Vecinal</p>
+          <p className="mb-2 text-sm font-bold text-stone-600">{explorar ? 'Vecindarios que ya tienen negocios en Red Vecinal' : 'Cerca de vos, ya con negocios en Red Vecinal'}</p>
           <div className="grid grid-cols-2 gap-2">
             {conRed.map((c) => (
               <button key={c.id} type="button" onClick={() => elegir({ ...c, distrito: c.distrito?.nombre })} disabled={eligiendo}

@@ -161,18 +161,18 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
 
       {visita ? (
         <div>
-          <h2 className="mb-3 px-1 text-xl font-black">Más cerca de vos</h2>
+          <h2 className="mb-3 px-1 text-xl font-black">{visita.modo === 'explorar' ? `Negocios en ${coloniaPorId[visita.colonia_id]?.corto ?? 'este vecindario'} y alrededor` : 'Más cerca de vos'}</h2>
           {cerca.length === 0 ? <Vacio icono={Store} titulo="Todavía no hay negocios aquí" texto={`Aún no hay negocios registrados en ${coloniaPorId[visita.colonia_id]?.corto ?? 'este vecindario'}.`} /> : (
             <div className="space-y-2.5">
               {cerca.map(({ c, m }) => (
                 <FilaNegocio key={c.id} comercio={c} detalle={subDe(taxonomia, c)?.nombre} onClick={() => abrir(c)}
-                  izquierda={<span className="flex w-14 shrink-0 flex-col items-center text-maiz-700"><Footprints className="h-6 w-6" /><span className="text-sm font-black">{m != null ? `${minutosCaminando(m)} min` : 'cerca'}</span></span>} />
+                  izquierda={visita.modo === 'explorar' ? undefined : <span className="flex w-14 shrink-0 flex-col items-center text-maiz-700"><Footprints className="h-6 w-6" /><span className="text-sm font-black">{m != null ? `${minutosCaminando(m)} min` : 'cerca'}</span></span>} />
               ))}
             </div>
           )}
           <div className="mt-3 flex gap-3 rounded-[20px] bg-maiz-100 p-4 text-amber-950">
             <ShoppingBag className="mt-0.5 h-6 w-6 shrink-0" />
-            <p className="text-base leading-snug">Si pedís desde aquí, la tienda te lo tiene listo para <b>pasar a traerlo</b>. También podés pedir que te lo lleven a tu casa.</p>
+            <p className="text-base leading-snug">{visita.modo === 'explorar' ? <>Podés pedir y <b>pasar a traerlo</b>. Si el negocio queda cerca de tu casa, también te lo pueden llevar.</> : <>Si pedís desde aquí, la tienda te lo tiene listo para <b>pasar a traerlo</b>. También podés pedir que te lo lleven a tu casa.</>}</p>
           </div>
         </div>
       ) : (

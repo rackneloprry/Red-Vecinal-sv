@@ -6,7 +6,7 @@
  * Se guarda { colonia_id, pasaje, casa, lat, lng, referencia, nombre, telefono }.
  */
 import { lazy, Suspense, useState } from 'react'
-import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Flame, Croissant, ShoppingBag, Bike, Check, LogIn } from 'lucide-react'
+import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Flame, Croissant, ShoppingBag, Bike, Check, LogIn , Compass } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useUsarMiUbicacion, BotonMiUbicacion } from './MiUbicacion.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
@@ -176,8 +176,13 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
  * "¿En qué vecindario vivís?" y listo. Pasaje y casa se piden hasta el primer envío.
  */
 export default function Bienvenida() {
-  const { setUbicacion, cargarColonias } = useApp()
+  const { setUbicacion, setVisita, cargarColonias } = useApp()
   const mi = useUsarMiUbicacion()
+  const [soloMirar, setSoloMirar] = useState(false)
+  const mirar = async (c) => {
+    await cargarColonias([c.id])
+    setVisita({ colonia_id: c.id, lat: c.lat != null ? Number(c.lat) : null, lng: c.lng != null ? Number(c.lng) : null, modo: 'explorar' })
+  }
   const elegir = async (c) => {
     await cargarColonias([c.id])
     setUbicacion({ colonia_id: c.id, pasaje: '', casa: '' })
@@ -204,9 +209,21 @@ export default function Bienvenida() {
         </section>
 
         <section className="mx-4 mt-5 rounded-3xl bg-white p-4 pt-5 shadow-[0_2px_4px_rgba(6,78,59,.06),0_10px_28px_rgba(6,78,59,.10)]">
-          <h2 className="mb-3 px-1 text-[22px] font-black">¿En qué vecindario vivís?</h2>
-          <BuscadorColonia onElegir={elegir} />
-          <BotonMiUbicacion className="mt-3" onClick={mi.ubicar} cargando={mi.cargando} />
+          {soloMirar ? (
+            <>
+              <h2 className="mb-1 px-1 text-[22px] font-black">¿Qué lugar querés ver?</h2>
+              <p className="mb-3 px-1 text-base leading-snug text-stone-600">Mirá qué negocios hay, aunque no vivas ni estés ahí.</p>
+              <BuscadorColonia key="mirar" explorar onElegir={mirar} placeholder="Escribí el nombre del lugar" />
+              <button type="button" onClick={() => setSoloMirar(false)} className="mt-3 w-full text-center text-base font-extrabold text-vecinal-700 underline underline-offset-2">Mejor elijo dónde vivo</button>
+            </>
+          ) : (
+            <>
+              <h2 className="mb-3 px-1 text-[22px] font-black">¿En qué vecindario vivís?</h2>
+              <BuscadorColonia key="casa" onElegir={elegir} />
+              <BotonMiUbicacion className="mt-3" onClick={mi.ubicar} cargando={mi.cargando} />
+              <button type="button" onClick={() => setSoloMirar(true)} className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 text-base font-extrabold text-vecinal-700"><Compass className="h-5 w-5" /> Solo quiero ver qué hay en otro lugar</button>
+            </>
+          )}
         </section>
 
         <section className="mx-4 mt-3.5 space-y-2.5 rounded-[20px] border-2 border-dashed border-vecinal-200 p-4">
