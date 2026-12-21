@@ -39,7 +39,7 @@ export default function DireccionConMapa({ etiqueta = 'Dirección', texto, onTex
       <label className="block">
         <span className="mb-1 block text-sm font-semibold text-stone-700">{etiqueta}</span>
         <textarea rows={2} className={cx(inputClase, 'leading-snug')} value={texto} onChange={(e) => onTexto(e.target.value)} maxLength={200}
-          placeholder={placeholder ?? 'Ej. Polígono 5, Block C, Senda 4, casa 12'} />
+          placeholder={placeholder ?? 'Calle o pasaje, polígono, número de casa'} />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <Boton variante="contorno" tamano="sm" disabled={Boolean(buscando)} onClick={gps}>{buscando === 'gps' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />} {textoGps}</Boton>

@@ -120,7 +120,7 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
         </div>
         {pasaje === OTRO && (
           <input className={cx(inputClase, 'mt-2')} autoFocus maxLength={120} value={pasajeOtro} onChange={(e) => setPasajeOtro(e.target.value)}
-            placeholder="Ej. Polígono 5, Block C, Senda 4" />
+            placeholder="Calle, pasaje, polígono o senda" />
         )}
       </div>
 

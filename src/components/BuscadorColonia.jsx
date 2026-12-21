@@ -4,6 +4,9 @@
  *  - Sin escribir nada: sugerencias por la zona aproximada de la conexión (sin pedir permiso)
  *    y los vecindarios que ya tienen negocios en la Red.
  *  - "No aparece mi vecindario": el vecino la agrega con su distrito.
+ *  - Los ejemplos ("Ej. …") y los vecindarios con negocios salen de lo que está cerca del
+ *    vecino (GPS si lo permitió; si no, la zona aproximada de su conexión). Sin ubicación
+ *    no se muestran ejemplos inventados ni de otra parte del país.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, MapPin, Plus, Loader2, ChevronRight, Store, ArrowLeft } from 'lucide-react'
@@ -34,6 +37,26 @@ async function zonaAproximada() {
   return zonaCache
 }
 
+// Dos nombres cortos de vecindarios cercanos para el "Ej. …"
+const ejemplosCache = new Map()
+function ejemplosCerca(ref) {
+  const k = `${ref.lat.toFixed(2)},${ref.lng.toFixed(2)}`
+  if (!ejemplosCache.has(k)) {
+    ejemplosCache.set(k, supabase.rpc('colonias_cerca', { p_lat: ref.lat, p_lng: ref.lng, p_limite: 20 })
+      .then(({ data }) => {
+        const vistos = new Set()
+        return (data ?? [])
+          .filter((c) => c.nombre.length <= 26 && !/^\d/.test(c.nombre))
+          .sort((a, b) => (a.tipo === 'colonia' ? 0 : 1) - (b.tipo === 'colonia' ? 0 : 1) || Number(a.metros) - Number(b.metros))
+          .filter((c) => { const n = normalizar(c.nombre); if (vistos.has(n)) return false; vistos.add(n); return true })
+          .slice(0, 2).map((c) => c.nombre)
+      }).catch(() => []))
+  }
+  return ejemplosCache.get(k)
+}
+const ejemplo = (nombres) => (nombres.length ? `Ej. ${nombres.join(' o ')}` : null)
+const RADIO_RED_CERCA = 10000 // metros: los vecindarios con negocios se sugieren solo si están cerca
+
 export function useDistritos() {
   const [lista, setLista] = useState(distritosCache && Array.isArray(distritosCache) ? distritosCache : [])
   useEffect(() => { let vivo = true; cargarDistritos().then((d) => vivo && setLista(d)); return () => { vivo = false } }, [])
@@ -55,7 +78,7 @@ function FilaColonia({ c, onClick }) {
   )
 }
 
-export default function BuscadorColonia({ onElegir, punto = null, placeholder = 'Escribí tu residencial, colonia o barrio', autoFocus = false, conSugerencias = true }) {
+export default function BuscadorColonia({ onElegir, punto = null, placeholder = 'Escribí el nombre de tu residencial, colonia o barrio', autoFocus = false, conSugerencias = true }) {
   const { colonias, sesion, avisar } = useApp()
   const distritos = useDistritos()
   const [texto, setTexto] = useState('')
@@ -66,9 +89,17 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
   const [agregar, setAgregar] = useState(null)   // { nombre, distrito_id }
   const [eligiendo, setEligiendo] = useState(false)
   const turno = useRef(0)
+  const [ejemplos, setEjemplos] = useState([])
   const ref = punto ?? zona
 
-  useEffect(() => { if (conSugerencias) zonaAproximada().then(setZona) }, [conSugerencias])
+  useEffect(() => { let vivo = true; zonaAproximada().then((z) => vivo && setZona(z)); return () => { vivo = false } }, [])
+  useEffect(() => {
+    const lat = ref?.lat, lng = ref?.lng
+    if (lat == null) { setEjemplos([]); return }
+    let vivo = true
+    ejemplosCerca({ lat, lng }).then((e) => vivo && setEjemplos(e))
+    return () => { vivo = false }
+  }, [ref?.lat, ref?.lng])
 
   // Búsqueda con una pausa corta mientras escribe
   useEffect(() => {
@@ -119,7 +150,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
         <button type="button" onClick={() => setAgregar(null)} className="flex items-center gap-1 text-sm font-bold text-vecinal-700"><ArrowLeft className="h-4 w-4" /> Volver a buscar</button>
         <label className="block">
           <span className="mb-1 block text-base font-bold text-stone-800">Nombre de tu residencial, colonia o barrio</span>
-          <input className={cx(inputClase, 'text-lg')} maxLength={80} value={agregar.nombre} onChange={(e) => setAgregar((a) => ({ ...a, nombre: e.target.value }))} placeholder="Ej. Residencial Las Margaritas" />
+          <input className={cx(inputClase, 'text-lg')} maxLength={80} value={agregar.nombre} onChange={(e) => setAgregar((a) => ({ ...a, nombre: e.target.value }))} placeholder="Como lo conocen tus vecinos" />
         </label>
         <div>
           <span className="mb-1 block text-base font-bold text-stone-800">¿En qué municipio o distrito?</span>
@@ -131,7 +162,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
             </div>
           ) : (
             <>
-              <input className={inputClase} value={agregar.buscaDistrito ?? ''} onChange={(e) => setAgregar((a) => ({ ...a, buscaDistrito: e.target.value }))} placeholder="Ej. Soyapango, Santa Ana, Apopa" />
+              <input className={inputClase} value={agregar.buscaDistrito ?? ''} onChange={(e) => setAgregar((a) => ({ ...a, buscaDistrito: e.target.value }))} placeholder={ejemplo(cercanos.slice(0, 2).map((d) => d.nombre)) ?? 'Escribí tu municipio o distrito'} />
               <div className="mt-2 flex flex-wrap gap-2">
                 {opciones.map((d) => (
                   <button key={d.id} type="button" onClick={() => setAgregar((a) => ({ ...a, distrito_id: d.id }))}
@@ -161,13 +192,17 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
     )
   }
 
-  const conRed = colonias.filter((c) => c.servicio !== false).slice(0, 6)
+  // Solo los que quedan cerca de esta persona; sin ubicación no se sugieren
+  const conRed = ref?.lat == null ? [] : colonias
+    .filter((c) => c.servicio !== false && c.lat != null)
+    .map((c) => ({ c, m: metrosEntre(ref, { lat: Number(c.lat), lng: Number(c.lng) }) }))
+    .filter((x) => x.m <= RADIO_RED_CERCA).sort((a, b) => a.m - b.m).slice(0, 6).map((x) => x.c)
   return (
     <div className="space-y-3">
       <label className="flex items-center gap-2.5 rounded-2xl border-2 border-stone-300 bg-white px-3.5 focus-within:border-vecinal-600">
         {buscando ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-stone-400" /> : <Search className="h-5 w-5 shrink-0 text-stone-500" />}
         <input value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus={autoFocus} aria-label="Buscar vecindario" enterKeyHint="search"
-          placeholder={placeholder} className="h-14 min-w-0 flex-1 border-0 bg-transparent text-lg text-stone-900 outline-none placeholder:text-stone-400" />
+          placeholder={ejemplo(ejemplos) ?? placeholder} className="h-14 min-w-0 flex-1 border-0 bg-transparent text-lg text-stone-900 outline-none placeholder:text-stone-400" />
       </label>
 
       {resultados && (
@@ -192,7 +227,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
 
       {!resultados && conSugerencias && conRed.length > 0 && (
         <div>
-          <p className="mb-2 text-sm font-bold text-stone-600">Ya con negocios en Red Vecinal</p>
+          <p className="mb-2 text-sm font-bold text-stone-600">Cerca de vos, ya con negocios en Red Vecinal</p>
           <div className="grid grid-cols-2 gap-2">
             {conRed.map((c) => (
               <button key={c.id} type="button" onClick={() => elegir({ ...c, distrito: c.distrito?.nombre })} disabled={eligiendo}
