@@ -146,7 +146,7 @@ function Compras({ comercio }) {
   return (
     <div className="space-y-3">
       <form onSubmit={anotar} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
-        <div><p className="text-[11px] font-bold uppercase tracking-wide text-vecinal-700">Reabastecimiento</p><p className="text-sm font-bold">¿Qué necesitás reponer esta semana?</p><p className="text-xs text-stone-500">Se suma con todas las tiendas de la colonia para negociar precio mayorista.</p></div>
+        <div><p className="text-[11px] font-bold uppercase tracking-wide text-vecinal-700">Reabastecimiento</p><p className="text-sm font-bold">¿Qué necesitás reponer esta semana?</p><p className="text-xs text-stone-500">Se suma con todas las tiendas del vecindario para negociar precio mayorista.</p></div>
         <Campo etiqueta="Insumo"><input className={inputClase} list="insumos" value={insumo} onChange={(e) => elegir(e.target.value)} maxLength={80} placeholder="Ej. Leche (caja 12 L)" /><datalist id="insumos">{INSUMOS_FRECUENTES.map((i) => <option key={i.insumo} value={i.insumo} />)}</datalist></Campo>
         <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
           <Campo etiqueta="Cantidad"><input className={inputClase} type="number" min="1" inputMode="numeric" value={cantidad} onChange={(e) => setCantidad(e.target.value)} /></Campo>

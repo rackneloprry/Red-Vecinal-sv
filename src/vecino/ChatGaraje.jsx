@@ -55,7 +55,7 @@ export default function ChatGaraje({ articulo, compradorId, onCerrar }) {
         <input className={inputClase} placeholder={soyVendedor ? 'Responder al vecino…' : '¿Todavía está disponible?'} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={600} />
         <button type="submit" disabled={enviando || !texto.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-vecinal-700 text-white disabled:opacity-50" aria-label="Enviar"><Send className="h-5 w-5" /></button>
       </form>}>
-      <p className="mb-3 text-center text-xs text-stone-500">Por seguridad, acuerden la entrega en un lugar visible de la colonia.</p>
+      <p className="mb-3 text-center text-xs text-stone-500">Por seguridad, acuerden la entrega en un lugar visible del vecindario.</p>
       <ErrorCaja error={msgs.error} onReintentar={msgs.recargar} />
       {msgs.cargando && !msgs.data ? <Cargando /> : (
         <div className="space-y-2">

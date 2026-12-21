@@ -35,7 +35,7 @@ export default function PublicarGaraje({ onCerrar, onPublicado }) {
         categoria: f.categoria, estado_articulo: f.estado_articulo, precio: conPrecio ? +precio.toFixed(2) : null,
         acepta_cambio: !conPrecio || f.acepta_cambio, colonia_id: ubicacion.colonia_id, fotos,
       }).select().single())
-      avisar('¡Publicado en tu colonia!')
+      avisar('¡Publicado en tu vecindario!')
       onPublicado?.(art)
       onCerrar()
     } catch (e) {

@@ -62,7 +62,7 @@ export function useMisNegociosEstado({ uid, perfil, ubicacion }) {
 
   /**
    * Orden de las listas: 1) cerrados/agotados al final; 2) favoritos; 3) donde ya compró
-   * (más veces primero); 4) misma zona antes que otra colonia; 5) más cerca en metros.
+   * (más veces primero); 4) misma zona antes que otro vecindario; 5) más cerca en metros.
    */
   const compararNegocios = useCallback((a, b, anilloDe = (x) => x.anillo) => {
     const ia = infoNegocio(a)

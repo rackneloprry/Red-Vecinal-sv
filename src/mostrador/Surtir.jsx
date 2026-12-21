@@ -109,7 +109,7 @@ export default function Surtir({ comercio }) {
           <button type="button" onClick={() => setConOferta((v) => !v)} className={cx('rounded-full border px-3 py-1.5 text-sm font-semibold', conOferta ? 'border-vecinal-700 bg-vecinal-700 text-white' : 'border-stone-300 bg-white text-stone-700')}>🏷️ Con oferta</button>
         </div>
       )}
-      {vista !== 'solicitudes' && <Interruptor id="todazona" activo={todaZona} onChange={setTodaZona} etiqueta={`Ver también los que no pasan por ${coloniaPorId[comercio.colonia_id]?.corto ?? 'mi colonia'}`} />}
+      {vista !== 'solicitudes' && <Interruptor id="todazona" activo={todaZona} onChange={setTodaZona} etiqueta={`Ver también los que no pasan por ${coloniaPorId[comercio.colonia_id]?.corto ?? 'mi vecindario'}`} />}
 
       {vista === 'proveedores' && (
         <>

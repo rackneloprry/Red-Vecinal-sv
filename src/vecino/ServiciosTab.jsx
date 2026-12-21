@@ -112,7 +112,7 @@ export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
       <p className="text-base text-stone-600">Reservá turno o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.</p>
       <Chips opciones={filtros.opciones} valor={sub} onChange={setSub} />
       <AvisoRespaldo visible={respaldo} que="emprendedores de esta categoría" />
-      {ordenados.length === 0 ? <Vacio icono={Scissors} titulo="Todavía no hay emprendedores aquí" texto="Activá “Ver colonias vecinas” para ver más." />
+      {ordenados.length === 0 ? <Vacio icono={Scissors} titulo="Todavía no hay emprendedores aquí" texto="Activá “Ver vecindarios cercanos” para ver más." />
         : <div className="space-y-3">{ordenados.map((c) => (flujoDe(taxonomia, c) === 'cotizacion_servicio'
           ? <TarjetaOficio key={c.id} comercio={c} marcas={marcas.data ?? []} />
           : <TarjetaServicio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} onAgregar={intentar} onAgendar={(com, s) => setAgenda({ com, s })} />))}</div>}

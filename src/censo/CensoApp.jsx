@@ -303,7 +303,7 @@ export default function CensoApp() {
             <Boton tamano="sm" variante="maiz" onClick={procesarCola}>Enviar</Boton>
           </div>
         )}
-        {!permitidas.length && <Vacio icono={ClipboardList} titulo="No tenés colonias asignadas" texto="Pedile al coordinador que te asigne las colonias donde vas a censar." />}
+        {!permitidas.length && <Vacio icono={ClipboardList} titulo="No tenés vecindarios asignados" texto="Pedile al coordinador que te asigne los vecindarios donde vas a censar." />}
         {vista === 'nuevo' && permitidas.length > 0 && (listo
           ? <CodigoListo r={listo} onOtro={() => nuevo()} />
           : <FormCenso key={clave} coloniasPermitidas={permitidas} inicial={desde}

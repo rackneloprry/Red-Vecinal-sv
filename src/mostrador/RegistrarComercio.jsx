@@ -48,14 +48,14 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
       <div className="space-y-4">
         <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería Doña Toña" /></Campo>
         <SelectorRubro principal={rubro.principal} extras={rubro.extras} onCambio={setRubro} />
-        <Campo etiqueta="Colonia del negocio">
+        <Campo etiqueta="Vecindario del negocio">
           {f.colonia_id && coloniaPorId[f.colonia_id] ? (
             <div className="flex items-center gap-2 rounded-xl bg-vecinal-50 px-3 py-2.5 ring-1 ring-vecinal-200">
               <span className="flex-1 text-base font-bold">{coloniaPorId[f.colonia_id].nombre}{coloniaPorId[f.colonia_id].distrito ? <span className="font-normal text-stone-600"> · {coloniaPorId[f.colonia_id].distrito.nombre}</span> : null}</span>
               <button type="button" onClick={() => setF((x) => ({ ...x, colonia_id: '' }))} className="text-sm font-bold text-vecinal-700 underline">Cambiar</button>
             </div>
           ) : (
-            <BuscadorColonia placeholder="Buscá la colonia del negocio" onElegir={async (c) => { await cargarColonias([c.id]); setF((x) => ({ ...x, colonia_id: c.id })) }} />
+            <BuscadorColonia placeholder="Buscá el vecindario del negocio" onElegir={async (c) => { await cargarColonias([c.id]); setF((x) => ({ ...x, colonia_id: c.id })) }} />
           )}
         </Campo>
         <DireccionConMapa etiqueta="Dirección del negocio" texto={f.pasaje} onTexto={(v) => setF((x) => ({ ...x, pasaje: v }))} punto={punto} onPunto={setPunto} coloniaId={f.colonia_id} textoGps="Estoy en el negocio" />

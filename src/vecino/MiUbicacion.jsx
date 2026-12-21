@@ -1,10 +1,10 @@
 /**
  * "Usar mi ubicación": el GPS dice dónde está el vecino y la app decide:
  *  - fuera de El Salvador → avisa que Red Vecinal todavía no llega ahí;
- *  - en el país: la colonia más cercana (a menos de 700 m) o, si no está claro, que la elija de una lista;
+ *  - en el país: el vecindario más cercana (a menos de 700 m) o, si no está claro, que la elija de una lista;
  *  - sin casa guardada → pregunta una vez "¿Estás en tu casa?" (Sí = la guarda; No = solo mira);
  *  - con casa guardada y está en ella (o en su misma colonia) → no pregunta nada;
- *  - con casa guardada y está en otra colonia → muestra lo que hay ahí sin cambiar su casa.
+ *  - con casa guardada y está en otro vecindario → muestra lo que hay ahí sin cambiar su casa.
  */
 import { useState } from 'react'
 import { Home, Footprints, MapPin, MapPinOff, Loader2 } from 'lucide-react'
@@ -37,7 +37,7 @@ export function useUsarMiUbicacion() {
       if (aqui && aqui !== colonia) await cargarColonias([aqui])
       if (!aqui || aqui === ubicacion.colonia_id) {
         setVisita(null)
-        avisar(`Estás en tu colonia: ${coloniaPorId[ubicacion.colonia_id]?.corto ?? ''}`)
+        avisar(`Estás en tu vecindario: ${coloniaPorId[ubicacion.colonia_id]?.corto ?? ''}`)
         return
       }
       setVisita({ colonia_id: aqui, ...punto })
@@ -60,12 +60,12 @@ export function useUsarMiUbicacion() {
   }
 
   const vista = (
-    <Hoja abierta={Boolean(hoja)} onCerrar={() => setHoja(null)} titulo={hoja?.tipo === 'fuera' ? 'Todavía no llegamos ahí' : hoja?.tipo === 'colonia' ? '¿En qué colonia estás?' : '¿Estás en tu casa?'}>
+    <Hoja abierta={Boolean(hoja)} onCerrar={() => setHoja(null)} titulo={hoja?.tipo === 'fuera' ? 'Todavía no llegamos ahí' : hoja?.tipo === 'colonia' ? '¿En qué vecindario estás?' : '¿Estás en tu casa?'}>
       {hoja?.tipo === 'fuera' && (
         <div className="space-y-4">
           <div className="flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950">
             <MapPinOff className="mt-0.5 h-6 w-6 shrink-0" />
-            <p className="text-base">Red Vecinal funciona en <b>El Salvador</b> y tu ubicación aparece fuera del país. Si estás en El Salvador, buscá tu colonia por nombre.</p>
+            <p className="text-base">Red Vecinal funciona en <b>El Salvador</b> y tu ubicación aparece fuera del país. Si estás en El Salvador, buscá tu vecindario por nombre.</p>
           </div>
           <p className="text-base text-stone-700">¿Conocés un negocio de ahí que debería estar? Recomendalo y lo visitamos.</p>
           <RecomendarNegocio />
@@ -73,7 +73,7 @@ export function useUsarMiUbicacion() {
       )}
       {hoja?.tipo === 'colonia' && (
         <div className="space-y-3">
-          <p className="text-base text-stone-600">Te ubicamos. ¿Cuál de estas es tu colonia?</p>
+          <p className="text-base text-stone-600">Te ubicamos. ¿Cuál de estos es tu vecindario?</p>
           <div className="space-y-2">
             {(hoja.opciones ?? []).slice(0, 6).map((c) => (
               <button key={c.id} type="button" onClick={async () => { await cargarColonias([c.id]); setHoja((h) => ({ ...h, tipo: 'pregunta', colonia_id: c.id })) }}

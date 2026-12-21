@@ -244,13 +244,13 @@ function Censistas() {
   )
   return (
     <div className="space-y-3">
-      <p className="text-sm text-stone-600">Los censistas solo pueden registrar negocios en sus colonias. No aprueban nada ni ven pedidos.</p>
+      <p className="text-sm text-stone-600">Los censistas solo pueden registrar negocios en sus vecindarios. No aprueban nada ni ven pedidos.</p>
       <ErrorCaja error={actuales.error} onReintentar={actuales.recargar} />
       {(actuales.data ?? []).map((p) => (
         <article key={p.id} className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
           <div className="flex items-center justify-between gap-2"><p className="font-bold">{p.nombre || 'Sin nombre'}</p><button type="button" onClick={() => guardar(p.id, [])} className="flex items-center gap-1 text-xs font-semibold text-red-600"><Trash2 className="h-3.5 w-3.5" /> Quitar</button></div>
           <Chips id={p.id} />
-          <Boton tamano="sm" className="mt-2" disabled={!(editando[p.id] ?? []).length} onClick={() => guardar(p.id, editando[p.id])}>Guardar colonias</Boton>
+          <Boton tamano="sm" className="mt-2" disabled={!(editando[p.id] ?? []).length} onClick={() => guardar(p.id, editando[p.id])}>Guardar vecindarios</Boton>
         </article>
       ))}
       <section className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">

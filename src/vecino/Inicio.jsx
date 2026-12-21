@@ -126,8 +126,8 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
 
       {sinNegocios && (
         <div className="rounded-[20px] bg-maiz-100 p-4 text-amber-950">
-          <p className="text-lg font-black leading-tight">Todavía no hay negocios en {miColonia?.corto ?? 'tu colonia'}</p>
-          <p className="mt-1 text-base leading-snug">{items.length ? 'Te mostramos los más cercanos. ' : 'Red Vecinal recién está llegando a tu zona. '}¿Conocés una tienda, pupusería o tortillería de tu colonia? Recomendala abajo y la invitamos.</p>
+          <p className="text-lg font-black leading-tight">Todavía no hay negocios en {miColonia?.corto ?? 'tu vecindario'}</p>
+          <p className="mt-1 text-base leading-snug">{items.length ? 'Te mostramos los más cercanos. ' : 'Red Vecinal recién está llegando a tu zona. '}¿Conocés una tienda, pupusería o tortillería de tu vecindario? Recomendala abajo y la invitamos.</p>
         </div>
       )}
 
@@ -162,7 +162,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
       {visita ? (
         <div>
           <h2 className="mb-3 px-1 text-xl font-black">Más cerca de vos</h2>
-          {cerca.length === 0 ? <Vacio icono={Store} titulo="Todavía no hay negocios aquí" texto={`Aún no hay negocios registrados en ${coloniaPorId[visita.colonia_id]?.corto ?? 'esta colonia'}.`} /> : (
+          {cerca.length === 0 ? <Vacio icono={Store} titulo="Todavía no hay negocios aquí" texto={`Aún no hay negocios registrados en ${coloniaPorId[visita.colonia_id]?.corto ?? 'este vecindario'}.`} /> : (
             <div className="space-y-2.5">
               {cerca.map(({ c, m }) => (
                 <FilaNegocio key={c.id} comercio={c} detalle={subDe(taxonomia, c)?.nombre} onClick={() => abrir(c)}
@@ -184,9 +184,9 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
             </div>
           )}
           <div>
-            <h2 className="mb-3 px-1 text-xl font-black">{respaldo ? 'Las más cercanas a tu colonia' : 'Abiertas cerca de vos'}</h2>
+            <h2 className="mb-3 px-1 text-xl font-black">{respaldo ? 'Las más cercanas a tu vecindario' : 'Abiertas cerca de vos'}</h2>
             {abiertasCerca.length === 0 ? (
-              <Vacio icono={Store} titulo="Todavía no hay tiendas cerca" texto="Recomendanos una de tu colonia y la invitamos a Red Vecinal." />
+              <Vacio icono={Store} titulo="Todavía no hay tiendas cerca" texto="Recomendanos una de tu vecindario y la invitamos a Red Vecinal." />
             ) : (
               <div className="space-y-2.5">{abiertasCerca.map((c) => <FilaNegocio key={c.id} comercio={c} detalle={detalleDe(c)} onClick={() => abrir(c)} />)}</div>
             )}
@@ -197,7 +197,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
 
       <AvisosColonia />
       <div className="rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-200">
-        <Interruptor id="vecinas-inicio" activo={verVecinas} onChange={setVerVecinas} etiqueta={<span className="text-base font-semibold">Mostrar también colonias vecinas</span>} />
+        <Interruptor id="vecinas-inicio" activo={verVecinas} onChange={setVerVecinas} etiqueta={<span className="text-base font-semibold">Mostrar también vecindarios cercanos</span>} />
       </div>
       <RecomendarNegocio />
       {comercioAbierto && <HojaTienda comercio={comercioAbierto} catalogo={catalogo} ranking={ranking} cercanas={cercanas} onAgregar={intentar} abrirCarrito={abrirCarrito} onCerrar={() => setAbiertoId(null)} />}

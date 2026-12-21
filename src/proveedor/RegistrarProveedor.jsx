@@ -74,7 +74,7 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
           <textarea className={cx(inputClase, 'min-h-[60px]')} value={f.productos} onChange={set('productos')} maxLength={500} placeholder="Agua en bolsa, gaseosas 2.5 L, jugos…" />
         </Campo>
         <div>
-          <span className="mb-1 block text-sm font-semibold text-stone-700">Colonias que atendés</span>
+          <span className="mb-1 block text-sm font-semibold text-stone-700">Vecindarios que atendés</span>
           <div className="grid grid-cols-2 gap-2">
             {colonias.map((c) => <button key={c.id} type="button" onClick={() => alternar(cols, setCols, c.id)} className={cx('rounded-xl border-2 px-2 py-2 text-xs font-semibold', cols.includes(c.id) ? 'border-vecinal-600 bg-vecinal-50' : 'border-stone-200')}>{c.nombre}</button>)}
           </div>

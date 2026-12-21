@@ -46,7 +46,7 @@ export function CajaFrase({ placeholder = '¿Qué necesitás? Ej: frijoles, caf�
   )
 }
 
-/** Tiendas de comida activas de mi colonia y colindantes. */
+/** Tiendas de comida activas de mi vecindario y colindantes. */
 export function useTiendasCercanas(catalogo) {
   const { anillo, coloniaPorId, zona: ubicacion } = useApp()
   return useMemo(() => {
@@ -196,7 +196,7 @@ export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas
             ))}
           </div>
         )}
-        {!soloComercio && <p className="flex items-center gap-1.5 text-xs text-stone-500"><Store className="h-3.5 w-3.5" /> Se pregunta a {destinos.length} tienda{destinos.length === 1 ? '' : 's'} de tu colonia y colindantes.</p>}
+        {!soloComercio && <p className="flex items-center gap-1.5 text-xs text-stone-500"><Store className="h-3.5 w-3.5" /> Se pregunta a {destinos.length} tienda{destinos.length === 1 ? '' : 's'} de tu vecindario y colindantes.</p>}
       </div>
     </Hoja>
   )

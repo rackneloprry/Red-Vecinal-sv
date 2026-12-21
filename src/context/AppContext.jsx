@@ -60,7 +60,7 @@ export function AppProvider({ children }) {
       try {
         const [{ data: { session } }, cols, cats, subs] = await Promise.all([
           supabase.auth.getSession(),
-          // Solo las colonias con negocios en la Red; las demás del país se buscan cuando hacen falta
+          // Solo los vecindarios con negocios en la Red; las demás del país se buscan cuando hacen falta
           q(supabase.from('colonias').select(SELECT_COLONIA).eq('servicio', true).order('orden')),
           q(supabase.from('categorias').select('*').eq('activa', true).order('orden')),
           q(supabase.from('subcategorias').select('*').eq('activa', true).order('orden')),

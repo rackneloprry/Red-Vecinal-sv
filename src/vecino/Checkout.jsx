@@ -41,10 +41,10 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
     })
     .filter(Boolean)
 
-  // El envío se cobra desde la casa del vecino aunque esté mirando otra colonia
+  // El envío se cobra desde la casa del vecino aunque esté mirando otro vecindario
   const origen = (ubicacion ?? zona)?.colonia_id
   const a = comercio ? anilloDesde(origen, comercio.colonia_id) : 'inter'
-  // De visita en otra colonia, lo normal es pasar a traerlo
+  // De visita en otro vecindario, lo normal es pasar a traerlo
   const [tipo, setTipo] = useState(comercio?.acepta_domicilio && !(visita && comercio?.acepta_retiro) ? 'domicilio' : 'retiro')
   const faltaDireccion = tipo === 'domicilio' && !direccionCompleta(ubicacion)
   const fueraDeHorario = comercio && ['cerrado', 'agotado'].includes(comercio.estado_tienda)
@@ -74,7 +74,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
   const etaR = comercio ? etaRecoger(comercio) : 0
   const etaD = etaR + (MIN_REPARTO[a] ?? MIN_REPARTO.inter)
 
-  // Barra de progreso hacia envío gratis (solo si el candado lo permite para esta colonia)
+  // Barra de progreso hacia envío gratis (solo si el candado lo permite para este vecindario)
   const minimo = comercio?.envio_gratis_minimo != null ? Number(comercio.envio_gratis_minimo) : null
   const candadoBloquea = comercio?.envio_gratis_solo_local && a !== 'local'
   const faltaParaGratis = tipo === 'domicilio' && minimo && !envio.gratis && !candadoBloquea ? +(minimo - subtotal).toFixed(2) : 0
@@ -183,7 +183,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
           </div>
         )}
         {tipo === 'domicilio' && candadoBloquea && (minimo || comercio.envio_gratis_siempre || hayComboGratis) && (
-          <p className="text-xs text-stone-500">El envío gratis de este negocio aplica solo dentro de su colonia.</p>
+          <p className="text-xs text-stone-500">El envío gratis de este negocio aplica solo dentro de su vecindario.</p>
         )}
 
         <div>

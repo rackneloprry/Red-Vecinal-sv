@@ -232,7 +232,7 @@ function DetalleLista({ lista, catalogo, cercanas, miTienda, elegirMiTienda, onI
         <div className="mt-2"><CajaFrase compacto valor={frase} onCambio={setFrase} onEnviar={agregar} boton="Agregar" placeholder="Agregar: leche, 2 panes…" /></div>
       </section>
 
-      {items.length > 0 && cercanas.length === 0 && <Vacio icono={Store} titulo="No hay tiendas cerca todavía" texto="Cuando se registren tiendas en tu colonia, aquí vas a ver cuánto te sale tu lista en cada una." />}
+      {items.length > 0 && cercanas.length === 0 && <Vacio icono={Store} titulo="No hay tiendas cerca todavía" texto="Cuando se registren tiendas en tu vecindario, aquí vas a ver cuánto te sale tu lista en cada una." />}
 
       {items.length > 0 && cercanas.length > 0 && (
         <>

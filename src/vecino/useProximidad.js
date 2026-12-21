@@ -1,8 +1,8 @@
 /**
  * Regla "Consumo Local Primero":
- * 1) por defecto solo su colonia (y las que están a menos de 1.5 km, mismo envío de $0.35);
- * 2) si no hay resultados (o activa "Ver colonias vecinas"), se agregan las colonias
- *    aledañas o a menos de 4 km, ordenadas misma zona (1ª y 2ª Etapa juntas) → otra colonia, y etiquetadas.
+ * 1) por defecto solo su vecindario (y las que están a menos de 1.5 km, mismo envío de $0.35);
+ * 2) si no hay resultados (o activa "Ver vecindarios cercanos"), se agregan los vecindarios
+ *    aledañas o a menos de 4 km, ordenadas misma zona (1ª y 2ª Etapa juntas) → otro vecindario, y etiquetadas.
  */
 import { useMemo } from 'react'
 import { useApp } from '../context/AppContext.jsx'

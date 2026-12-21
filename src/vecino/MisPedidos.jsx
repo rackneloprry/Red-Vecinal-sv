@@ -253,7 +253,7 @@ export default function MisPedidos() {
           <>
             <ErrorCaja error={pedidos.error} onReintentar={pedidos.recargar} />
             {pedidos.cargando && !pedidos.data ? <Cargando /> : (pedidos.data ?? []).length === 0
-              ? <Vacio icono={Receipt} titulo="Todavía no has pedido nada" accion={<Link to="/" className="font-semibold text-vecinal-700 underline">Ver negocios de mi colonia</Link>} />
+              ? <Vacio icono={Receipt} titulo="Todavía no has pedido nada" accion={<Link to="/" className="font-semibold text-vecinal-700 underline">Ver negocios de mi vecindario</Link>} />
               : (
                 <>
                   {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: null })} />)}

@@ -94,7 +94,7 @@ export default function GarajeTab({ busqueda }) {
       <div className="flex items-end justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold text-stone-900">Venta de Garaje</h1>
-          <p className="text-sm text-stone-500">Entre vecinos verificados de tu colonia.</p>
+          <p className="text-sm text-stone-500">Entre vecinos verificados de tu vecindario.</p>
         </div>
         <Boton tamano="sm" onClick={abrirPublicar}><Plus className="h-4 w-4" /> Publicar</Boton>
       </div>
@@ -107,7 +107,7 @@ export default function GarajeTab({ busqueda }) {
           <AvisoRespaldo visible={respaldo} que="artículos publicados" />
           <ErrorCaja error={arts.error} onReintentar={arts.recargar} />
           {arts.cargando && !arts.data ? <Cargando /> : items.length === 0 ? (
-            <Vacio icono={Tag} titulo="Nada publicado aquí todavía" texto="¡Sé el primero en publicar algo en tu colonia!" accion={<Boton onClick={abrirPublicar}><Plus className="h-4 w-4" /> Publicar artículo</Boton>} />
+            <Vacio icono={Tag} titulo="Nada publicado aquí todavía" texto="¡Sé el primero en publicar algo en tu vecindario!" accion={<Boton onClick={abrirPublicar}><Plus className="h-4 w-4" /> Publicar artículo</Boton>} />
           ) : (
             <div className="grid grid-cols-2 gap-3">
               {items.map((a) => (

@@ -109,7 +109,7 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-
 
 const TONOS = { local: 'bg-vecinal-50 text-vecinal-800 ring-vecinal-200', inter: 'bg-amber-50 text-amber-800 ring-amber-200' }
 
-/** "Local • Envío: 35 centavos" / "En El Cenizal • Envío a otra colonia: 75 centavos" */
+/** "Local • Envío: 35 centavos" / "En El Cenizal • Envío a otro vecindario: 75 centavos" */
 export function EtiquetaProximidad({ anillo, coloniaId, conEnvio = true, className, comercio }) {
   const { coloniaPorId, zona: ubicacion } = useApp()
   const dist = comercio ? textoDistancia(metrosEntre(ubicacion, comercio)) : null
@@ -118,7 +118,7 @@ export function EtiquetaProximidad({ anillo, coloniaId, conEnvio = true, classNa
   const otraEtapa = anillo === 'local' && coloniaId && ubicacion?.colonia_id && coloniaId !== ubicacion.colonia_id
   let texto
   if (anillo === 'local') texto = `${otraEtapa ? `En ${col?.etiqueta ?? 'tu zona'}` : 'Local'}${dist ? ` • ${dist}` : ''}${conEnvio ? ` • Envío: ${centavos(TARIFAS.local)}` : ''}`
-  else texto = `En ${col?.corto ?? 'colonia vecina'}${dist ? ` • ${dist}` : ''}${conEnvio ? ` • Envío a otra colonia: ${centavos(TARIFAS.inter)}` : ''}`
+  else texto = `En ${col?.corto ?? 'vecindario cercano'}${dist ? ` • ${dist}` : ''}${conEnvio ? ` • Envío a otro vecindario: ${centavos(TARIFAS.inter)}` : ''}`
   return (
     <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', TONOS[anillo], className)}>
       <MapPin className="h-3 w-3" />{texto}

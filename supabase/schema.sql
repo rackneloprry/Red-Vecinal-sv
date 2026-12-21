@@ -2047,7 +2047,7 @@ declare
   v_item  jsonb;
   v_orden int := 0;
 begin
-  if not public.es_censista(v_col) then raise exception 'No tenés asignada esta colonia para censar'; end if;
+  if not public.es_censista(v_col) then raise exception 'No tenés asignado este vecindario para censar'; end if;
   if char_length(trim(coalesce(payload ->> 'nombre', ''))) < 3 then raise exception 'Falta el nombre del negocio'; end if;
   if char_length(trim(coalesce(payload ->> 'direccion', ''))) < 3 then raise exception 'Falta la dirección'; end if;
   if char_length(regexp_replace(coalesce(payload ->> 'telefono', ''), '[^0-9]', '', 'g')) < 8 then raise exception 'Falta el teléfono del negocio'; end if;
@@ -3420,7 +3420,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.tipo_entrega = 'domicilio'
      and coalesce(metros_entre_colonias(new.colonia_id, (select colonia_id from comercios where id = new.comercio_id)), 0) > 5000 then
-    raise exception 'Este negocio no hace envíos hasta tu colonia. Podés pasar a traerlo.';
+    raise exception 'Este negocio no hace envíos hasta tu vecindario. Podés pasar a traerlo.';
   end if;
   return new;
 end $$;
@@ -3499,12 +3499,12 @@ declare
   v_col public.colonias;
   v_d public.distritos;
 begin
-  if v_uid is null then raise exception 'Necesitás una sesión para agregar tu colonia'; end if;
-  if char_length(v_nombre) < 3 then raise exception 'Escribí el nombre de tu colonia'; end if;
+  if v_uid is null then raise exception 'Necesitás una sesión para agregar tu vecindario'; end if;
+  if char_length(v_nombre) < 3 then raise exception 'Escribí el nombre de tu residencial, colonia o barrio'; end if;
   select * into v_d from distritos where id = p_distrito;
   if not found then raise exception 'Elegí el distrito o municipio'; end if;
   if (select count(*) from colonias where creada_por = v_uid and created_at > now() - interval '1 day') >= 5 then
-    raise exception 'Ya agregaste varias colonias hoy. Probá mañana.';
+    raise exception 'Ya agregaste varios vecindarios hoy. Probá mañana.';
   end if;
   -- Si ya existe con el mismo nombre en ese distrito, se usa esa
   select * into v_col from colonias where distrito_id = p_distrito and normalizar_busqueda(nombre) = normalizar_busqueda(v_nombre) limit 1;

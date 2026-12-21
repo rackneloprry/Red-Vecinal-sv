@@ -1,6 +1,6 @@
 /**
  * Vista principal del vecino: encabezado con dirección, búsqueda, interruptor
- * de colonias vecinas, 4 pestañas, carrito flotante y acceso a "Mis pedidos".
+ * de vecindarios cercanos, 4 pestañas, carrito flotante y acceso a "Mis pedidos".
  */
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -127,9 +127,9 @@ export default function VecinoApp() {
             </>
           ) : (
             <>
-              <button type="button" onClick={() => setEditando(true)} className="flex w-full items-center gap-2 text-left" aria-label="Cambiar mi colonia o dirección">
+              <button type="button" onClick={() => setEditando(true)} className="flex w-full items-center gap-2 text-left" aria-label="Cambiar mi vecindario o dirección">
                 <MapPin className="h-5 w-5 shrink-0" />
-                <span className="min-w-0 flex-1 text-base font-semibold leading-tight">Tu colonia: <b className="font-black">{casa?.corto}</b></span>
+                <span className="min-w-0 flex-1 text-base font-semibold leading-tight">Tu vecindario: <b className="font-black">{casa?.corto}</b></span>
                 <span className="text-sm font-extrabold underline underline-offset-2">Cambiar</span>
               </button>
               <button type="button" onClick={mi.ubicar} disabled={mi.cargando} className="mt-2.5 inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white/15 px-3.5 text-[15px] font-extrabold">
@@ -227,8 +227,8 @@ export function AvisoRespaldo({ visible, que = 'resultados' }) {
     <div className="mb-3 flex gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
       <Info className="mt-0.5 h-4 w-4 shrink-0" />
       <div>
-        <p>Todavía no hay {que} en <b>{coloniaPorId[ubicacion?.colonia_id]?.corto}</b>. Te mostramos <b>colonias vecinas</b>.</p>
-        <button type="button" onClick={() => setVerVecinas(true)} className="mt-1 text-xs font-semibold underline underline-offset-2">Ver siempre colonias vecinas</button>
+        <p>Todavía no hay {que} en <b>{coloniaPorId[ubicacion?.colonia_id]?.corto}</b>. Te mostramos <b>vecindarios cercanos</b>.</p>
+        <button type="button" onClick={() => setVerVecinas(true)} className="mt-1 text-xs font-semibold underline underline-offset-2">Ver siempre vecindarios cercanos</button>
       </div>
     </div>
   )

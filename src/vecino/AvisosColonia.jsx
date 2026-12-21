@@ -1,5 +1,5 @@
 /**
- * Avisos de la colonia (anunciantes aprobados): perifoneo, promociones, eventos.
+ * Avisos del vecindario (anunciantes aprobados): perifoneo, promociones, eventos.
  * Solo aparecen si el coordinador activó el módulo (lo filtra la base de datos).
  * Máximo 2 a la vez, se pueden cerrar y vencen solos.
  */

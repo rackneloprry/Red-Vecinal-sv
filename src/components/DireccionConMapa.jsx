@@ -28,7 +28,7 @@ export default function DireccionConMapa({ etiqueta = 'Dirección', texto, onTex
     try {
       const r = await buscarDireccion(texto, coloniaPorId[coloniaId])
       if (!r) setMensaje({ ok: false, t: 'No la encontramos. Tocá el lugar en el mapa.' })
-      else { onPunto({ lat: r.lat, lng: r.lng }); setMensaje({ ok: r.exacta, t: r.exacta ? 'Encontrada. Ajustá el pin si hace falta.' : 'Solo encontramos la colonia: acercá el pin al lugar exacto.' }) }
+      else { onPunto({ lat: r.lat, lng: r.lng }); setMensaje({ ok: r.exacta, t: r.exacta ? 'Encontrada. Ajustá el pin si hace falta.' : 'Solo encontramos el vecindario: acercá el pin al lugar exacto.' }) }
     } catch (e) { setMensaje({ ok: false, t: e.message }) } finally { setBuscando(null) }
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps

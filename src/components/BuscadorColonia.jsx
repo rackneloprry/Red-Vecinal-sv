@@ -2,8 +2,8 @@
  * Buscador de colonias de todo El Salvador.
  *  - Escribís "10 de oct" o "la cima san marcos" y salen las que coinciden, con su distrito.
  *  - Sin escribir nada: sugerencias por la zona aproximada de la conexión (sin pedir permiso)
- *    y las colonias que ya tienen negocios en la Red.
- *  - "No aparece mi colonia": el vecino la agrega con su distrito.
+ *    y los vecindarios que ya tienen negocios en la Red.
+ *  - "No aparece mi vecindario": el vecino la agrega con su distrito.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, MapPin, Plus, Loader2, ChevronRight, Store, ArrowLeft } from 'lucide-react'
@@ -55,7 +55,7 @@ function FilaColonia({ c, onClick }) {
   )
 }
 
-export default function BuscadorColonia({ onElegir, punto = null, placeholder = 'Escribí tu colonia o residencial', autoFocus = false, conSugerencias = true }) {
+export default function BuscadorColonia({ onElegir, punto = null, placeholder = 'Escribí tu residencial, colonia o barrio', autoFocus = false, conSugerencias = true }) {
   const { colonias, sesion, avisar } = useApp()
   const distritos = useDistritos()
   const [texto, setTexto] = useState('')
@@ -106,7 +106,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
     setEligiendo(false)
     if (error) { avisar(error.message, 'error'); return }
     const d = distritos.find((x) => x.id === data.distrito_id)
-    avisar('Agregamos tu colonia')
+    avisar('Agregamos tu vecindario')
     elegir({ ...data, distrito: d?.nombre, departamento: d?.departamento })
   }
 
@@ -118,8 +118,8 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
       <div className="space-y-3">
         <button type="button" onClick={() => setAgregar(null)} className="flex items-center gap-1 text-sm font-bold text-vecinal-700"><ArrowLeft className="h-4 w-4" /> Volver a buscar</button>
         <label className="block">
-          <span className="mb-1 block text-base font-bold text-stone-800">Nombre de tu colonia</span>
-          <input className={cx(inputClase, 'text-lg')} maxLength={80} value={agregar.nombre} onChange={(e) => setAgregar((a) => ({ ...a, nombre: e.target.value }))} placeholder="Ej. Colonia Las Margaritas" />
+          <span className="mb-1 block text-base font-bold text-stone-800">Nombre de tu residencial, colonia o barrio</span>
+          <input className={cx(inputClase, 'text-lg')} maxLength={80} value={agregar.nombre} onChange={(e) => setAgregar((a) => ({ ...a, nombre: e.target.value }))} placeholder="Ej. Residencial Las Margaritas" />
         </label>
         <div>
           <span className="mb-1 block text-base font-bold text-stone-800">¿En qué municipio o distrito?</span>
@@ -141,7 +141,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
             </>
           )}
         </div>
-        <Boton tamano="lg" className="w-full" disabled={agregar.nombre.trim().length < 3 || !agregar.distrito_id} cargando={eligiendo} onClick={guardarNueva}>Usar esta colonia</Boton>
+        <Boton tamano="lg" className="w-full" disabled={agregar.nombre.trim().length < 3 || !agregar.distrito_id} cargando={eligiendo} onClick={guardarNueva}>Usar este vecindario</Boton>
       </div>
     )
   }
@@ -150,11 +150,11 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
     return (
       <div className="space-y-2.5">
         <button type="button" onClick={() => setDistrito(null)} className="flex items-center gap-1 text-sm font-bold text-vecinal-700"><ArrowLeft className="h-4 w-4" /> Volver</button>
-        <p className="text-lg font-black">Colonias de {distrito.nombre}</p>
+        <p className="text-lg font-black">Vecindarios de {distrito.nombre}</p>
         {!distrito.colonias ? <p className="flex items-center gap-2 py-4 text-stone-500"><Loader2 className="h-5 w-5 animate-spin" /> Buscando…</p> : (
           <>
             {distrito.colonias.map((c) => <FilaColonia key={c.id} c={c} onClick={() => elegir(c)} />)}
-            <button type="button" onClick={() => setAgregar({ nombre: '', distrito_id: distrito.id })} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 text-base font-bold text-stone-700"><Plus className="h-5 w-5" /> No aparece mi colonia</button>
+            <button type="button" onClick={() => setAgregar({ nombre: '', distrito_id: distrito.id })} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 text-base font-bold text-stone-700"><Plus className="h-5 w-5" /> No aparece mi vecindario</button>
           </>
         )}
       </div>
@@ -166,7 +166,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
     <div className="space-y-3">
       <label className="flex items-center gap-2.5 rounded-2xl border-2 border-stone-300 bg-white px-3.5 focus-within:border-vecinal-600">
         {buscando ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-stone-400" /> : <Search className="h-5 w-5 shrink-0 text-stone-500" />}
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus={autoFocus} aria-label="Buscar colonia" enterKeyHint="search"
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus={autoFocus} aria-label="Buscar vecindario" enterKeyHint="search"
           placeholder={placeholder} className="h-14 min-w-0 flex-1 border-0 bg-transparent text-lg text-stone-900 outline-none placeholder:text-stone-400" />
       </label>
 
@@ -175,7 +175,7 @@ export default function BuscadorColonia({ onElegir, punto = null, placeholder = 
           {resultados.map((c) => <FilaColonia key={c.id} c={c} onClick={() => elegir(c)} />)}
           {resultados.length === 0 && !buscando && <p className="px-1 text-base text-stone-600">No encontramos “{texto.trim()}”.</p>}
           <button type="button" onClick={() => setAgregar({ nombre: texto.trim(), distrito_id: null })} disabled={eligiendo}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 text-base font-bold text-stone-700"><Plus className="h-5 w-5" /> No aparece mi colonia</button>
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 text-base font-bold text-stone-700"><Plus className="h-5 w-5" /> No aparece mi vecindario</button>
         </div>
       )}
 

@@ -5,7 +5,7 @@
  */
 
 // Solo dos tarifas: misma zona $0.35 (la 1ª y 2ª Etapa de la 10 de Octubre son una
-// sola zona, unidas por el túnel) y otra colonia $0.75.
+// sola zona, unidas por el túnel) y otro vecindario $0.75.
 export const TARIFAS = { local: 0.35, inter: 0.75 }
 export const MIN_REPARTO = { local: 8, inter: 15 }
 export const AJUSTE_FILA = { normal: 0, fila: 10, lleno: 20 }

@@ -83,7 +83,7 @@ export default function RepartidorApp() {
   const mias = (cola.data ?? []).filter((p) => p.repartidor_id === uid)
   const lista = vista === 'disponibles' ? disponibles : mias
 
-  // Agrupar por colonia + pasaje para optimizar recorridos
+  // Agrupar por vecindario + pasaje para optimizar recorridos
   const grupos = useMemo(() => {
     const m = new Map()
     for (const p of lista) {

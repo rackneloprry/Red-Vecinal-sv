@@ -44,7 +44,7 @@ export default function Ajustes({ comercio, onActualizar }) {
         {comercio.categoria === 'comida' && <Campo etiqueta="Horario de preventa"><input className={inputClase} value={f.preventa_horario ?? ''} onChange={set('preventa_horario')} maxLength={40} placeholder="11:00 AM - 12:30 PM" /></Campo>}
       </Seccion>
       <Seccion titulo="Tiempo de espera (ETA honesta)">
-        <p className="text-xs text-stone-500">ETA retiro = tiempo base + (pedidos en cola × minutos por pedido) + ajuste de fila. Domicilio suma 8 / 12 / 18 min según la colonia.</p>
+        <p className="text-xs text-stone-500">ETA retiro = tiempo base + (pedidos en cola × minutos por pedido) + ajuste de fila. Domicilio suma 8 / 12 / 18 min según el vecindario.</p>
         <div className="grid grid-cols-2 gap-2">
           <Campo etiqueta="Tiempo base (min)"><input className={inputClase} type="number" min="0" inputMode="numeric" value={f.tiempo_base_min} onChange={set('tiempo_base_min')} /></Campo>
           <Campo etiqueta="Min. por pedido en cola"><input className={inputClase} type="number" min="0" step="0.5" inputMode="decimal" value={f.min_por_pedido} onChange={set('min_por_pedido')} /></Campo>
@@ -59,8 +59,8 @@ export default function Ajustes({ comercio, onActualizar }) {
         <Interruptor id="siempre" activo={f.envio_gratis_siempre} onChange={set('envio_gratis_siempre')} etiqueta="Envío gratis siempre" />
         <Campo etiqueta="Envío gratis desde (USD)" ayuda="Dejalo vacío para no usar mínimo."><input className={inputClase} inputMode="decimal" value={f.envio_gratis_minimo} onChange={set('envio_gratis_minimo')} placeholder="Ej. 5.00" /></Campo>
         <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-          <Interruptor id="candado" activo={f.envio_gratis_solo_local} onChange={set('envio_gratis_solo_local')} etiqueta={<span className="flex items-center gap-1 font-semibold"><Lock className="h-4 w-4" /> Envío gratis solo en mi colonia</span>} />
-          <p className="mt-1 text-xs text-amber-900">Recomendado: protege tu margen. A otra colonia el envío es de $0.75 y lo paga el vecino.</p>
+          <Interruptor id="candado" activo={f.envio_gratis_solo_local} onChange={set('envio_gratis_solo_local')} etiqueta={<span className="flex items-center gap-1 font-semibold"><Lock className="h-4 w-4" /> Envío gratis solo en mi vecindario</span>} />
+          <p className="mt-1 text-xs text-amber-900">Recomendado: protege tu margen. A otro vecindario el envío es de $0.75 y lo paga el vecino.</p>
         </div>
         <p className="text-xs text-stone-500">Cuando el envío es gratis, la tarifa del repartidor la asumís vos y aparece en tus estadísticas como subsidio.</p>
       </Seccion>

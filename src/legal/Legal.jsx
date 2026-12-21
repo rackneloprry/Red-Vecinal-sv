@@ -34,7 +34,7 @@ const L = ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}<
 export function Privacidad() {
   return (
     <Pagina titulo="Política de Privacidad">
-      <p>Red Vecinal es una aplicación que conecta a vecinos, comercios, repartidores, vendedores ambulantes y proveedores de colonias de San Marcos, San Salvador, El Salvador. Aquí explicamos qué datos guardamos, para qué y qué podés hacer con ellos.</p>
+      <p>Red Vecinal es una aplicación que conecta a vecinos, comercios, repartidores, vendedores ambulantes y proveedores de vecindarios de El Salvador. Aquí explicamos qué datos guardamos, para qué y qué podés hacer con ellos.</p>
 
       <H>Qué datos guardamos</H>
       <L>
@@ -59,7 +59,7 @@ export function Privacidad() {
       <p>Las fotos del DUI y la selfie se guardan en un espacio privado que solo puede abrir el coordinador. Después de revisarlas, se borran y el número completo de DUI se elimina; solo guardamos una huella cifrada del número para detectar si se usa en varias cuentas, y los últimos dígitos.</p>
 
       <H>Con quién se comparten</H>
-      <p>Usamos servicios de terceros que procesan los datos por cuenta nuestra: Supabase (base de datos y acceso), Vercel (alojamiento de la página), Google (inicio de sesión, si lo elegís), OpenStreetMap/Nominatim (mapas y búsqueda de direcciones; la lista de colonias de El Salvador viene de © colaboradores de OpenStreetMap, con licencia ODbL) y Resend (correos de confirmación). Solo compartiremos datos con autoridades si la ley lo exige.</p>
+      <p>Usamos servicios de terceros que procesan los datos por cuenta nuestra: Supabase (base de datos y acceso), Vercel (alojamiento de la página), Google (inicio de sesión, si lo elegís), OpenStreetMap/Nominatim (mapas y búsqueda de direcciones; la lista de vecindarios de El Salvador viene de © colaboradores de OpenStreetMap, con licencia ODbL) y Resend (correos de confirmación). Solo compartiremos datos con autoridades si la ley lo exige.</p>
 
       <H>Uso de datos de Google</H>
       <p>El uso que Red Vecinal hace de la información recibida de las API de Google se ajusta a la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de uso limitado. Solo usamos tu nombre, correo y foto para crear e identificar tu cuenta.</p>

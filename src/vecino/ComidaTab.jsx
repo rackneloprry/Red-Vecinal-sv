@@ -46,7 +46,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking, subInicial }) {
       <Interruptor id="gratis" activo={soloGratis} onChange={setSoloGratis} etiqueta={<span className="flex items-center gap-1"><Gift className="h-4 w-4 text-fuchsia-600" /> Solo con envío gratis</span>} />
       <AvisoRespaldo visible={respaldo} que="negocios de esta categoría" />
       {ordenados.length === 0 ? (
-        <Vacio icono={UtensilsCrossed} titulo="Todavía no hay negocios aquí" texto="Activá “Ver colonias vecinas” o invitá a tu tortillería favorita a registrarse en Red Vecinal." />
+        <Vacio icono={UtensilsCrossed} titulo="Todavía no hay negocios aquí" texto="Activá “Ver vecindarios cercanos” o invitá a tu tortillería favorita a registrarse en Red Vecinal." />
       ) : (
         <div className="space-y-3">{ordenados.map((c) => <TarjetaComercio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} ranking={ranking} cercanas={cercanas} onAgregar={intentar} />)}</div>
       )}

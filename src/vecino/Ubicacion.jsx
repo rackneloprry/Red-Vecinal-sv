@@ -50,14 +50,14 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
     try {
       const p = await miUbicacion()
       if (!dentroDeElSalvador(p.lat, p.lng)) {
-        setMensaje({ tipo: 'aviso', texto: 'Tu ubicación aparece fuera de El Salvador. Buscá tu colonia por nombre.' })
+        setMensaje({ tipo: 'aviso', texto: 'Tu ubicación aparece fuera de El Salvador. Buscá tu vecindario por nombre.' })
         return
       }
       setPunto({ lat: p.lat, lng: p.lng })
       const { data: cerca } = await supabase.rpc('colonias_cerca', { p_lat: p.lat, p_lng: p.lng, p_limite: 1 })
       if (cerca?.[0] && Number(cerca[0].metros) <= 700 && paso === 1) {
         await cargarColonias([cerca[0].id]); elegirColonia(cerca[0].id); setPaso(2)
-      } else if (paso === 1) setMensaje({ tipo: 'ok', texto: 'Te ubicamos en el mapa. Ahora buscá tu colonia por nombre.' })
+      } else if (paso === 1) setMensaje({ tipo: 'ok', texto: 'Te ubicamos en el mapa. Ahora buscá tu vecindario por nombre.' })
     } catch (e) { setMensaje({ tipo: 'aviso', texto: e.message }) } finally { setBuscando(null) }
   }
 
@@ -104,7 +104,7 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
       <p className="text-xs font-bold uppercase tracking-wide text-stone-400">Paso 2 de 2 · Solo lo que falta</p>
       <div className="flex items-center gap-2 rounded-2xl bg-vecinal-50 p-3 ring-1 ring-vecinal-200">
         <MapPin className="h-5 w-5 shrink-0 text-vecinal-700" />
-        <div className="min-w-0 flex-1"><p className="text-[11px] font-bold uppercase text-vecinal-700">Tu colonia</p><p className="font-bold text-vecinal-950">{colonia?.nombre}</p></div>
+        <div className="min-w-0 flex-1"><p className="text-[11px] font-bold uppercase text-vecinal-700">Tu vecindario</p><p className="font-bold text-vecinal-950">{colonia?.nombre}</p></div>
         <button type="button" onClick={() => setPaso(1)} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Pencil className="h-3.5 w-3.5" /> Cambiar</button>
       </div>
 
@@ -173,7 +173,7 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
 
 /**
  * Bienvenida (solo la primera vez en este teléfono): qué es la app, una sola pregunta
- * "¿En qué colonia vivís?" y listo. Pasaje y casa se piden hasta el primer envío.
+ * "¿En qué vecindario vivís?" y listo. Pasaje y casa se piden hasta el primer envío.
  */
 export default function Bienvenida() {
   const { setUbicacion, cargarColonias } = useApp()
@@ -199,12 +199,12 @@ export default function Bienvenida() {
         </div>
 
         <section className="px-5 pt-5">
-          <h1 className="text-[31px] font-black leading-tight text-vecinal-900">Pedí a las tiendas de tu colonia</h1>
+          <h1 className="text-[31px] font-black leading-tight text-vecinal-900">Pedí a las tiendas de tu vecindario</h1>
           <p className="mt-2 text-lg leading-snug text-stone-700">Tortillas, pupusas, pan y lo de la tienda. Te lo llevan por <b className="text-stone-900">35 centavos</b> o pasás a traerlo.</p>
         </section>
 
         <section className="mx-4 mt-5 rounded-3xl bg-white p-4 pt-5 shadow-[0_2px_4px_rgba(6,78,59,.06),0_10px_28px_rgba(6,78,59,.10)]">
-          <h2 className="mb-3 px-1 text-[22px] font-black">¿En qué colonia vivís?</h2>
+          <h2 className="mb-3 px-1 text-[22px] font-black">¿En qué vecindario vivís?</h2>
           <BuscadorColonia onElegir={elegir} />
           <BotonMiUbicacion className="mt-3" onClick={mi.ubicar} cargando={mi.cargando} />
         </section>
@@ -228,13 +228,13 @@ export default function Bienvenida() {
         </section>
 
         <ul className="mx-4 mt-7 space-y-2.5 rounded-[20px] bg-vecinal-50 px-4 py-4">
-          {['Elegís tu colonia una sola vez', 'Pagás en efectivo al recibir', 'Negocios de tu misma colonia'].map((t) => (
+          {['Elegís tu vecindario una sola vez', 'Pagás en efectivo al recibir', 'Negocios de tu mismo vecindario'].map((t) => (
             <li key={t} className="flex items-center gap-2.5 text-[17px] font-bold text-vecinal-900"><Check className="h-5 w-5" strokeWidth={2.6} /> {t}</li>
           ))}
         </ul>
 
         <p className="px-5 pt-7 text-center"><Link to="/cuenta?registrar=comercio" className="text-base font-extrabold text-vecinal-700 underline underline-offset-4">¿Tenés un negocio? Registralo gratis →</Link></p>
-        <p className="px-5 pt-5 text-center text-xs text-stone-500">Colonias de El Salvador: © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a></p>
+        <p className="px-5 pt-5 text-center text-xs text-stone-500">Vecindarios de El Salvador: © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a></p>
       </div>
       {mi.vista}
     </div>

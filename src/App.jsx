@@ -8,7 +8,7 @@
  *   /repartidor    Repartidor de la Red
  *   /ambulante     Vendedor ambulante
  *   /proveedor     Proveedor (solicitudes de tiendas, demanda, ofertas)
- *   /anunciante    Anunciante (avisos para las colonias)
+ *   /anunciante    Anunciante (avisos para los vecindarios)
  *   /censo         Censista: registrar negocios en persona
  *   /admin         Coordinador
  *   /privacidad    Política de Privacidad (pública)

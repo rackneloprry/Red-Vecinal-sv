@@ -135,7 +135,7 @@ export default function MostradorApp() {
         <ErrorCaja error={mios.error} onReintentar={mios.recargar} />
         {pendientes.length ? pendientes.map((c) => (
           <Vacio key={c.id} icono={Store} titulo={c.nombre} texto={c.estado_aprobacion === 'pendiente' ? 'Tu negocio está en revisión. Cuando el coordinador lo apruebe, esta pantalla se activa sola.' : 'Tu negocio está pausado. Contactá al coordinador.'} />
-        )) : <Vacio icono={Store} titulo="Todavía no tenés un negocio" texto="Registralo y empezá a recibir pedidos de tu colonia." accion={<Boton onClick={() => setRegistrar(true)}>Registrar mi negocio</Boton>} />}
+        )) : <Vacio icono={Store} titulo="Todavía no tenés un negocio" texto="Registralo y empezá a recibir pedidos de tu vecindario." accion={<Boton onClick={() => setRegistrar(true)}>Registrar mi negocio</Boton>} />}
         {registrar && <RegistrarComercio onCerrar={() => setRegistrar(false)} onListo={() => { setRegistrar(false); mios.recargar() }} />}
       </div>
     )

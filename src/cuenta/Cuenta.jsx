@@ -181,7 +181,7 @@ function Accesos() {
   return (
     <div className="space-y-3">
       {necesitaDui && <EstadoIdentidad v={identidad} onVerificar={() => setForm('dui')} />}
-      {['censista', 'admin'].includes(perfil?.rol) && perfil?.estado === 'activo' && <Fila to="/censo" icono={ClipboardList} titulo="Modo Censo" texto="Registrar negocios de la colonia en persona" color="bg-amber-600 text-white" />}
+      {['censista', 'admin'].includes(perfil?.rol) && perfil?.estado === 'activo' && <Fila to="/censo" icono={ClipboardList} titulo="Modo Censo" texto="Registrar negocios del vecindario en persona" color="bg-amber-600 text-white" />}
       {perfil?.rol === 'admin' && <Fila to="/admin" icono={ShieldCheck} titulo="Panel de Coordinador" texto="Aprobaciones, pedidos activos y compras en bloque" color="bg-stone-900 text-white" />}
       {comercios.filter((c) => c.estado_aprobacion === 'activo').length > 0 && <Fila to="/mostrador" icono={Store} titulo="Modo Mostrador" texto={comercios.map((c) => c.nombre).join(', ')} color="bg-vecinal-700 text-white" />}
       {comercios.filter((c) => c.estado_aprobacion === 'pendiente').map((c) => <Pendiente key={c.id} texto={`“${c.nombre}” está en revisión. Te avisamos al aprobarlo.`} />)}
@@ -193,7 +193,7 @@ function Accesos() {
       {rutas.filter((r) => r.estado_aprobacion !== 'activo').map((r) => <Pendiente key={r.id} texto={`Vendedor ambulante “${r.nombre}”: ${r.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausada'}.`} />)}
       {proveedores.some((p) => p.estado_aprobacion === 'activo') && <Fila to="/proveedor" icono={Truck} titulo="Modo Proveedor" texto="Solicitudes de tiendas, demanda de tu zona y ofertas" color="bg-sky-900 text-white" />}
       {proveedores.filter((p) => p.estado_aprobacion !== 'activo').map((p) => <Pendiente key={p.id} texto={`Proveedor “${p.nombre}”: ${p.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausado'}.`} />)}
-      {anunciantes.some((a) => a.estado_aprobacion === 'activo') && <Fila to="/anunciante" icono={Megaphone} titulo="Mis avisos" texto={anunciantesActivos ? 'Publicá avisos para las colonias' : 'Avisos en pausa en la Red'} color="bg-fuchsia-700 text-white" />}
+      {anunciantes.some((a) => a.estado_aprobacion === 'activo') && <Fila to="/anunciante" icono={Megaphone} titulo="Mis avisos" texto={anunciantesActivos ? 'Publicá avisos para los vecindarios' : 'Avisos en pausa en la Red'} color="bg-fuchsia-700 text-white" />}
       {anunciantes.filter((a) => a.estado_aprobacion !== 'activo').map((a) => <Pendiente key={a.id} texto={`Anunciante “${a.marca}”: ${a.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausado'}.`} />)}
 
       <h2 className="pt-3 text-sm font-bold uppercase tracking-wide text-stone-500">Sumate a la Red</h2>
@@ -203,7 +203,7 @@ function Accesos() {
         {perfil?.rol === 'cliente' && !perfil?.solicitud_rol && <Boton variante="contorno" className="justify-start" onClick={pedirRepartidor}><Bike className="h-5 w-5 text-violet-600" /> Quiero ser repartidor del barrio</Boton>}
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('ruta')}><Route className="h-5 w-5 text-sky-600" /> Soy vendedor ambulante</Boton>
         {proveedores.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('proveedor')}><Truck className="h-5 w-5 text-sky-900" /> Vendo al por mayor a tiendas</Boton>}
-        {anunciantesActivos && anunciantes.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('anunciante')}><Megaphone className="h-5 w-5 text-fuchsia-700" /> Quiero anunciar en las colonias</Boton>}
+        {anunciantesActivos && anunciantes.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('anunciante')}><Megaphone className="h-5 w-5 text-fuchsia-700" /> Quiero anunciar en los vecindarios</Boton>}
       </div>
       {form === 'comercio' && <RegistrarComercio onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
       {form === 'ruta' && <RegistrarRuta onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
