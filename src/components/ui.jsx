@@ -1,6 +1,7 @@
 /**
  * Componentes de interfaz reutilizables.
  */
+import { useBotonAtras } from '../hooks/useBotonAtras.js'
 import { useEffect, useRef, useState } from 'react'
 import { metrosEntre, textoDistancia } from '../lib/distancia.js'
 import { X, MapPin, Flame, Loader2, AlertTriangle, CheckCircle2, Camera, ImagePlus } from 'lucide-react'
@@ -80,6 +81,7 @@ export function Interruptor({ activo, onChange, etiqueta, id, claro = false, dis
 
 /** Hoja inferior estilo app nativa (modal centrado en escritorio). */
 export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-md' }) {
+  useBotonAtras(abierta, onCerrar) // "atrás" del teléfono cierra la hoja en vez de salir de la app
   useEffect(() => {
     if (!abierta) return undefined
     const onKey = (e) => e.key === 'Escape' && onCerrar?.()

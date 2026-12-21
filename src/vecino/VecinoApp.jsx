@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic, Compass } from 'lucide-react'
 import Inicio, { ATAJOS } from './Inicio.jsx'
 import { useUsarMiUbicacion, permisoUbicacion } from './MiUbicacion.jsx'
+import { useBotonAtras } from '../hooks/useBotonAtras.js'
 import { useVoz } from '../hooks/useVoz.js'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
@@ -115,6 +116,8 @@ export default function VecinoApp() {
   )
 
   const ir = (v, sub = null) => { setVista(v); setSubInicial(sub); setBusqueda(''); window.scrollTo({ top: 0 }) }
+  // En una sección (Comida, Servicios…), "atrás" del teléfono vuelve al inicio
+  useBotonAtras(vista !== 'inicio', () => ir('inicio'))
   const props = useMemo(() => ({ catalogo: catalogo.data, ranking, busqueda, abrirCarrito: () => setCheckout(true) }), [catalogo.data, ranking, busqueda])
 
   if (!ubicacion && !visita) return <Bienvenida />
