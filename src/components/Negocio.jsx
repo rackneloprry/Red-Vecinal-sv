@@ -4,7 +4,7 @@
  */
 import { Heart, Repeat } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { subDe, subsDe } from '../lib/negocio.js'
+import { subDe, subsDe, nombreRubro } from '../lib/negocio.js'
 import { CategoryIcon } from './CategoryIcon.jsx'
 import { cx } from './ui.jsx'
 
@@ -28,8 +28,8 @@ export function LogoNegocio({ comercio, tamano = 'h-12 w-12', tono = 'maiz', cla
 /** "Tienda · Agua purificada · Recargas" (la principal primero) */
 export function useNombreRubro(comercio, { todas = false } = {}) {
   const { taxonomia } = useApp()
-  if (!todas) return subDe(taxonomia, comercio)?.nombre ?? ''
-  return subsDe(taxonomia, comercio).map((s) => taxonomia.subPorSlug[s]?.nombre).filter(Boolean).join(' · ')
+  if (!todas) return nombreRubro(taxonomia, comercio)
+  return subsDe(taxonomia, comercio).map((s, i) => (i === 0 ? nombreRubro(taxonomia, comercio) : taxonomia.subPorSlug[s]?.nombre)).filter(Boolean).join(' · ')
 }
 
 export function NombreRubro({ comercio, todas = false }) {

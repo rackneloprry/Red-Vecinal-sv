@@ -62,7 +62,7 @@ function CodigoListo({ r, onOtro }) {
 function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSenal }) {
   const { coloniaPorId, avisar } = useApp()
   const [f, setF] = useState({
-    colonia_id: inicial?.colonia_id ?? coloniasPermitidas[0] ?? '', nombre: inicial?.nombre ?? '', subcategoria: 'tienda',
+    colonia_id: inicial?.colonia_id ?? coloniasPermitidas[0] ?? '', nombre: inicial?.nombre ?? '', subcategoria: 'tienda', rubro_texto: '',
     direccion: inicial?.referencia ?? '', telefono: inicial?.telefono ?? '', horario: '', descripcion: '',
     dueno_nombre: '', dui_ultimos4: '', notas: '',
   })
@@ -75,11 +75,11 @@ function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSen
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
-  const cambiarTipo = (sub) => {
-    setF((x) => ({ ...x, subcategoria: sub }))
+  const cambiarTipo = (sub, texto = '') => {
+    setF((x) => ({ ...x, subcategoria: sub ?? '', rubro_texto: texto }))
     setProductos((PRODUCTOS_SUGERIDOS[sub] ?? []).map(([nombre, precio]) => ({ nombre, precio, si: false })))
   }
-  const valido = f.colonia_id && f.nombre.trim().length >= 3 && f.direccion.trim().length >= 3 && f.telefono.replace(/\D/g, '').length >= 8
+  const valido = f.colonia_id && f.subcategoria && f.nombre.trim().length >= 3 && f.direccion.trim().length >= 3 && f.telefono.replace(/\D/g, '').length >= 8
     && f.dueno_nombre.trim().length >= 3 && /^\d{4}$/.test(f.dui_ultimos4) && duiVisto && permiso
 
   const payload = async () => {
@@ -121,7 +121,7 @@ function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSen
         </div>
       )}
       <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería La Bendición" /></Campo>
-      <SelectorRubro principal={f.subcategoria} conExtras={false} onCambio={({ principal }) => principal && cambiarTipo(principal)} />
+      <SelectorRubro principal={f.subcategoria} texto={f.rubro_texto} conExtras={false} onCambio={({ principal, texto }) => cambiarTipo(principal, texto)} />
       <DireccionConMapa etiqueta="Dirección (como la dice el dueño)" texto={f.direccion} onTexto={(v) => setF((x) => ({ ...x, direccion: v }))} punto={punto} onPunto={setPunto} coloniaId={f.colonia_id} gpsAlAbrir textoGps="Estoy en el negocio" />
       <Campo etiqueta="Teléfono del negocio"><input className={inputClase} inputMode="tel" value={f.telefono} onChange={set('telefono')} maxLength={20} placeholder="7XXX-XXXX" /></Campo>
       <div>

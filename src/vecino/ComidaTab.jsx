@@ -32,7 +32,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking, subInicial }) {
 
   const { items, respaldo } = useProximidad(base, {
     busqueda,
-    textoDe: (c) => [c.nombre, c.descripcion, ...(catalogo.porComercio[c.id] ?? []).map((p) => p.nombre)].join(' '),
+    textoDe: (c) => [c.nombre, c.descripcion, c.rubro_texto, ...(catalogo.porComercio[c.id] ?? []).map((p) => p.nombre)].join(' '),
     // También encuentra la tienda si tiene el producto aunque esté mal escrito ("guevos", "arros")
     coincide: (c, b) => buscarEn(b, catalogo.porComercio[c.id] ?? [], 0.8).length > 0,
   })

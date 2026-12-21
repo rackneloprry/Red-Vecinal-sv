@@ -2060,11 +2060,12 @@ begin
   if v_cat is null then raise exception 'Elegí el tipo de negocio'; end if;
 
   insert into comercios (owner_id, nombre, descripcion, telefono, logo_url, colonia_id, pasaje, categoria, subcategoria,
-                         horario, estado_aprobacion, estado_tienda, origen, requiere_verificacion, lat, lng)
+                         horario, estado_aprobacion, estado_tienda, origen, requiere_verificacion, lat, lng, rubro_texto)
   values (null, left(trim(payload ->> 'nombre'), 80), nullif(left(trim(payload ->> 'descripcion'), 300), ''),
           trim(payload ->> 'telefono'), nullif(payload ->> 'foto_url', ''), v_col, left(trim(payload ->> 'direccion'), 200),
           v_cat, v_sub, nullif(left(trim(payload ->> 'horario'), 80), ''), 'censo_revision', 'cerrado', 'censo', false,
-          public.coord(payload, 'lat'), public.coord(payload, 'lng'))
+          public.coord(payload, 'lat'), public.coord(payload, 'lng'),
+          nullif(left(trim(coalesce(payload ->> 'rubro_texto', '')), 60), ''))
   returning * into v_com;
 
   if jsonb_typeof(payload -> 'productos') = 'array' then
@@ -3523,3 +3524,32 @@ grant execute on function public.buscar_colonias(text, numeric, numeric, int), p
   public.distritos_cerca(numeric, numeric, int), public.colonias_de_distrito(text) to anon, authenticated;
 revoke execute on function public.sugerir_colonia(text, text, numeric, numeric) from anon;
 grant execute on function public.sugerir_colonia(text, text, numeric, numeric) to authenticated;
+
+-- =============================================================================
+-- 9j · RUBROS MÁS FÁCILES (migración 012)
+-- =============================================================================
+-- =============================================================================
+
+alter table public.comercios add column if not exists rubro_texto text;
+alter table public.comercios drop constraint if exists comercios_rubro_texto_check;
+alter table public.comercios add constraint comercios_rubro_texto_check check (rubro_texto is null or char_length(rubro_texto) between 2 and 60);
+
+insert into public.categorias (slug, nombre, icono, pestana_app, orden) values
+  ('regalos', 'Regalos, juguetes y variedades', 'gift', 'barrio_servicios', 12),
+  ('otros', 'Otro tipo de negocio', 'store', 'barrio_servicios', 99)
+on conflict (slug) do update set nombre = excluded.nombre, icono = excluded.icono, pestana_app = excluded.pestana_app, orden = excluded.orden, activa = true;
+
+insert into public.subcategorias (categoria_id, slug, nombre, icono, flujo, modalidades, cobro, orden)
+select c.id, v.slug, v.nombre, v.icono, v.flujo::public.flujo_tipo, v.modalidades, v.cobro, v.orden
+  from (values
+  ('regalos', 'peluches-juguetes', 'Peluches y juguetes', 'gift', 'carrito_productos', array['retiro_local','a_domicilio','por_encargo']::text[], 'precio_fijo', 1),
+  ('regalos', 'regalos-detalles', 'Regalos, detalles y arreglos', 'gift', 'carrito_productos', array['retiro_local','a_domicilio','por_encargo']::text[], 'precio_fijo', 2),
+  ('regalos', 'manualidades-artesanias', 'Manualidades y artesanías', 'palette', 'carrito_productos', array['retiro_local','a_domicilio','por_encargo']::text[], 'precio_fijo', 3),
+  ('regalos', 'variedades-bazar', 'Variedades y bazar', 'package-open', 'carrito_productos', array['retiro_local','a_domicilio']::text[], 'precio_fijo', 4),
+  ('otros', 'otros-productos', 'Vendo otros productos', 'store', 'carrito_productos', array['retiro_local','a_domicilio']::text[], 'precio_fijo', 1),
+  ('otros', 'otros-servicios', 'Ofrezco otro servicio', 'hand', 'encargo', array['a_domicilio','retiro_local','por_encargo']::text[], 'mixto', 2)
+  ) as v(cat, slug, nombre, icono, flujo, modalidades, cobro, orden)
+  join public.categorias c on c.slug = v.cat
+on conflict (slug) do update set categoria_id = excluded.categoria_id, nombre = excluded.nombre, icono = excluded.icono, flujo = excluded.flujo,
+  modalidades = excluded.modalidades, cobro = excluded.cobro, orden = excluded.orden, activa = true;
+

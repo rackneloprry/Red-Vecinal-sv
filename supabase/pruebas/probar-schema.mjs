@@ -386,7 +386,7 @@ console.log((await db.query('select traspasado_a is not null t, buscando_otra_ti
 // ---------- 9h. Tarifas por zona, taxonomía, agenda de oficios y datos demo ----------
 const tax = (await db.query(`select (select count(*)::int from categorias) c, (select count(*)::int from subcategorias) s,
   (select count(*)::int from subcategorias where slug in ('encomiendas','tienda-esquina')) prohibidas, (select nombre from subcategorias where slug='tienda') tienda`)).rows[0]
-console.log(tax.c === 15 && tax.s === 71 && tax.prohibidas === 0 && tax.tienda === 'Tienda' ? '✔' : '✘', 'taxonomía:', tax.c, 'categorías,', tax.s, 'subcategorías; "Tienda" sin "de esquina"')
+console.log(tax.c === 17 && tax.s === 77 && tax.prohibidas === 0 && tax.tienda === 'Tienda' ? '✔' : '✘', 'taxonomía:', tax.c, 'categorías,', tax.s, 'subcategorías; "Tienda" sin "de esquina"')
 const tar = (await db.query(`select anillo_entre('c10-1','c10-2') a12, tarifa_envio(anillo_entre('c10-1','c10-2')) t12, tarifa_envio(anillo_entre('c10-1','cenizal')) tc,
   minutos_reparto(anillo_entre('c10-2','c10-1')) m12, minutos_reparto(anillo_entre('c10-1','urb10')) mu`)).rows[0]
 console.log(tar.a12 === 'local' && +tar.t12 === 0.35 && +tar.tc === 0.75 && tar.m12 === 8 && tar.mu === 15 ? '✔' : '✘', 'tarifas: 1ª↔2ª Etapa $0.35 (+8 min), otra colonia $0.75 (+15 min)')
@@ -419,7 +419,7 @@ await falla('un vecino limpia los datos demo', U.cli, 'select limpiar_datos_demo
 const limp = (await uno(U.admin, 'select limpiar_datos_demo() r')).r
 const quedan = (await db.query(`select (select count(*)::int from comercios where es_demo) c, (select count(*)::int from pedidos where comercio_id=$1) p,
   (select count(*)::int from comercios where id=$2) real, (select count(*)::int from colonias) col, (select count(*)::int from subcategorias) s`, [demo, com])).rows[0]
-console.log(quedan.c === 0 && quedan.p === 0 && quedan.real === 1 && quedan.col === 4 && quedan.s === 71 ? '✔' : '✘', 'limpiar demo: borra negocios demo y sus pedidos (aun de vecinos reales), deja lo real:', JSON.stringify(limp))
+console.log(quedan.c === 0 && quedan.p === 0 && quedan.real === 1 && quedan.col === 4 && quedan.s === 77 ? '✔' : '✘', 'limpiar demo: borra negocios demo y sus pedidos (aun de vecinos reales), deja lo real:', JSON.stringify(limp))
 await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)
 
@@ -442,7 +442,7 @@ const tarDemo = (await db.query(`select tarifa_envio(anillo_entre('c10-1', c.col
 console.log(tarDemo.join() === '0.75,0.35' ? '✔' : '✘', 'desde la 1ª Etapa: Pupusería El Túnel (2ª Etapa) $0.35, Carwash El Cenizal $0.75')
 await db.exec(readFileSync(new URL('../limpiar_demo.sql', import.meta.url), 'utf8'))
 const tras = (await db.query(`select (select count(*)::int from comercios where es_demo) d, (select count(*)::int from categorias) cat, (select count(*)::int from colonias) col, (select count(*)::int from perfiles) per`)).rows[0]
-console.log(tras.d === 0 && tras.cat === 15 && tras.col === 4 && tras.per > 0 ? '✔' : '✘', 'limpiar_demo.sql: sin demos; colonias, categorías y perfiles intactos')
+console.log(tras.d === 0 && tras.cat === 17 && tras.col === 4 && tras.per > 0 ? '✔' : '✘', 'limpiar_demo.sql: sin demos; colonias, categorías y perfiles intactos')
 
 // ---------- 010: colonias de todo el país ----------
 await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
@@ -477,3 +477,14 @@ await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, p
 console.log((await db.query('select servicio from colonias where id=$1', [sug.id])).rows[0].servicio ? '✔' : '✘', 'al registrar un negocio, su colonia pasa a "con servicio"')
 await db.exec(schema)
 console.log((await db.query(`select count(*)::int n from colonias`)).rows[0].n > 5000 ? '✔' : '✘', 'schema re-ejecutado: colonias del país intactas')
+
+// ── 012 · Rubros: peluches y "otro" con las palabras del dueño ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const pel = (await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria) values ($1, 'Peluches Lupita', '7000-0001', 'c10-1', 'Pasaje 2', 'peluches-juguetes') returning categoria`, [U.dueno])).rows[0]
+console.log(pel.categoria === 'servicios' ? '✔' : '✘', 'negocio de peluches se registra (va en Barrio y Servicios)')
+const otro = (await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria, rubro_texto) values ($1, 'Lo de Rosa', '7000-0002', 'c10-1', 'Pasaje 3', 'otros-productos', 'Velas aromáticas') returning rubro_texto`, [U.dueno])).rows[0]
+console.log(otro.rubro_texto === 'Velas aromáticas' ? '✔' : '✘', '"otro": se guarda lo que escribió el dueño')
+let mal = false; try { await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria, rubro_texto) values ($1, 'X', '7000-0003', 'c10-1', 'P', 'otros-productos', 'x')`, [U.dueno]) } catch { mal = true }
+console.log(mal ? '✔' : '✘', 'rubro_texto muy corto se rechaza')
+await db.exec(schema)
+console.log((await db.query(`select count(*)::int n from subcategorias where slug in ('peluches-juguetes','otros-productos','otros-servicios')`)).rows[0].n === 3 ? '✔' : '✘', 'schema re-ejecutado: rubros nuevos intactos')

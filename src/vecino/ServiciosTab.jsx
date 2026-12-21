@@ -90,7 +90,7 @@ export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
   const base = useMemo(() => deServicios.filter((c) => filtros.coincide(c, sub)), [deServicios, filtros, sub])
   const { items, respaldo } = useProximidad(base, {
     busqueda,
-    textoDe: (c) => [c.nombre, c.descripcion, c.tarifa_referencia, ...(catalogo.porComercio[c.id] ?? []).map((p) => p.nombre)].join(' '),
+    textoDe: (c) => [c.nombre, c.descripcion, c.rubro_texto, c.tarifa_referencia, ...(catalogo.porComercio[c.id] ?? []).map((p) => p.nombre)].join(' '),
   })
   // Agenda pública (solo fecha y estado) de los oficios de la lista
   const oficios = useMemo(() => items.filter((c) => flujoDe(taxonomia, c) === 'cotizacion_servicio'), [items, taxonomia])

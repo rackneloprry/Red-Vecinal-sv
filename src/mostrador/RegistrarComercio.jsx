@@ -14,7 +14,7 @@ import VerificarIdentidad, { useMiVerificacion } from '../components/VerificarId
 
 export default function RegistrarComercio({ onCerrar, onListo }) {
   const { sesion, coloniaPorId, cargarColonias, ubicacion, avisar, taxonomia } = useApp()
-  const [rubro, setRubro] = useState({ principal: null, extras: [] })
+  const [rubro, setRubro] = useState({ principal: null, extras: [], texto: '' })
   const [f, setF] = useState({ nombre: '', colonia_id: ubicacion?.colonia_id ?? '', pasaje: '', telefono: '', descripcion: '', horario: '' })
   const [punto, setPunto] = useState(null)
   const [verificar, setVerificar] = useState(null)
@@ -29,7 +29,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
     setGuardando(true); setError(null)
     try {
       const nuevo = await q(supabase.from('comercios').insert({
-        owner_id: sesion.user.id, nombre: f.nombre.trim(), categoria: 'comida', subcategoria: rubro.principal,
+        owner_id: sesion.user.id, nombre: f.nombre.trim(), categoria: 'comida', subcategoria: rubro.principal, rubro_texto: rubro.principal?.startsWith('otros-') ? (rubro.texto || null) : null,
         colonia_id: f.colonia_id, pasaje: f.pasaje.trim(), telefono: f.telefono.trim(),
         lat: punto ? Math.round(punto.lat * 1e6) / 1e6 : null, lng: punto ? Math.round(punto.lng * 1e6) / 1e6 : null,
         descripcion: f.descripcion.trim() || null, horario: f.horario.trim() || null, logo_url: logo,
@@ -47,7 +47,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
       pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Store className="h-5 w-5" /> Enviar a revisión</Boton>}>
       <div className="space-y-4">
         <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería Doña Toña" /></Campo>
-        <SelectorRubro principal={rubro.principal} extras={rubro.extras} onCambio={setRubro} />
+        <SelectorRubro principal={rubro.principal} extras={rubro.extras} texto={rubro.texto} onCambio={setRubro} />
         <Campo etiqueta="Vecindario del negocio">
           {f.colonia_id && coloniaPorId[f.colonia_id] ? (
             <div className="flex items-center gap-2 rounded-xl bg-vecinal-50 px-3 py-2.5 ring-1 ring-vecinal-200">

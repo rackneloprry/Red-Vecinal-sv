@@ -9,7 +9,7 @@ import { ChevronRight, Footprints, ShoppingBag, Store, Wheat, Croissant, Flame, 
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { etaDomicilio, etaRecoger, TARIFAS, ESTADO_TIENDA, subDe } from '../lib/negocio.js'
+import { etaDomicilio, etaRecoger, TARIFAS, ESTADO_TIENDA, subDe, nombreRubro } from '../lib/negocio.js'
 import { normalizar, diaSemanaLocal } from '../lib/formato.js'
 import { metrosEntre } from '../lib/distancia.js'
 import { buscarEn } from '../lib/entender.js'
@@ -69,7 +69,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   const ordenados = useMemo(() => [...items].sort((a, b) => compararNegocios(a, b)), [items, compararNegocios])
 
   const detalleDe = (c) => {
-    if (c.categoria !== 'comida') return subDe(taxonomia, c)?.nombre
+    if (c.categoria !== 'comida') return nombreRubro(taxonomia, c)
     const a = anillo(c.colonia_id) ?? 'inter'
     const envio = `Envío ${Math.round(TARIFAS[a] * 100)} ¢`
     return c.acepta_domicilio ? `Te llega en ${etaDomicilio(c, a)} min · ${envio}` : `Listo en ${Math.max(5, etaRecoger(c))} min para pasar a traer`
@@ -82,7 +82,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   const negociosBuscados = useMemo(() => {
     if (q.length < 2) return []
     const n = normalizar(q)
-    return ordenados.filter((c) => normalizar([c.nombre, c.descripcion, subDe(taxonomia, c)?.nombre].join(' ')).includes(n)
+    return ordenados.filter((c) => normalizar([c.nombre, c.descripcion, nombreRubro(taxonomia, c)].join(' ')).includes(n)
       || buscarEn(q, catalogo.porComercio[c.id] ?? [], 0.8).length > 0).slice(0, 8)
   }, [q, ordenados, catalogo, taxonomia])
 
@@ -165,7 +165,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
           {cerca.length === 0 ? <Vacio icono={Store} titulo="Todavía no hay negocios aquí" texto={`Aún no hay negocios registrados en ${coloniaPorId[visita.colonia_id]?.corto ?? 'este vecindario'}.`} /> : (
             <div className="space-y-2.5">
               {cerca.map(({ c, m }) => (
-                <FilaNegocio key={c.id} comercio={c} detalle={subDe(taxonomia, c)?.nombre} onClick={() => abrir(c)}
+                <FilaNegocio key={c.id} comercio={c} detalle={nombreRubro(taxonomia, c)} onClick={() => abrir(c)}
                   izquierda={visita.modo === 'explorar' ? undefined : <span className="flex w-14 shrink-0 flex-col items-center text-maiz-700"><Footprints className="h-6 w-6" /><span className="text-sm font-black">{m != null ? `${minutosCaminando(m)} min` : 'cerca'}</span></span>} />
               ))}
             </div>

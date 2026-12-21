@@ -12,6 +12,8 @@ export const AJUSTE_FILA = { normal: 0, fila: 10, lleno: 20 }
 
 /** Subcategoría principal de un negocio (de la taxonomía en Supabase). */
 export const subDe = (taxonomia, comercio) => taxonomia?.subPorSlug?.[comercio?.subcategoria] ?? null
+/** Lo que se muestra como rubro: lo que escribió el dueño (si eligió "otro") o la subcategoría. */
+export const nombreRubro = (taxonomia, comercio) => comercio?.rubro_texto || subDe(taxonomia, comercio)?.nombre || ''
 /** Flujo del negocio: carrito_productos | agenda_citas | cotizacion_servicio | encargo */
 export const flujoDe = (taxonomia, comercio) => subDe(taxonomia, comercio)?.flujo ?? (comercio?.categoria === 'servicios' ? 'agenda_citas' : 'carrito_productos')
 /** Slugs de todas las subcategorías de un negocio (principal + extras). */
