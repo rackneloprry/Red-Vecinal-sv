@@ -48,7 +48,7 @@ function ejemplosCerca(ref) {
         return (data ?? [])
           .filter((c) => c.nombre.length <= 26 && !/^\d/.test(c.nombre))
           .sort((a, b) => (a.tipo === 'colonia' ? 0 : 1) - (b.tipo === 'colonia' ? 0 : 1) || Number(a.metros) - Number(b.metros))
-          .filter((c) => { const n = normalizar(c.nombre); if (vistos.has(n)) return false; vistos.add(n); return true })
+          .filter((c) => { const n = normalizar(c.nombre).replace(/^(colonia|col|residencial|res|urbanizacion|urb|comunidad|barrio|condominios?|lotificacion|reparto|caserio|canton)\b\s*/, ''); if (vistos.has(n)) return false; vistos.add(n); return true })
           .slice(0, 2).map((c) => c.nombre)
       }).catch(() => []))
   }
