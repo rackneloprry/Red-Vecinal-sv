@@ -80,11 +80,11 @@ function TarjetaServicio({ comercio, productos, onAgregar, onAgendar }) {
   )
 }
 
-export default function ServiciosTab({ catalogo, busqueda }) {
-  const [sub, setSub] = useState('todos')
+export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
+  const [sub, setSub] = useState(subInicial ?? 'todos')
   const [agenda, setAgenda] = useState(null)
   const { intentar, modal } = useAgregarConConfirmacion()
-  const { ubicacion, taxonomia, infoNegocio } = useApp()
+  const { taxonomia, infoNegocio } = useApp()
   const deServicios = useMemo(() => catalogo.comercios.filter((c) => c.categoria === 'servicios'), [catalogo])
   const filtros = useFiltrosTaxonomia(deServicios, PESTANA)
   const base = useMemo(() => deServicios.filter((c) => filtros.coincide(c, sub)), [deServicios, filtros, sub])
@@ -109,10 +109,7 @@ export default function ServiciosTab({ catalogo, busqueda }) {
 
   return (
     <section className={cx('space-y-3')}>
-      <div>
-        <h1 className="text-xl font-extrabold text-stone-900">Barrio y Servicios</h1>
-        <p className="text-sm text-stone-500">Reservá turno, encargá o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.</p>
-      </div>
+      <p className="text-base text-stone-600">Reservá turno o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.</p>
       <Chips opciones={filtros.opciones} valor={sub} onChange={setSub} />
       <AvisoRespaldo visible={respaldo} que="emprendedores de esta categoría" />
       {ordenados.length === 0 ? <Vacio icono={Scissors} titulo="Todavía no hay emprendedores aquí" texto="Activá “Ver colonias vecinas” para ver más." />
@@ -120,7 +117,7 @@ export default function ServiciosTab({ catalogo, busqueda }) {
           ? <TarjetaOficio key={c.id} comercio={c} marcas={marcas.data ?? []} />
           : <TarjetaServicio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} onAgregar={intentar} onAgendar={(com, s) => setAgenda({ com, s })} />))}</div>}
       <RecomendarNegocio />
-      {agenda && ubicacion && <AgendarCita comercio={agenda.com} servicios={agenda.s} onCerrar={() => setAgenda(null)} />}
+      {agenda && <AgendarCita comercio={agenda.com} servicios={agenda.s} onCerrar={() => setAgenda(null)} />}
       {modal}
     </section>
   )

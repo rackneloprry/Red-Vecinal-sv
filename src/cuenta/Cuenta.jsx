@@ -140,7 +140,9 @@ function DefinirClave({ onListo }) {
 function Accesos() {
   const { perfil, sesion, avisar, recargarPerfil } = useApp()
   const uid = sesion.user.id
-  const [form, setForm] = useState(null)
+  // /cuenta?registrar=comercio abre directo el registro del negocio (enlace de la bienvenida)
+  const [params] = useSearchParams()
+  const [form, setForm] = useState(() => (params.get('registrar') === 'comercio' ? 'comercio' : null))
   const mis = useConsulta(async () => {
     const [comercios, rutas, proveedores, anunciantes] = await Promise.all([
       q(supabase.from('comercios').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),

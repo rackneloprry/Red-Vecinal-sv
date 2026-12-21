@@ -7,9 +7,10 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarCheck, Store, Home, Clock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { FormUbicacion } from './Ubicacion.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { usd, hoyLocal, horaTexto, DIAS_CORTOS, minutosAhoraLocal, direccionTexto } from '../lib/formato.js'
+import { usd, hoyLocal, horaTexto, DIAS_CORTOS, minutosAhoraLocal, direccionTexto, direccionCompleta } from '../lib/formato.js'
 import { Hoja, Boton, Cargando, ErrorCaja, Campo, inputClase, cx } from '../components/ui.jsx'
 
 const PASO_MIN = 30
@@ -18,7 +19,8 @@ const aMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m
 const aHHMM = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
 export default function AgendarCita({ comercio, servicios, onCerrar }) {
-  const { ubicacion, avisar } = useApp()
+  const { ubicacion: casa, setUbicacion, zona, avisar } = useApp()
+  const ubicacion = casa ?? zona
   const navigate = useNavigate()
   const [servicioId, setServicioId] = useState(servicios[0]?.id ?? '')
   const [modalidad, setModalidad] = useState('en_local')
@@ -81,7 +83,7 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
         payload: {
           servicio_id: servicioId, fecha, hora_inicio: aHHMM(horaValida), modalidad, nota,
           cliente_nombre: nombre, cliente_telefono: telefono,
-          colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa ?? '', referencia: ubicacion.referencia, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null,
+          colonia_id: ubicacion.colonia_id, pasaje: direccionCompleta(ubicacion) ? ubicacion.pasaje : 'Va al local', casa: ubicacion.casa ?? '', referencia: ubicacion.referencia, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null,
         },
       })
       avisar('¡Turno reservado! Te avisamos cuando el negocio lo confirme.')
@@ -97,7 +99,7 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={`Reservar turno en ${comercio.nombre}`}
-      pie={<Boton tamano="lg" className="w-full" disabled={!horaValida || !servicio} cargando={enviando} onClick={confirmar}>
+      pie={<Boton tamano="lg" className="w-full" disabled={!horaValida || !servicio || (modalidad === 'a_domicilio' && !direccionCompleta(casa))} cargando={enviando} onClick={confirmar}>
         <CalendarCheck className="h-5 w-5" /> {horaValida ? `Reservar a las ${horaTexto(aHHMM(horaValida))} · ${usd(servicio?.precio)}` : 'Elegí día y hora'}
       </Boton>}>
       {datos.cargando && !datos.data ? <Cargando /> : (
@@ -130,7 +132,9 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
                 )
               })}
             </div>
-            {modalidad === 'a_domicilio' && <p className="mt-2 text-xs text-stone-500">Te atenderán en {direccionTexto(ubicacion)}.</p>}
+            {modalidad === 'a_domicilio' && (direccionCompleta(casa)
+              ? <p className="mt-2 text-sm text-stone-600">Te atenderán en {direccionTexto(casa)}.</p>
+              : <div className="mt-3"><p className="mb-2 text-base font-bold">¿A dónde llegan?</p><FormUbicacion inicial={casa ?? { colonia_id: ubicacion.colonia_id }} textoBoton="Usar esta dirección" onGuardar={(u) => { setUbicacion({ ...casa, ...u }); avisar('Dirección guardada') }} /></div>)}
           </div>
           <div>
             <p className="mb-2 text-sm font-semibold text-stone-700">3. Día</p>

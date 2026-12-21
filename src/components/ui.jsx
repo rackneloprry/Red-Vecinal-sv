@@ -111,7 +111,7 @@ const TONOS = { local: 'bg-vecinal-50 text-vecinal-800 ring-vecinal-200', inter:
 
 /** "Local • Envío: 35 centavos" / "En El Cenizal • Envío a otra colonia: 75 centavos" */
 export function EtiquetaProximidad({ anillo, coloniaId, conEnvio = true, className, comercio }) {
-  const { coloniaPorId, ubicacion } = useApp()
+  const { coloniaPorId, zona: ubicacion } = useApp()
   const dist = comercio ? textoDistancia(metrosEntre(ubicacion, comercio)) : null
   if (!anillo) return null
   const col = coloniaPorId[coloniaId]

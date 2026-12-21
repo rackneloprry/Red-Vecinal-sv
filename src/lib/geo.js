@@ -5,6 +5,7 @@
  *
  * Nominatim pide máximo 1 búsqueda por segundo: solo se busca al tocar "Buscar".
  */
+import { metrosEntre } from './distancia.js'
 import { normalizar } from './formato.js'
 
 // Centro de San Marcos (San Salvador) y recuadro de búsqueda.
@@ -98,4 +99,15 @@ export async function coloniaDelPunto(lat, lng, colonias) {
     const a = x.address ?? {}
     return detectarColonia([a.neighbourhood, a.suburb, a.quarter, a.residential, x.display_name].filter(Boolean).join(' , '), colonias)
   } catch { return null }
+}
+
+/** Colonia del negocio más cercano al punto (respaldo si OpenStreetMap no reconoce la colonia). */
+export function coloniaPorNegocios(punto, comercios = [], maxMetros = 1500) {
+  let mejor = null
+  for (const c of comercios) {
+    if (c.lat == null || c.lng == null || !c.colonia_id) continue
+    const m = metrosEntre(punto, c)
+    if (m != null && m <= maxMetros && (!mejor || m < mejor.m)) mejor = { m, id: c.colonia_id }
+  }
+  return mejor?.id ?? null
 }

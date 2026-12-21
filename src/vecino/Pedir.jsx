@@ -47,7 +47,7 @@ export function CajaFrase({ placeholder = '¿Qué necesitás? Ej: frijoles, caf�
 
 /** Tiendas de comida activas de mi colonia y colindantes. */
 export function useTiendasCercanas(catalogo) {
-  const { anillo, coloniaPorId, ubicacion } = useApp()
+  const { anillo, coloniaPorId, zona: ubicacion } = useApp()
   return useMemo(() => {
     const mia = coloniaPorId[ubicacion?.colonia_id]
     return (catalogo?.comercios ?? []).filter((c) => {
@@ -157,7 +157,7 @@ function ResultadoFrase({ comercio, cercanas, resultado, onCerrar, onListo }) {
 
 /** Hoja para preguntar a una tienda o a las cercanas. */
 export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas = [], onCerrar, onEnviada }) {
-  const { ubicacion, avisar } = useApp()
+  const { zona: ubicacion, avisar } = useApp()
   const [texto, setTexto] = useState(textoInicial)
   const [a, setA] = useState(soloComercio ? 'una' : 'cercanas')
   const [enviando, setEnviando] = useState(false)

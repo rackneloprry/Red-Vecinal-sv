@@ -79,6 +79,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `006_cancelar_cambiar_pedidos.sql`: cancelar con motivo (quién y por qué), el vecino cambia su pedido mientras está “Recibido” o pide un cambio/cancelación después, y la tienda regresa un pedido un paso.
   - `007_editar_traspasar_pedidos.sql`: la tienda edita el pedido (quita o baja cantidades) y, al cancelar, lo ofrece a tiendas cercanas; el vecino elige cuál lo hace.
   - `008_tarifas_taxonomia_oficios_demo.sql`: tarifas $0.35/$0.75 por zona (`colonias.zona_tarifa`) y calles reales por colonia; taxonomía de 15 categorías y 71 subcategorías (`categorias`, `subcategorias`, `comercio_subcategorias`, enum `flujo_tipo`) con los negocios existentes pasados a los nuevos tipos; agenda por días para oficios (`agenda_oficios` con nota privada, `dias_laborales`, `tarifa_referencia`, `telefono_contacto`, RPC `agenda_publica`); marca `es_demo` y `limpiar_datos_demo()`.
+  - `009_favoritos_cuenta.sql`: los negocios marcados con el corazón se guardan en la cuenta (`perfiles.favoritos`), para que vuelvan al entrar en otro teléfono.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
 ### Datos demo (opcional)

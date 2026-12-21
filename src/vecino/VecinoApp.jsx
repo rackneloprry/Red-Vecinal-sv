@@ -4,13 +4,16 @@
  */
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks } from 'lucide-react'
+import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic } from 'lucide-react'
+import Inicio, { ATAJOS } from './Inicio.jsx'
+import { useUsarMiUbicacion } from './MiUbicacion.jsx'
+import { useVoz } from '../hooks/useVoz.js'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { usd, direccionTexto } from '../lib/formato.js'
+import { usd } from '../lib/formato.js'
 import { calcularEnvio } from '../lib/negocio.js'
-import { Interruptor, Hoja, Boton, Cargando, ErrorCaja, cx } from '../components/ui.jsx'
+import { Hoja, Boton, Cargando, ErrorCaja, cx } from '../components/ui.jsx'
 import Bienvenida, { FormUbicacion } from './Ubicacion.jsx'
 import ComidaTab from './ComidaTab.jsx'
 import ServiciosTab from './ServiciosTab.jsx'
@@ -73,15 +76,17 @@ function CarritoFlotante({ catalogo, onAbrir }) {
 }
 
 export default function VecinoApp() {
-  const { ubicacion, setUbicacion, coloniaPorId, verVecinas, setVerVecinas, sesion, avisar, errorSesion } = useApp()
+  const { ubicacion, setUbicacion, visita, setVisita, zona, coloniaPorId, sesion, avisar, errorSesion } = useApp()
   const navigate = useNavigate()
-  const [pestana, setPestana] = useState('comida')
+  const [vista, setVista] = useState('inicio')
+  const [subInicial, setSubInicial] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [editando, setEditando] = useState(false)
   const [checkout, setCheckout] = useState(false)
   const catalogo = useCatalogo()
   const ranking = useRanking()
   const uid = sesion?.user?.id
+  const mi = useUsarMiUbicacion(catalogo.data?.comercios)
   useAvisoRespuestas(catalogo.data)
 
   const activos = useConsulta(
@@ -97,49 +102,76 @@ export default function VecinoApp() {
     { tablas: uid ? [{ tabla: 'pedidos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'citas', filtro: `cliente_id=eq.${uid}` }] : [] },
   )
 
-  const actual = PESTANAS.find((p) => p.id === pestana)
+  const ir = (v, sub = null) => { setVista(v); setSubInicial(sub); setBusqueda(''); window.scrollTo({ top: 0 }) }
   const props = useMemo(() => ({ catalogo: catalogo.data, ranking, busqueda, abrirCarrito: () => setCheckout(true) }), [catalogo.data, ranking, busqueda])
 
-  if (!ubicacion) return <Bienvenida />
-  const col = coloniaPorId[ubicacion.colonia_id]
+  if (!ubicacion && !visita) return <Bienvenida />
+  const col = coloniaPorId[zona?.colonia_id]
+  const casa = coloniaPorId[ubicacion?.colonia_id]
+  const actual = PESTANAS.find((p) => p.id === vista)
+  const tituloSub = subInicial ? ATAJOS.find((a) => a.sub === subInicial)?.n : null
 
   return (
     <FiadoProvider>
-    <div className="mx-auto min-h-dvh max-w-md bg-stone-100 sm:border-x sm:border-stone-200 sm:shadow-xl">
-      <header className="sticky top-0 z-30 bg-vecinal-800 pt-[env(safe-area-inset-top)] text-white shadow-md">
-        <div className="flex items-center gap-2 px-4 pb-2 pt-3">
-          <button type="button" onClick={() => setEditando(true)} className="min-w-0 flex-1 text-left" aria-label="Cambiar mi dirección">
-            <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-vecinal-200"><MapPin className="h-3 w-3" /> Entregar en</span>
-            <span className="block truncate text-[15px] font-bold leading-tight">{col?.corto} · {direccionTexto(ubicacion)}</span>
-          </button>
-          <Link to="/listas" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20" aria-label="Mis listas de compra"><ListChecks className="h-5 w-5" /></Link>
-          <Link to="/mis-pedidos" className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20" aria-label="Mis pedidos y turnos">
-            <Receipt className="h-5 w-5" />
-            {activos.data > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-maiz-400 px-1 text-[11px] font-extrabold text-stone-900">{activos.data}</span>}
-          </Link>
-          <Link to="/cuenta" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20" aria-label="Mi cuenta"><UserRound className="h-5 w-5" /></Link>
-        </div>
-        <div className="px-4 pb-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder={`Buscar en ${actual.largo}…`}
-              className="w-full rounded-xl border-0 bg-white py-2.5 pl-9 pr-3 text-base text-stone-900 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-maiz-300" />
+    <div className="mx-auto min-h-dvh max-w-md bg-crema font-redonda sm:border-x sm:border-stone-200 sm:shadow-xl">
+      {vista === 'inicio' ? (
+        <header className={cx('rounded-b-[26px] px-4 pb-5 pt-[calc(env(safe-area-inset-top)+0.9rem)] text-white', visita ? 'bg-maiz-700' : 'bg-vecinal-700')}>
+          {visita ? (
+            <>
+              <div className="grid grid-cols-2 rounded-2xl bg-black/20 p-1">
+                <button type="button" onClick={() => (ubicacion ? setVisita(null) : setEditando(true))} className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-base font-extrabold"><Home className="h-5 w-5" /> Mi casa</button>
+                <span className="flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white text-[15px] font-black text-amber-800"><LocateFixed className="h-5 w-5" /> Usar mi ubicación</span>
+              </div>
+              <h1 className="mt-4 text-[27px] font-black leading-tight">Estás en {col?.corto}</h1>
+              <p className="mt-1 text-base leading-snug text-amber-100">{ubicacion ? 'Esto es lo que hay cerca de vos ahora. Tu dirección de casa sigue guardada.' : 'Esto es lo que hay cerca de vos ahora.'}</p>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => setEditando(true)} className="flex w-full items-center gap-2 text-left" aria-label="Cambiar mi colonia o dirección">
+                <MapPin className="h-5 w-5 shrink-0" />
+                <span className="min-w-0 flex-1 text-base font-semibold leading-tight">Tu colonia: <b className="font-black">{casa?.corto}</b></span>
+                <span className="text-sm font-extrabold underline underline-offset-2">Cambiar</span>
+              </button>
+              <button type="button" onClick={mi.ubicar} disabled={mi.cargando} className="mt-2.5 inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white/15 px-3.5 text-[15px] font-extrabold">
+                {mi.cargando ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <LocateFixed className="h-[18px] w-[18px]" />} ¿No estás en casa? Usar mi ubicación
+              </button>
+            </>
+          )}
+          {!visita && <h1 className="mb-3 mt-3.5 text-[28px] font-black leading-tight">¿Qué necesitás hoy?</h1>}
+          <div className={cx('flex items-center gap-2.5 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5', visita && 'mt-4')}>
+            <Search className="h-[22px] w-[22px] shrink-0 text-stone-500" />
+            <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar"
+              placeholder="Ej. tortillas, huevos, barbero" className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[17px] text-stone-900 outline-none placeholder:text-stone-400" />
+            <BotonVozBuscar onTexto={setBusqueda} />
           </div>
-        </div>
-        <div className="bg-vecinal-900/40 px-4 py-2">
-          <Interruptor id="vecinas" claro activo={verVecinas} onChange={setVerVecinas} etiqueta={<span className="text-[13px] font-medium">Ver colonias vecinas</span>} />
-        </div>
-      </header>
+        </header>
+      ) : (
+        <header className={cx('sticky top-0 z-30 pt-[env(safe-area-inset-top)] text-white shadow-md', visita ? 'bg-maiz-700' : 'bg-vecinal-700')}>
+          <div className="flex items-center gap-2 px-3 pb-2 pt-2.5">
+            <button type="button" onClick={() => ir('inicio')} className="flex min-h-[44px] items-center gap-1 rounded-xl pr-2 text-base font-extrabold" aria-label="Volver al inicio"><ChevronLeft className="h-6 w-6" /> Inicio</button>
+            <span className="min-w-0 flex-1 truncate text-right text-sm font-semibold text-white/85">{visita ? `Estás en ${col?.corto}` : casa?.corto}</span>
+          </div>
+          <div className="px-4 pb-3">
+            <p className="mb-2 text-[22px] font-black leading-tight">{tituloSub ?? actual?.largo}</p>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400" />
+              <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder={`Buscar en ${actual?.largo ?? 'la Red'}…`}
+                className="w-full rounded-xl border-0 bg-white py-3 pl-10 pr-3 text-[17px] text-stone-900 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-maiz-300" />
+            </div>
+          </div>
+        </header>
+      )}
 
-      <main className="px-4 pb-40 pt-4">
+      <main className="px-4 pb-40 pt-5">
         {errorSesion && <div className="mb-3"><ErrorCaja error={errorSesion} /></div>}
         {catalogo.error && <ErrorCaja error={catalogo.error} onReintentar={catalogo.recargar} />}
         {catalogo.cargando && !catalogo.data ? <Cargando /> : (
           <>
-            {pestana === 'comida' && <ComidaTab {...props} />}
-            {pestana === 'servicios' && <ServiciosTab {...props} />}
-            {pestana === 'garaje' && <GarajeTab busqueda={busqueda} />}
-            {pestana === 'rutas' && <RutasTab busqueda={busqueda} />}
+            {vista === 'inicio' && <Inicio {...props} onIr={ir} />}
+            {vista === 'comida' && <ComidaTab key={`c-${subInicial}`} {...props} subInicial={subInicial} />}
+            {vista === 'servicios' && <ServiciosTab key={`s-${subInicial}`} {...props} subInicial={subInicial} />}
+            {vista === 'garaje' && <GarajeTab busqueda={busqueda} />}
+            {vista === 'rutas' && <RutasTab busqueda={busqueda} />}
           </>
         )}
       </main>
@@ -148,20 +180,23 @@ export default function VecinoApp() {
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto grid max-w-md grid-cols-4">
-          {PESTANAS.map((p) => (
-            <button key={p.id} type="button" onClick={() => { setPestana(p.id); setBusqueda(''); window.scrollTo({ top: 0 }) }}
-              className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold', pestana === p.id ? 'text-vecinal-700' : 'text-stone-500')}
-              aria-current={pestana === p.id ? 'page' : undefined}>
-              <span className={cx('flex h-8 w-14 items-center justify-center rounded-full transition', pestana === p.id && 'bg-vecinal-100')}><p.icono className="h-5 w-5" /></span>
-              {p.nombre}
-            </button>
-          ))}
+          <button type="button" onClick={() => ir('inicio')} aria-current={vista === 'inicio' ? 'page' : undefined}
+            className={cx('flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold', vista === 'inicio' ? 'text-vecinal-700' : 'text-stone-600')}>
+            <Home className="h-6 w-6" /> Inicio
+          </button>
+          <Link to="/mis-pedidos" className="relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold text-stone-600">
+            <Receipt className="h-6 w-6" /> Mis pedidos
+            {activos.data > 0 && <span className="absolute right-[22%] top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-maiz-400 px-1 text-[11px] font-black text-stone-900">{activos.data}</span>}
+          </Link>
+          <Link to="/listas" className="flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold text-stone-600"><ListChecks className="h-6 w-6" /> Mis listas</Link>
+          <Link to="/cuenta" className="flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold text-stone-600"><UserRound className="h-6 w-6" /> Mi cuenta</Link>
         </div>
       </nav>
 
-      <Hoja abierta={editando} onCerrar={() => setEditando(false)} titulo="Mi dirección de entrega">
-        <FormUbicacion inicial={ubicacion} textoBoton="Guardar dirección" onGuardar={(u) => { setUbicacion(u); setEditando(false); avisar('Dirección actualizada') }} />
+      <Hoja abierta={editando} onCerrar={() => setEditando(false)} titulo={ubicacion ? 'Mi casa' : 'Elegí tu casa'}>
+        <FormUbicacion inicial={ubicacion ?? (visita ? { colonia_id: visita.colonia_id } : null)} textoBoton="Guardar dirección" onGuardar={(u) => { setUbicacion(u); setVisita(null); setEditando(false); avisar('Dirección guardada') }} />
       </Hoja>
+      {mi.vista}
 
       {checkout && catalogo.data && (
         <Checkout catalogo={catalogo.data} onCerrar={() => setCheckout(false)}
@@ -172,9 +207,21 @@ export default function VecinoApp() {
   )
 }
 
+/** Micrófono junto al buscador del inicio: lo que dice el vecino se escribe en la búsqueda. */
+function BotonVozBuscar({ onTexto }) {
+  const voz = useVoz({ onTexto })
+  if (!voz.disponible) return null
+  return (
+    <button type="button" onClick={voz.escuchando ? voz.parar : voz.empezar} aria-label={voz.escuchando ? 'Dejar de escuchar' : 'Decirlo con la voz'}
+      className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]', voz.escuchando ? 'animate-pulse bg-red-100 text-red-700' : 'bg-maiz-100 text-maiz-700')}>
+      <Mic className="h-[22px] w-[22px]" />
+    </button>
+  )
+}
+
 /** Aviso cuando se activa el respaldo aledaño automáticamente. */
 export function AvisoRespaldo({ visible, que = 'resultados' }) {
-  const { ubicacion, coloniaPorId, setVerVecinas } = useApp()
+  const { zona: ubicacion, coloniaPorId, setVerVecinas } = useApp()
   if (!visible) return null
   return (
     <div className="mb-3 flex gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

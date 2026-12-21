@@ -2307,6 +2307,10 @@ end $$;
 -- =============================================================================
 
 alter table public.perfiles add column if not exists tienda_favorita uuid references public.comercios(id) on delete set null;
+-- 009: negocios marcados con el corazón (vuelven al entrar con la cuenta en otro teléfono)
+alter table public.perfiles add column if not exists favoritos uuid[] not null default '{}';
+alter table public.perfiles drop constraint if exists perfiles_favoritos_max;
+alter table public.perfiles add constraint perfiles_favoritos_max check (cardinality(favoritos) <= 100);
 
 create table if not exists public.listas_compra (
   id          uuid primary key default gen_random_uuid(),

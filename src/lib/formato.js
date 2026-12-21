@@ -86,3 +86,6 @@ export function enlaceMapa(o) {
 
 /** Montos menores a un dólar, en palabras: 0.35 → "35 centavos". */
 export const centavos = (n) => (Number(n) < 1 ? `${Math.round(Number(n) * 100)} centavos` : usd(n))
+
+/** ¿La dirección ya tiene pasaje/calle? (con la bienvenida nueva al principio solo se guarda la colonia) */
+export const direccionCompleta = (u) => Boolean(u?.colonia_id && String(u?.pasaje ?? '').trim())

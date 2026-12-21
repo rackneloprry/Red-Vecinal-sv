@@ -20,6 +20,12 @@ export function AppProvider({ children }) {
   const [taxo, setTaxo] = useState({ categorias: [], subcategorias: [] })
   const [ubicacion, setUbicacionState] = useState(() => leerPref('ubicacion', null))
   const [verVecinas, setVerVecinasState] = useState(() => leerPref('vecinas', false))
+  // "Usar mi ubicación" fuera de casa: zona temporal para mirar (no cambia la casa guardada)
+  const [visita, setVisitaState] = useState(() => { try { return JSON.parse(sessionStorage.getItem('rv:visita') || 'null') } catch { return null } })
+  const setVisita = useCallback((v) => {
+    setVisitaState(v)
+    try { if (v) sessionStorage.setItem('rv:visita', JSON.stringify(v)); else sessionStorage.removeItem('rv:visita') } catch { /* sin almacenamiento */ }
+  }, [])
   const [carrito, setCarritoState] = useState(() => leerPref('carrito', CARRITO_VACIO))
   const [toast, setToast] = useState(null)
 
@@ -105,8 +111,8 @@ export function AppProvider({ children }) {
 
   // Si el vecino inició sesión en otro teléfono, recupera su dirección del perfil
   useEffect(() => {
-    if (!ubicacion && perfil?.colonia_id && perfil?.pasaje) {
-      const u = { colonia_id: perfil.colonia_id, pasaje: perfil.pasaje, casa: perfil.casa ?? '', lat: perfil.lat ?? null, lng: perfil.lng ?? null, referencia: perfil.referencia ?? '', nombre: perfil.nombre ?? '', telefono: perfil.telefono ?? '' }
+    if (!ubicacion && perfil?.colonia_id) {
+      const u = { colonia_id: perfil.colonia_id, pasaje: perfil.pasaje ?? '', casa: perfil.casa ?? '', lat: perfil.lat ?? null, lng: perfil.lng ?? null, referencia: perfil.referencia ?? '', nombre: perfil.nombre ?? '', telefono: perfil.telefono ?? '' }
       setUbicacionState(u)
       guardarPref('ubicacion', u)
     }
@@ -163,7 +169,11 @@ export function AppProvider({ children }) {
     setCarrito(items.length ? { ...carrito, items } : CARRITO_VACIO)
   }, [carrito, setCarrito])
 
-  const anillo = useCallback((coloniaComercio) => anilloEntre(colonias, ubicacion?.colonia_id, coloniaComercio), [colonias, ubicacion?.colonia_id])
+  // zona = donde el vecino está mirando: su visita (si usó su ubicación fuera de casa) o su casa
+  const zona = visita ?? ubicacion
+  const anillo = useCallback((coloniaComercio) => anilloEntre(colonias, zona?.colonia_id, coloniaComercio), [colonias, zona?.colonia_id])
+  /** Anillo desde una colonia dada (p. ej. la casa, para cobrar el envío aunque esté de visita). */
+  const anilloDesde = useCallback((origen, coloniaComercio) => anilloEntre(colonias, origen, coloniaComercio), [colonias])
   const coloniaPorId = useMemo(() => Object.fromEntries(colonias.map((c) => [c.id, c])), [colonias])
   // Taxonomía: subcategoría por slug y por id, con su categoría
   const taxonomia = useMemo(() => {
@@ -177,11 +187,11 @@ export function AppProvider({ children }) {
     }
   }, [taxo])
 
-  const misNegocios = useMisNegociosEstado({ uid, perfil, ubicacion })
+  const misNegocios = useMisNegociosEstado({ uid, perfil, ubicacion: zona })
 
   const valor = {
     listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
-    colonias, coloniaPorId, taxonomia, ubicacion, setUbicacion, verVecinas, setVerVecinas, anillo,
+    colonias, coloniaPorId, taxonomia, ubicacion, setUbicacion, visita, setVisita, zona, verVecinas, setVerVecinas, anillo, anilloDesde,
     carrito, setCarrito, vaciarCarrito, agregar, agregarVarios, cambiarCantidad,
     toast, avisar,
     ...misNegocios,

@@ -29,13 +29,26 @@ export function useMisNegociosEstado({ uid, perfil, ubicacion }) {
     return () => { vivo = false }
   }, [uid])
 
+  // Con cuenta: los del teléfono y los de la cuenta se juntan y quedan iguales en los dos lados
+  const enCuenta = perfil?.favoritos
+  useEffect(() => {
+    if (!uid || !Array.isArray(enCuenta)) return
+    setFavoritos((local) => {
+      const juntos = [...new Set([...enCuenta, ...local])].slice(-100)
+      guardarPref('favoritos', juntos)
+      if (juntos.length !== enCuenta.length) supabase.from('perfiles').update({ favoritos: juntos }).eq('id', uid).then(() => {})
+      return juntos
+    })
+  }, [uid, enCuenta])
+
   const alternarFavorito = useCallback((id) => {
     setFavoritos((f) => {
-      const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]
+      const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id].slice(-100)
       guardarPref('favoritos', n)
+      if (uid) supabase.from('perfiles').update({ favoritos: n }).eq('id', uid).then(() => {})
       return n
     })
-  }, [])
+  }, [uid])
 
   const tiendaSiempre = perfil?.tienda_favorita ?? leerPref('tienda_favorita', null)
   const esFavorito = useCallback((id) => favoritos.includes(id) || id === tiendaSiempre, [favoritos, tiendaSiempre])

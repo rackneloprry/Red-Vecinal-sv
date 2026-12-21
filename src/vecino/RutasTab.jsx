@@ -5,12 +5,13 @@
 import { useMemo, useState } from 'react'
 import { Route, ShieldCheck, Clock, MapPin, BellRing, CalendarDays, Radio, CheckCircle2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { FormUbicacion } from './Ubicacion.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo } from './VecinoApp.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
-import { horaTexto, DIAS_CORTOS, diaSemanaLocal, minutosAhoraLocal, haceCuanto, direccionTexto } from '../lib/formato.js'
+import { horaTexto, DIAS_CORTOS, diaSemanaLocal, minutosAhoraLocal, haceCuanto, direccionTexto, direccionCompleta } from '../lib/formato.js'
 import { Vacio, Boton, Hoja, EtiquetaProximidad, Cargando, ErrorCaja, inputClase, cx } from '../components/ui.jsx'
 
 const aMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
@@ -33,7 +34,7 @@ const ESTADOS = {
 const ESTADO_SOLICITUD = { pendiente: 'Enviada, esperando respuesta', aceptada: '¡Aceptada! Va para tu pasaje', atendida: 'Atendida', rechazada: 'No puede pasar esta vez', cancelada: 'Cancelada' }
 
 export default function RutasTab({ busqueda }) {
-  const { sesion, ubicacion, avisar } = useApp()
+  const { sesion, ubicacion, setUbicacion, zona, avisar } = useApp()
   const uid = sesion?.user?.id
   useReloj(60000)
   const [solicitar, setSolicitar] = useState(null)
@@ -122,8 +123,10 @@ export default function RutasTab({ busqueda }) {
         </>
       )}
       <Hoja abierta={Boolean(solicitar)} onCerrar={() => setSolicitar(null)} titulo={`Avisar a ${solicitar?.nombre ?? ''}`}
-        pie={<Boton tamano="lg" className="w-full" cargando={enviando} onClick={enviar}><BellRing className="h-5 w-5" /> Enviar solicitud</Boton>}>
-        <p className="text-sm text-stone-600">Le llegará al instante que lo esperás en <b>{direccionTexto(ubicacion)}</b>.</p>
+        pie={direccionCompleta(ubicacion) && <Boton tamano="lg" className="w-full" cargando={enviando} onClick={enviar}><BellRing className="h-5 w-5" /> Enviar solicitud</Boton>}>
+        {direccionCompleta(ubicacion)
+          ? <p className="text-base text-stone-600">Le llegará al instante que lo esperás en <b>{direccionTexto(ubicacion)}</b>.</p>
+          : <div><p className="mb-2 text-base font-bold">¿Dónde lo esperás?</p><FormUbicacion inicial={ubicacion ?? { colonia_id: zona?.colonia_id }} textoBoton="Usar esta dirección" onGuardar={(u) => { setUbicacion({ ...ubicacion, ...u }); avisar('Dirección guardada') }} /></div>}
         <textarea className={cx(inputClase, 'mt-3 min-h-[70px] text-sm')} placeholder="¿Qué necesitás? Ej. pegar suela de 2 pares de zapatos" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={300} />
       </Hoja>
     </section>

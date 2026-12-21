@@ -13,7 +13,8 @@ import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../com
 const ESTADOS = ['Como nuevo', 'Buen estado', 'Usado', 'Funciona bien', 'Para reparar']
 
 export default function PublicarGaraje({ onCerrar, onPublicado }) {
-  const { sesion, perfil, ubicacion, coloniaPorId, avisar } = useApp()
+  const { sesion, perfil, ubicacion: casa, zona, coloniaPorId, avisar } = useApp()
+  const ubicacion = casa ?? zona
   const [paso, setPaso] = useState(1)
   const [f, setF] = useState({ titulo: '', categoria: 'hogar', estado_articulo: 'Buen estado', descripcion: '', modo: 'precio', precio: '', acepta_cambio: false, alias: perfil?.nombre ?? ubicacion?.nombre ?? '' })
   const [fotos, setFotos] = useState([])

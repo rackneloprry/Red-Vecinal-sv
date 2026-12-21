@@ -70,7 +70,7 @@ function useMiTienda(cercanas) {
 }
 
 export default function MisListas() {
-  const { sesion, ubicacion, avisar, agregarVarios } = useApp()
+  const { sesion, zona: ubicacion, avisar, agregarVarios } = useApp()
   const navigate = useNavigate()
   const uid = sesion?.user?.id
   const catalogo = useCatalogo()

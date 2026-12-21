@@ -10,9 +10,11 @@ export default {
           500: '#10b981', 600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b', 950: '#022c22',
         },
         maiz: { 50: '#fffbeb', 100: '#fef3c7', 200: '#fde68a', 300: '#fcd34d', 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706', 700: '#b45309' },
+        crema: '#fffbf3',
         comal: { 400: '#f97316', 500: '#ea580c', 600: '#c2410c' },
       },
       fontFamily: {
+        redonda: ['Nunito', '"Segoe UI"', 'Roboto', 'system-ui', 'sans-serif'],
         sans: ['"Segoe UI"', 'Roboto', 'system-ui', '-apple-system', 'Helvetica Neue', 'Arial', 'sans-serif'],
       },
       boxShadow: {

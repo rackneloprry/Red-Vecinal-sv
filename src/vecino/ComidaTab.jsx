@@ -9,7 +9,7 @@ import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
-import { MisPreguntas, PreguntarHoja, useTiendasCercanas, ProductosEncontrados } from './Pedir.jsx'
+import { PreguntarHoja, useTiendasCercanas, ProductosEncontrados } from './Pedir.jsx'
 import { buscarEn } from '../lib/entender.js'
 import { Chips, Vacio, Interruptor } from '../components/ui.jsx'
 import { insigniaEnvioGratis } from '../lib/negocio.js'
@@ -17,9 +17,9 @@ import { useFiltrosTaxonomia } from './filtros.js'
 
 const PESTANA = ['comida_diario']
 
-export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito }) {
+export default function ComidaTab({ catalogo, busqueda, ranking, subInicial }) {
   const { compararNegocios } = useApp()
-  const [sub, setSub] = useState('todos')
+  const [sub, setSub] = useState(subInicial ?? 'todos')
   const [soloGratis, setSoloGratis] = useState(false)
   const [preguntar, setPreguntar] = useState(null)
   const cercanas = useTiendasCercanas(catalogo)
@@ -41,13 +41,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito })
 
   return (
     <section className="space-y-3">
-      <div>
-        <h1 className="text-xl font-extrabold text-stone-900">Comida y Diario</h1>
-        <p className="text-sm text-stone-500">Con el tiempo de espera real de cada negocio.</p>
-      </div>
-      <MisPreguntas catalogo={catalogo} abrirCarrito={abrirCarrito} />
       {busqueda.trim().length >= 2 && <ProductosEncontrados busqueda={busqueda} catalogo={catalogo} tiendas={cercanas} onAgregar={intentar} onPreguntar={() => setPreguntar(`¿Tenés ${busqueda.trim()}?`)} />}
-      <AvisosColonia />
       <Chips opciones={filtros.opciones} valor={sub} onChange={setSub} />
       <Interruptor id="gratis" activo={soloGratis} onChange={setSoloGratis} etiqueta={<span className="flex items-center gap-1"><Gift className="h-4 w-4 text-fuchsia-600" /> Solo con envío gratis</span>} />
       <AvisoRespaldo visible={respaldo} que="negocios de esta categoría" />
@@ -56,6 +50,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking, abrirCarrito })
       ) : (
         <div className="space-y-3">{ordenados.map((c) => <TarjetaComercio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} ranking={ranking} cercanas={cercanas} onAgregar={intentar} />)}</div>
       )}
+      <AvisosColonia />
       <RecomendarNegocio />
       {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
       {modal}

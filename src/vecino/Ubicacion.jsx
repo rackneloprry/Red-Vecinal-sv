@@ -7,7 +7,10 @@
  * Se guarda { colonia_id, pasaje, casa, lat, lng, referencia, nombre, telefono }.
  */
 import { lazy, Suspense, useState } from 'react'
-import { Home, ChevronRight, Truck, HeartHandshake, Clock, Search, LocateFixed, MapPin, Scissors, Store, ChevronDown, Loader2, CheckCircle2, Pencil } from 'lucide-react'
+import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Flame, Croissant, ShoppingBag, Bike, Check, LogIn } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useCatalogo } from '../hooks/useCatalogo.js'
+import { useUsarMiUbicacion, BotonMiUbicacion } from './MiUbicacion.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { buscarDireccion, miUbicacion, detectarColonia, dentroDeZona, coloniaDelPunto } from '../lib/geo.js'
 import { direccionTexto } from '../lib/formato.js'
@@ -219,25 +222,76 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
   )
 }
 
+/**
+ * Bienvenida (solo la primera vez en este teléfono): qué es la app, una sola pregunta
+ * "¿En qué colonia vivís?" y listo. Pasaje y casa se piden hasta el primer envío.
+ */
 export default function Bienvenida() {
-  const { setUbicacion } = useApp()
+  const { colonias, setUbicacion } = useApp()
+  const catalogo = useCatalogo()
+  const mi = useUsarMiUbicacion(catalogo.data?.comercios)
+  const elegir = (id) => setUbicacion({ colonia_id: id, pasaje: '', casa: '' })
+  const marca = (Icono, fondo, color) => <span className={`flex h-16 w-16 items-center justify-center rounded-3xl ${fondo} ${color} shadow-sm`}><Icono className="h-8 w-8" /></span>
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-vecinal-800 via-vecinal-700 to-vecinal-600">
-      <div className="mx-auto max-w-md px-5 pb-10 pt-[max(2.5rem,env(safe-area-inset-top))]">
-        <div className="mb-6 text-white">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25"><Home className="h-7 w-7" /></div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Red Vecinal</h1>
-          <p className="mt-1 text-vecinal-100">Lo que necesitás, a la vuelta de la esquina.</p>
-          <ul className="mt-5 space-y-2 text-sm text-vecinal-50">
-            <li className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0 text-maiz-300" /> Tiempo de espera real antes de salir de tu casa</li>
-            <li className="flex items-center gap-2"><Truck className="h-4 w-4 shrink-0 text-maiz-300" /> Envíos desde 35 centavos con repartidores locales</li>
-            <li className="flex items-center gap-2"><Scissors className="h-4 w-4 shrink-0 text-maiz-300" /> Reservá turno en barberías, salones y más</li>
-            <li className="flex items-center gap-2"><HeartHandshake className="h-4 w-4 shrink-0 text-maiz-300" /> Venta de garaje y vendedores ambulantes</li>
-            <li className="flex items-center gap-2"><Store className="h-4 w-4 shrink-0 text-maiz-300" /> ¿Tenés negocio? Comprá al por mayor a proveedores de la zona</li>
-          </ul>
+    <div className="min-h-dvh bg-crema font-redonda text-stone-900">
+      <div className="mx-auto max-w-md pb-10 pt-[env(safe-area-inset-top)]">
+        <header className="flex items-center gap-2.5 px-5 pb-3 pt-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-vecinal-700 text-white"><Home className="h-5 w-5" /></span>
+          <span className="text-xl font-black text-vecinal-900">Red Vecinal</span>
+          <Link to="/cuenta" className="ml-auto flex min-h-[44px] items-center rounded-2xl border-2 border-vecinal-700 px-4 text-base font-extrabold text-vecinal-700">Entrar</Link>
+        </header>
+
+        <div className="mx-5 flex items-center justify-center gap-4 rounded-[22px] bg-maiz-100 py-7" aria-hidden="true">
+          {marca(Flame, 'bg-orange-100', 'text-comal-600')}
+          {marca(Croissant, 'bg-maiz-200', 'text-maiz-700')}
+          {marca(Store, 'bg-vecinal-100', 'text-vecinal-700')}
         </div>
-        <div className="rounded-3xl bg-white p-5 shadow-xl"><FormUbicacion onGuardar={setUbicacion} textoBoton="Entrar a mi colonia" /></div>
+
+        <section className="px-5 pt-5">
+          <h1 className="text-[31px] font-black leading-tight text-vecinal-900">Pedí a las tiendas de tu colonia</h1>
+          <p className="mt-2 text-lg leading-snug text-stone-700">Tortillas, pupusas, pan y lo de la tienda. Te lo llevan por <b className="text-stone-900">35 centavos</b> o pasás a traerlo.</p>
+        </section>
+
+        <section className="mx-4 mt-5 rounded-3xl bg-white p-4 pt-5 shadow-[0_2px_4px_rgba(6,78,59,.06),0_10px_28px_rgba(6,78,59,.10)]">
+          <h2 className="mb-3 px-1 text-[22px] font-black">¿En qué colonia vivís?</h2>
+          <div className="grid grid-cols-2 gap-2.5">
+            {colonias.map((c) => (
+              <button key={c.id} type="button" onClick={() => elegir(c.id)}
+                className="flex min-h-[76px] items-center rounded-[18px] border-2 border-stone-300 px-3.5 py-3 text-left text-[17px] font-extrabold leading-tight text-stone-900 active:border-vecinal-600 active:bg-vecinal-50">
+                {c.corto}
+              </button>
+            ))}
+          </div>
+          <BotonMiUbicacion className="mt-3" onClick={mi.ubicar} cargando={mi.cargando} />
+        </section>
+
+        <section className="mx-4 mt-3.5 space-y-2.5 rounded-[20px] border-2 border-dashed border-vecinal-200 p-4">
+          <p className="text-[17px] font-extrabold">¿Ya usaste Red Vecinal en otro teléfono?</p>
+          <p className="text-base leading-snug text-stone-600">Entrá con tu cuenta y te aparecen tu dirección, tus tiendas favoritas y tus pedidos.</p>
+          <Link to="/cuenta" className="flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl bg-vecinal-700 text-[17px] font-extrabold text-white"><LogIn className="h-5 w-5" /> Entrar con Google o correo</Link>
+        </section>
+
+        <section className="px-5 pt-7">
+          <h2 className="mb-3.5 text-[22px] font-black">Así de fácil</h2>
+          <ol className="space-y-3">
+            {[[Store, 'bg-vecinal-100 text-vecinal-700', 'Elegís la tienda'], [ShoppingBag, 'bg-maiz-100 text-maiz-700', 'Pedís lo que querés, como en la tienda'], [Bike, 'bg-orange-100 text-comal-600', 'Te lo llevan o pasás a traerlo']].map(([I, cl, t], i) => (
+              <li key={t} className="flex items-center gap-3.5">
+                <span className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl ${cl}`}><I className="h-6 w-6" /></span>
+                <span className="text-lg leading-snug"><b>{i + 1}.</b> {t}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <ul className="mx-4 mt-7 space-y-2.5 rounded-[20px] bg-vecinal-50 px-4 py-4">
+          {['Elegís tu colonia una sola vez', 'Pagás en efectivo al recibir', 'Negocios de tu misma colonia'].map((t) => (
+            <li key={t} className="flex items-center gap-2.5 text-[17px] font-bold text-vecinal-900"><Check className="h-5 w-5" strokeWidth={2.6} /> {t}</li>
+          ))}
+        </ul>
+
+        <p className="px-5 pt-7 text-center"><Link to="/cuenta?registrar=comercio" className="text-base font-extrabold text-vecinal-700 underline underline-offset-4">¿Tenés un negocio? Registralo gratis →</Link></p>
       </div>
+      {mi.vista}
     </div>
   )
 }

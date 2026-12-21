@@ -14,7 +14,7 @@ import { TIPOS_AVISO } from '../lib/negocio.js'
 const cerrados = new Set()   // por sesión de la app
 
 export default function AvisosColonia() {
-  const { ubicacion, coloniaPorId, verVecinas } = useApp()
+  const { zona: ubicacion, coloniaPorId, verVecinas } = useApp()
   const [, refrescar] = useState(0)
   const ahora = useReloj(60000)
   const avisos = useConsulta(() => q(supabase.from('avisos').select('id, marca, tipo, titulo, texto, lugar, colonias, inicia_at, termina_at, imagen_url')

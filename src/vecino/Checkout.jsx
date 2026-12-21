@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, Trash2, Footprints, Bike, AlertTriangle, Banknote, Smartphone, Copy, MapPin, Gift, CalendarClock, Zap, BookOpen } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
-import { usd, hoyLocal, localAIso, direccionTexto, centavos } from '../lib/formato.js'
+import { direccionCompleta, usd, hoyLocal, localAIso, direccionTexto, centavos } from '../lib/formato.js'
+import { FormUbicacion } from './Ubicacion.jsx'
 import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon, disponibleFiado, flujoDe } from '../lib/negocio.js'
 import { useFiado } from './Fiado.jsx'
 import { copiarTexto } from '../lib/alertas.js'
@@ -27,7 +28,7 @@ function OpcionEntrega({ activa, onClick, icono: Icono, titulo, precio, eta, des
 }
 
 export default function Checkout({ catalogo, onCerrar, onCreado }) {
-  const { carrito, cambiarCantidad, vaciarCarrito, ubicacion, anillo, coloniaPorId, avisar, cuentaReal, taxonomia } = useApp()
+  const { carrito, cambiarCantidad, vaciarCarrito, ubicacion, setUbicacion, visita, zona, anilloDesde, coloniaPorId, avisar, cuentaReal, taxonomia } = useApp()
   const { cuentas } = useFiado()
   const comercio = catalogo.comercios.find((c) => c.id === carrito.comercio_id)
   const productos = catalogo.porComercio[carrito.comercio_id] ?? []
@@ -40,8 +41,12 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
     })
     .filter(Boolean)
 
-  const a = comercio ? anillo(comercio.colonia_id) : 'inter'
-  const [tipo, setTipo] = useState(comercio?.acepta_domicilio ? 'domicilio' : 'retiro')
+  // El envío se cobra desde la casa del vecino aunque esté mirando otra colonia
+  const origen = (ubicacion ?? zona)?.colonia_id
+  const a = comercio ? anilloDesde(origen, comercio.colonia_id) : 'inter'
+  // De visita en otra colonia, lo normal es pasar a traerlo
+  const [tipo, setTipo] = useState(comercio?.acepta_domicilio && !(visita && comercio?.acepta_retiro) ? 'domicilio' : 'retiro')
+  const faltaDireccion = tipo === 'domicilio' && !direccionCompleta(ubicacion)
   const fueraDeHorario = comercio && ['cerrado', 'agotado'].includes(comercio.estado_tienda)
   const [momento, setMomento] = useState(fueraDeHorario ? 'programado' : 'asap')
   const permiteFuturo = flujoDe(taxonomia, comercio) === 'encargo' || comercio?.categoria === 'servicios'
@@ -82,7 +87,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
   const validoProgramado = momento === 'asap' || (horaProgramadaIso && new Date(horaProgramadaIso).getTime() > Date.now() + 15 * 60000)
   const disponible = cuentaFiado ? disponibleFiado(cuentaFiado) : 0
   const faltaFiado = metodo === 'fiado' ? +(total - disponible).toFixed(2) : 0
-  const listo = items.length > 0 && validoProgramado && (metodo !== 'transferencia' || comprobante) && (vuelto == null || vuelto >= 0) && faltaFiado <= 0
+  const listo = items.length > 0 && !faltaDireccion && validoProgramado && (metodo !== 'transferencia' || comprobante) && (vuelto == null || vuelto >= 0) && faltaFiado <= 0
 
   if (!comercio) {
     return <Hoja abierta onCerrar={onCerrar} titulo="Tu pedido"><p className="py-8 text-center text-sm text-stone-500">Este comercio ya no está disponible.</p><Boton variante="contorno" className="w-full" onClick={() => { vaciarCarrito(); onCerrar() }}>Vaciar carrito</Boton></Hoja>
@@ -95,7 +100,9 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
       const pedido = await rpc('crear_pedido_con_stock', {
         payload: {
           comercio_id: comercio.id, tipo_entrega: tipo, momento, hora_programada: horaProgramadaIso,
-          colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa ?? '', referencia: ubicacion.referencia, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null,
+          ...(tipo === 'domicilio'
+            ? { colonia_id: ubicacion.colonia_id, pasaje: ubicacion.pasaje, casa: ubicacion.casa ?? '', referencia: ubicacion.referencia, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null }
+            : { colonia_id: origen, pasaje: direccionCompleta(ubicacion) ? ubicacion.pasaje : 'Pasa a traerlo al local', casa: ubicacion?.casa ?? '', referencia: ubicacion?.referencia ?? null, lat: null, lng: null }),
           cliente_nombre: nombre, cliente_telefono: telefono, metodo_pago: metodo, paga_con: pagaConFinal,
           comprobante_url: metodo === 'transferencia' ? comprobante : null, nota,
           items: items.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad })),
@@ -113,9 +120,15 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Tu pedido"
-      pie={<Boton tamano="lg" className="w-full" disabled={!listo} cargando={enviando} onClick={confirmar}>
-        Confirmar pedido · {usd(total)}
-      </Boton>}>
+      pie={faltaDireccion ? (
+        <Boton tamano="lg" variante="contorno" className="w-full" onClick={() => document.getElementById('falta-direccion')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+          Falta tu dirección: agregala abajo
+        </Boton>
+      ) : (
+        <Boton tamano="lg" className="w-full" disabled={!listo} cargando={enviando} onClick={confirmar}>
+          Confirmar pedido · {usd(total)}
+        </Boton>
+      )}>
       <div className="space-y-5">
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -257,8 +270,20 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
 
         <div className="rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500"><MapPin className="h-3.5 w-3.5" /> {tipo === 'domicilio' ? 'Entregar en' : 'Tus datos'}</p>
-          <p className="mt-1 text-sm font-semibold text-stone-800">{coloniaPorId[ubicacion.colonia_id]?.nombre}</p>
-          <p className="text-sm text-stone-700">{direccionTexto(ubicacion)}{ubicacion.referencia ? ` · ${ubicacion.referencia}` : ''}</p>
+          {tipo === 'domicilio' && faltaDireccion ? (
+            <div className="mt-2" id="falta-direccion">
+              <p className="mb-2 text-base font-bold text-stone-900">¿A dónde te lo llevamos?</p>
+              <FormUbicacion inicial={ubicacion ?? { colonia_id: origen }} textoBoton="Usar esta dirección"
+                onGuardar={(u) => { setUbicacion({ ...ubicacion, ...u, nombre: u.nombre || nombre, telefono: u.telefono || telefono }); avisar('Dirección guardada para tus próximos pedidos') }} />
+            </div>
+          ) : tipo === 'domicilio' ? (
+            <>
+              <p className="mt-1 text-sm font-semibold text-stone-800">{coloniaPorId[ubicacion.colonia_id]?.nombre}</p>
+              <p className="text-sm text-stone-700">{direccionTexto(ubicacion)}{ubicacion.referencia ? ` · ${ubicacion.referencia}` : ''}</p>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-stone-700">Pasás a traerlo a <b>{comercio.nombre}</b> · {comercio.pasaje}</p>
+          )}
           <div className="mt-2 grid grid-cols-2 gap-2">
             <input className={inputClase} placeholder="Tu nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} />
             <input className={inputClase} inputMode="tel" placeholder="Teléfono" value={telefono} onChange={(e) => setTelefono(e.target.value)} maxLength={15} />

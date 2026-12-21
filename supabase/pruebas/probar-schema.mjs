@@ -286,6 +286,13 @@ console.log(l2.nombre === 'Lo del desayuno' && l2.owner_id === U.cli ? '✔' : '
 await falla('lista con más de 60 productos', U.cli, `insert into listas_compra(nombre, items) select 'Grande', jsonb_agg(jsonb_build_object('texto','x')) from generate_series(1,61)`)
 await como(U.cli, `update perfiles set tienda_favorita=$1 where id=$2`, [com, U.cli])
 console.log((await uno(U.cli, 'select tienda_favorita t from perfiles where id=$1', [U.cli])).t === com ? '✔' : '✘', 'tienda de siempre guardada en el perfil')
+await como(U.cli, `update perfiles set favoritos=array[$1::uuid] where id=$2`, [com, U.cli])
+console.log((await uno(U.cli, 'select favoritos f from perfiles where id=$1', [U.cli])).f?.[0] === com ? '✔' : '✘', 'favoritos (corazón) guardados en la cuenta')
+{
+  let fallo = false
+  try { await como(U.cli, `update perfiles set favoritos=(select array_agg(gen_random_uuid()) from generate_series(1,101)) where id=$1`, [U.cli]) } catch { fallo = true }
+  console.log(fallo ? '✔' : '✘', 'favoritos: máximo 100')
+}
 
 const preg = (await uno(U.cli, `select preguntar_tiendas('¿Tenés Maseca?', $1, 'c10-1', 'Niña Carmen') id`, [[com]])).id
 console.log('✔ vecino pregunta a la tienda | la tienda la ve:', (await uno(U.dueno, 'select count(*)::int n from preguntas_tienda')).n, '| otro vecino:', (await uno(U.otro, 'select count(*)::int n from preguntas_tienda')).n)

@@ -11,7 +11,7 @@ import { normalizar } from '../lib/formato.js'
 const ORDEN = { local: 0, inter: 1 }
 
 export function useProximidad(items, { busqueda = '', textoDe, coloniasDe, coincide }) {
-  const { ubicacion, verVecinas, anillo, coloniaPorId } = useApp()
+  const { zona: ubicacion, verVecinas, anillo, coloniaPorId } = useApp()
   return useMemo(() => {
     const mia = coloniaPorId[ubicacion?.colonia_id]
     const q = normalizar(busqueda.trim())
