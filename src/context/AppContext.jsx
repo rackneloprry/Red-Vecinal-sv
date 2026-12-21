@@ -8,6 +8,7 @@ import { supabase, q } from '../lib/supabase.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { anilloEntre } from '../lib/negocio.js'
 
+const SELECT_COLONIA = '*, distrito:distritos(nombre, municipio, departamento)'
 const Ctx = createContext(null)
 const CARRITO_VACIO = { comercio_id: null, items: [] }
 
@@ -17,6 +18,15 @@ export function AppProvider({ children }) {
   const [listo, setListo] = useState(false)
   const [errorSesion, setErrorSesion] = useState(null)
   const [colonias, setColonias] = useState([])
+  // Colonias de fuera de la Red que este vecino usa (su casa, su visita): se cargan al vuelo
+  const [coloniasExtra, setColoniasExtra] = useState({})
+  const cargarColonias = useCallback(async (ids) => {
+    const faltan = [...new Set(ids.filter(Boolean))]
+    if (!faltan.length) return []
+    const filas = await q(supabase.from('colonias').select(SELECT_COLONIA).in('id', faltan))
+    setColoniasExtra((x) => ({ ...x, ...Object.fromEntries(filas.map((c) => [c.id, c])) }))
+    return filas
+  }, [])
   const [taxo, setTaxo] = useState({ categorias: [], subcategorias: [] })
   const [ubicacion, setUbicacionState] = useState(() => leerPref('ubicacion', null))
   const [verVecinas, setVerVecinasState] = useState(() => leerPref('vecinas', false))
@@ -50,7 +60,8 @@ export function AppProvider({ children }) {
       try {
         const [{ data: { session } }, cols, cats, subs] = await Promise.all([
           supabase.auth.getSession(),
-          q(supabase.from('colonias').select('*').order('orden')),
+          // Solo las colonias con negocios en la Red; las demás del país se buscan cuando hacen falta
+          q(supabase.from('colonias').select(SELECT_COLONIA).eq('servicio', true).order('orden')),
           q(supabase.from('categorias').select('*').eq('activa', true).order('orden')),
           q(supabase.from('subcategorias').select('*').eq('activa', true).order('orden')),
         ])
@@ -171,10 +182,15 @@ export function AppProvider({ children }) {
 
   // zona = donde el vecino está mirando: su visita (si usó su ubicación fuera de casa) o su casa
   const zona = visita ?? ubicacion
-  const anillo = useCallback((coloniaComercio) => anilloEntre(colonias, zona?.colonia_id, coloniaComercio), [colonias, zona?.colonia_id])
+  const coloniaPorId = useMemo(() => ({ ...coloniasExtra, ...Object.fromEntries(colonias.map((c) => [c.id, c])) }), [colonias, coloniasExtra])
+  // La casa o la visita en una colonia que no está cargada: se trae
+  useEffect(() => {
+    const faltan = [ubicacion?.colonia_id, visita?.colonia_id].filter((id) => id && !coloniaPorId[id])
+    if (faltan.length && colonias.length) cargarColonias(faltan).catch(() => {})
+  }, [ubicacion?.colonia_id, visita?.colonia_id, coloniaPorId, colonias.length, cargarColonias])
+  const anillo = useCallback((coloniaComercio) => anilloEntre(coloniaPorId, zona?.colonia_id, coloniaComercio), [coloniaPorId, zona?.colonia_id])
   /** Anillo desde una colonia dada (p. ej. la casa, para cobrar el envío aunque esté de visita). */
-  const anilloDesde = useCallback((origen, coloniaComercio) => anilloEntre(colonias, origen, coloniaComercio), [colonias])
-  const coloniaPorId = useMemo(() => Object.fromEntries(colonias.map((c) => [c.id, c])), [colonias])
+  const anilloDesde = useCallback((origen, coloniaComercio) => anilloEntre(coloniaPorId, origen, coloniaComercio), [coloniaPorId])
   // Taxonomía: subcategoría por slug y por id, con su categoría
   const taxonomia = useMemo(() => {
     const catPorId = Object.fromEntries(taxo.categorias.map((c) => [c.id, c]))
@@ -191,7 +207,7 @@ export function AppProvider({ children }) {
 
   const valor = {
     listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
-    colonias, coloniaPorId, taxonomia, ubicacion, setUbicacion, visita, setVisita, zona, verVecinas, setVerVecinas, anillo, anilloDesde,
+    colonias, coloniaPorId, cargarColonias, taxonomia, ubicacion, setUbicacion, visita, setVisita, zona, verVecinas, setVerVecinas, anillo, anilloDesde,
     carrito, setCarrito, vaciarCarrito, agregar, agregarVarios, cambiarCantidad,
     toast, avisar,
     ...misNegocios,

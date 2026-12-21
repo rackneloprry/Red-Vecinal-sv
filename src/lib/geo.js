@@ -14,6 +14,13 @@ export const CENTRO_ZONA = { lat: 13.6589, lng: -89.1831 }
 const CAJA = { oeste: -89.225, norte: 13.695, este: -89.150, sur: 13.620 }
 
 export const dentroDeZona = (lat, lng) => lat <= CAJA.norte && lat >= CAJA.sur && lng >= CAJA.oeste && lng <= CAJA.este
+/** ¿El punto está en El Salvador? (recuadro del país; la Red ya cubre todas sus colonias) */
+const PAIS = { oeste: -90.15, norte: 14.46, este: -87.65, sur: 13.10 }
+export const dentroDeElSalvador = (lat, lng) => lat <= PAIS.norte && lat >= PAIS.sur && lng >= PAIS.oeste && lng <= PAIS.este
+/** Recuadro de búsqueda alrededor de la colonia (o todo el país si no tiene punto). */
+const cajaDe = (colonia) => (colonia?.lat != null
+  ? { oeste: Number(colonia.lng) - 0.03, norte: Number(colonia.lat) + 0.03, este: Number(colonia.lng) + 0.03, sur: Number(colonia.lat) - 0.03 }
+  : PAIS)
 
 /** Quita lo que los mapas no conocen (polígono, block, senda, casa) para buscar la colonia. */
 function soloLugar(texto) {
@@ -22,15 +29,15 @@ function soloLugar(texto) {
     .replace(/[,#]+/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-async function nominatim(q) {
+async function nominatim(q, caja = CAJA) {
   const params = new URLSearchParams({
     q, format: 'jsonv2', limit: '3', countrycodes: 'sv', 'accept-language': 'es', bounded: '1',
-    viewbox: `${CAJA.oeste},${CAJA.norte},${CAJA.este},${CAJA.sur}`,
+    viewbox: `${caja.oeste},${caja.norte},${caja.este},${caja.sur}`,
   })
   const r = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' } })
   if (!r.ok) throw new Error('El buscador de mapas no respondió. Probá de nuevo o marcá tu casa en el mapa.')
   const lista = await r.json()
-  return lista.map((x) => ({ lat: Number(x.lat), lng: Number(x.lon), nombre: x.display_name })).filter((x) => dentroDeZona(x.lat, x.lng))
+  return lista.map((x) => ({ lat: Number(x.lat), lng: Number(x.lon), nombre: x.display_name })).filter((x) => dentroDeElSalvador(x.lat, x.lng))
 }
 
 /**
@@ -40,17 +47,17 @@ async function nominatim(q) {
 export async function buscarDireccion(texto, colonia) {
   const limpio = texto.trim()
   if (limpio.length < 3) return null
-  let r = await nominatim(`${limpio}, San Marcos, San Salvador`)
+  const caja = cajaDe(colonia)
+  const zona = [colonia?.distrito?.nombre, colonia?.distrito?.departamento].filter(Boolean).join(', ') || 'El Salvador'
+  let r = await nominatim(`${limpio}, ${zona}`, caja)
   if (r.length) return { ...r[0], exacta: true }
   const lugar = soloLugar(limpio) || colonia?.nombre
   if (lugar && lugar !== limpio) {
-    r = await nominatim(`${lugar}, San Marcos, San Salvador`)
+    r = await nominatim(`${lugar}, ${zona}`, caja)
     if (r.length) return { ...r[0], exacta: false }
   }
-  if (colonia && colonia.nombre !== lugar) {
-    r = await nominatim(`${colonia.nombre}, San Marcos, San Salvador`)
-    if (r.length) return { ...r[0], exacta: false }
-  }
+  // Sin resultado: el punto de la colonia (el vecino acerca el pin a su casa)
+  if (colonia?.lat != null) return { lat: Number(colonia.lat), lng: Number(colonia.lng), exacta: false }
   return null
 }
 

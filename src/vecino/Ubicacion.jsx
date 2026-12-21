@@ -1,7 +1,6 @@
 /**
  * Dirección del vecino, como en las tiendas en línea, en dos pasos:
- *  1. Lo general: escribirla como se la diría a un taxista ("10 de Octubre segunda etapa")
- *     o "Estoy en mi casa" (GPS). De ahí sale la colonia (o se elige con un toque).
+ *  1. La colonia: buscarla por nombre entre todas las de El Salvador o "Estoy en mi casa" (GPS).
  *  2. Solo lo que falta: calle o pasaje (botones con los de esa colonia, u "Otro"),
  *     número de casa, el pin bien puesto en el mapa y, si quiere, una referencia.
  * Se guarda { colonia_id, pasaje, casa, lat, lng, referencia, nombre, telefono }.
@@ -9,10 +8,11 @@
 import { lazy, Suspense, useState } from 'react'
 import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Flame, Croissant, ShoppingBag, Bike, Check, LogIn } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useCatalogo } from '../hooks/useCatalogo.js'
 import { useUsarMiUbicacion, BotonMiUbicacion } from './MiUbicacion.jsx'
+import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import { useApp } from '../context/AppContext.jsx'
-import { buscarDireccion, miUbicacion, detectarColonia, dentroDeZona, coloniaDelPunto } from '../lib/geo.js'
+import { buscarDireccion, miUbicacion, dentroDeElSalvador } from '../lib/geo.js'
+import { supabase } from '../lib/supabase.js'
 import { direccionTexto } from '../lib/formato.js'
 import { Boton, Campo, inputClase, cx } from '../components/ui.jsx'
 
@@ -21,9 +21,8 @@ const r6 = (n) => Math.round(n * 1e6) / 1e6
 const OTRO = '__otro__'
 
 export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
-  const { colonias, coloniaPorId } = useApp()
+  const { coloniaPorId, cargarColonias } = useApp()
   const [paso, setPaso] = useState(inicial?.colonia_id ? 2 : 1)
-  const [general, setGeneral] = useState('')
   const [coloniaId, setColoniaId] = useState(inicial?.colonia_id ?? '')
   const pasajesDe = (id) => coloniaPorId[id]?.pasajes ?? []
   const pasajeIni = (inicial?.pasaje ?? '').trim()
@@ -46,43 +45,19 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
     if (id !== coloniaId) { setPasaje(''); setPasajeOtro('') }
   }
 
-  // Si en lo general ya escribió "pasaje 4" o "casa 12", se lo adelantamos al paso 2
-  const adelantarDetalles = (texto, id) => {
-    const t = texto.toLowerCase()
-    const casaM = t.match(/\b(?:casa|#|n[uú]mero|no\.?)\s*#?\s*([0-9]+[a-z]?)/i)
-    if (casaM && !casa) setCasa(casaM[1].toUpperCase())
-    const psjM = t.match(/\b(?:pasaje|psje\.?|pje\.?)\s*([0-9]+)/i)
-    if (psjM && !pasaje) {
-      const hit = (coloniaPorId[id]?.pasajes ?? []).find((p) => new RegExp(`^pasaje ${psjM[1]}\\b`, 'i').test(p))
-      if (hit) setPasaje(hit)
-    }
-  }
-
-  const continuarConTexto = async () => {
-    setBuscando('texto'); setMensaje(null)
-    const id = detectarColonia(general, colonias) || coloniaId
-    if (id) { elegirColonia(id); adelantarDetalles(general, id) }
-    try {
-      const r = await buscarDireccion(general, coloniaPorId[id])
-      if (r && !punto) setPunto({ lat: r.lat, lng: r.lng })
-    } catch { /* el mapa es ayuda, no requisito */ }
-    setBuscando(null)
-    if (id) setPaso(2)
-    else setMensaje({ tipo: 'aviso', texto: 'No reconocimos la colonia. Tocá la tuya aquí abajo.' })
-  }
-
   const gps = async () => {
     setBuscando('gps'); setMensaje(null)
     try {
       const p = await miUbicacion()
-      if (!dentroDeZona(p.lat, p.lng)) {
-        setMensaje({ tipo: 'aviso', texto: 'Tu ubicación no está en la zona de la Red (San Marcos). Escribí tu dirección o elegí tu colonia.' })
+      if (!dentroDeElSalvador(p.lat, p.lng)) {
+        setMensaje({ tipo: 'aviso', texto: 'Tu ubicación aparece fuera de El Salvador. Buscá tu colonia por nombre.' })
         return
       }
       setPunto({ lat: p.lat, lng: p.lng })
-      const id = await coloniaDelPunto(p.lat, p.lng, colonias)
-      if (id) { elegirColonia(id); setPaso(2) }
-      else setMensaje({ tipo: 'ok', texto: 'Te ubicamos en el mapa. Ahora tocá tu colonia.' })
+      const { data: cerca } = await supabase.rpc('colonias_cerca', { p_lat: p.lat, p_lng: p.lng, p_limite: 1 })
+      if (cerca?.[0] && Number(cerca[0].metros) <= 700 && paso === 1) {
+        await cargarColonias([cerca[0].id]); elegirColonia(cerca[0].id); setPaso(2)
+      } else if (paso === 1) setMensaje({ tipo: 'ok', texto: 'Te ubicamos en el mapa. Ahora buscá tu colonia por nombre.' })
     } catch (e) { setMensaje({ tipo: 'aviso', texto: e.message }) } finally { setBuscando(null) }
   }
 
@@ -110,41 +85,15 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
     })
   }
 
-  const chipsColonia = (
-    <div className="grid grid-cols-2 gap-2">
-      {colonias.map((c) => (
-        <button key={c.id} type="button" onClick={() => { elegirColonia(c.id); if (paso === 1) setPaso(2) }}
-          className={cx('min-h-[52px] rounded-2xl border-2 px-3 py-2 text-left text-sm font-semibold leading-tight transition',
-            coloniaId === c.id ? 'border-vecinal-600 bg-vecinal-50 text-vecinal-900' : 'border-stone-200 bg-white text-stone-700')}>
-          {c.nombre}
-        </button>
-      ))}
-    </div>
-  )
-
   if (paso === 1) {
     return (
       <div className="space-y-4">
         <p className="text-xs font-bold uppercase tracking-wide text-stone-400">Paso 1 de 2 · ¿Dónde vivís?</p>
-        <div>
-          <label htmlFor="direccion" className="mb-1 block text-base font-bold text-stone-800">Escribí tu dirección</label>
-          <p className="mb-2 text-sm text-stone-500">Lo general basta: la colonia y, si querés, el pasaje y la casa.</p>
-          <input id="direccion" className={cx(inputClase, 'text-lg')} value={general} maxLength={200} autoComplete="street-address"
-            onChange={(e) => setGeneral(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && general.trim().length >= 3) { e.preventDefault(); continuarConTexto() } }}
-            placeholder="Ej. 10 de Octubre segunda etapa, pasaje 4" />
-        </div>
-        <Boton tamano="lg" className="w-full" disabled={general.trim().length < 3 || Boolean(buscando)} onClick={continuarConTexto}>
-          {buscando === 'texto' ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />} Continuar
-        </Boton>
-        <div className="flex items-center gap-3 text-xs font-semibold text-stone-400"><span className="h-px flex-1 bg-stone-200" />o<span className="h-px flex-1 bg-stone-200" /></div>
+        <BuscadorColonia punto={punto} onElegir={async (c) => { await cargarColonias([c.id]); elegirColonia(c.id); setPaso(2) }} />
         <Boton variante="contorno" tamano="lg" className="w-full" disabled={Boolean(buscando)} onClick={gps}>
           {buscando === 'gps' ? <Loader2 className="h-5 w-5 animate-spin" /> : <LocateFixed className="h-5 w-5" />} Estoy en mi casa: usar mi ubicación
         </Boton>
         {mensaje && <p className={cx('rounded-xl p-3 text-sm', mensaje.tipo === 'ok' ? 'bg-vecinal-50 text-vecinal-900' : 'bg-amber-50 text-amber-900')}>{mensaje.texto}</p>}
-        <div>
-          <span className="mb-2 block text-sm font-bold text-stone-700">O tocá tu colonia</span>
-          {chipsColonia}
-        </div>
         <p className="text-center text-xs text-stone-500">No necesitás crear cuenta. Tu dirección solo la ve el negocio al que le pedís.</p>
       </div>
     )
@@ -193,7 +142,7 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
           </div>
         </div>
         <Suspense fallback={<div className="flex h-[220px] items-center justify-center rounded-2xl bg-stone-100 text-sm text-stone-500"><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Cargando mapa…</div>}>
-          <Mapa punto={punto} onMover={(p) => { setPunto(p); setMensaje(null) }} />
+          <Mapa punto={punto} centro={colonia} onMover={(p) => { setPunto(p); setMensaje(null) }} />
         </Suspense>
         <p className="mt-1.5 flex items-center gap-1 text-xs text-stone-500"><MapPin className="h-3.5 w-3.5" />{punto ? 'Arrastrá el pin o tocá el mapa si no está en tu casa.' : 'Tocá tu casa en el mapa (opcional, pero ayuda al repartidor).'}</p>
         {mensaje && <p className={cx('mt-2 rounded-xl p-3 text-sm', mensaje.tipo === 'ok' ? 'bg-vecinal-50 text-vecinal-900' : 'bg-amber-50 text-amber-900')}>{mensaje.texto}</p>}
@@ -227,10 +176,12 @@ export function FormUbicacion({ inicial, onGuardar, textoBoton = 'Guardar' }) {
  * "¿En qué colonia vivís?" y listo. Pasaje y casa se piden hasta el primer envío.
  */
 export default function Bienvenida() {
-  const { colonias, setUbicacion } = useApp()
-  const catalogo = useCatalogo()
-  const mi = useUsarMiUbicacion(catalogo.data?.comercios)
-  const elegir = (id) => setUbicacion({ colonia_id: id, pasaje: '', casa: '' })
+  const { setUbicacion, cargarColonias } = useApp()
+  const mi = useUsarMiUbicacion()
+  const elegir = async (c) => {
+    await cargarColonias([c.id])
+    setUbicacion({ colonia_id: c.id, pasaje: '', casa: '' })
+  }
   const marca = (Icono, fondo, color) => <span className={`flex h-16 w-16 items-center justify-center rounded-3xl ${fondo} ${color} shadow-sm`}><Icono className="h-8 w-8" /></span>
   return (
     <div className="min-h-dvh bg-crema font-redonda text-stone-900">
@@ -254,14 +205,7 @@ export default function Bienvenida() {
 
         <section className="mx-4 mt-5 rounded-3xl bg-white p-4 pt-5 shadow-[0_2px_4px_rgba(6,78,59,.06),0_10px_28px_rgba(6,78,59,.10)]">
           <h2 className="mb-3 px-1 text-[22px] font-black">¿En qué colonia vivís?</h2>
-          <div className="grid grid-cols-2 gap-2.5">
-            {colonias.map((c) => (
-              <button key={c.id} type="button" onClick={() => elegir(c.id)}
-                className="flex min-h-[76px] items-center rounded-[18px] border-2 border-stone-300 px-3.5 py-3 text-left text-[17px] font-extrabold leading-tight text-stone-900 active:border-vecinal-600 active:bg-vecinal-50">
-                {c.corto}
-              </button>
-            ))}
-          </div>
+          <BuscadorColonia onElegir={elegir} />
           <BotonMiUbicacion className="mt-3" onClick={mi.ubicar} cargando={mi.cargando} />
         </section>
 
@@ -290,6 +234,7 @@ export default function Bienvenida() {
         </ul>
 
         <p className="px-5 pt-7 text-center"><Link to="/cuenta?registrar=comercio" className="text-base font-extrabold text-vecinal-700 underline underline-offset-4">¿Tenés un negocio? Registralo gratis →</Link></p>
+        <p className="px-5 pt-5 text-center text-xs text-stone-500">Colonias de El Salvador: © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a></p>
       </div>
       {mi.vista}
     </div>

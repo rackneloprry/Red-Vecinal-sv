@@ -443,3 +443,37 @@ console.log(tarDemo.join() === '0.75,0.35' ? '✔' : '✘', 'desde la 1ª Etapa:
 await db.exec(readFileSync(new URL('../limpiar_demo.sql', import.meta.url), 'utf8'))
 const tras = (await db.query(`select (select count(*)::int from comercios where es_demo) d, (select count(*)::int from categorias) cat, (select count(*)::int from colonias) col, (select count(*)::int from perfiles) per`)).rows[0]
 console.log(tras.d === 0 && tras.cat === 15 && tras.col === 4 && tras.per > 0 ? '✔' : '✘', 'limpiar_demo.sql: sin demos; colonias, categorías y perfiles intactos')
+
+// ---------- 010: colonias de todo el país ----------
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const datosSv = readFileSync(new URL('../datos/colonias_sv.sql', import.meta.url), 'utf8')
+await db.exec(datosSv); await db.exec(datosSv)   // dos veces: idempotente
+const pais = (await db.query(`select (select count(*)::int from distritos) d, (select count(distinct municipio)::int from distritos) m,
+  (select count(distinct departamento)::int from distritos) dep, (select count(*)::int from colonias) c,
+  (select count(*)::int from colonias where servicio) s, (select count(*)::int from colonias where busqueda = '') sinb`)).rows[0]
+console.log(pais.d === 262 && pais.m === 44 && pais.dep === 14 && pais.c > 5000 && pais.s === 4 && pais.sinb === 0 ? '✔' : '✘', 'país cargado (2 veces):', JSON.stringify(pais))
+const b1 = (await db.query(`select id, servicio from buscar_colonias('10 de octubre')`)).rows
+console.log(b1.length >= 2 && b1[0].servicio && b1[1].servicio ? '✔' : '✘', 'buscar "10 de octubre": primero las de la Red', b1.length, 'resultados')
+const b2 = (await db.query(`select nombre, distrito from buscar_colonias('cima san marcos', 13.6589, -89.1831)`)).rows
+console.log(b2.length > 0 && b2.every((r) => r.distrito === 'San Marcos') ? '✔' : '✘', 'buscar "cima san marcos": solo de San Marcos (' + b2.length + ')')
+const b3 = (await db.query(`select count(*)::int n from buscar_colonias('soyapango')`)).rows[0].n
+console.log(b3 > 0 ? '✔' : '✘', 'buscar por distrito "soyapango":', b3)
+const cerca = (await db.query(`select id, metros from colonias_cerca(13.6589, -89.1831, 5)`)).rows
+console.log(cerca.length === 5 && cerca.every((r) => +r.metros < 3000) ? '✔' : '✘', 'colonias cerca de San Marcos (todas a menos de 3 km)')
+const dc = (await db.query(`select nombre from distritos_cerca(13.70, -89.15, 3)`)).rows.map((r) => r.nombre)
+console.log(dc.includes('Soyapango') ? '✔' : '✘', 'distritos cerca de Soyapango:', dc.join(', '))
+const deD = (await db.query(`select count(*)::int n from colonias_de_distrito('sv062412')`)).rows[0].n
+console.log(deD > 4 ? '✔' : '✘', 'colonias del distrito San Marcos:', deD)
+const cercanaOsm = (await db.query(`select id from colonias where fuente='osm' order by metros_entre(lat,lng,13.6595,-89.1829) limit 1`)).rows[0].id
+const lejana = (await db.query(`select id from buscar_colonias('santa ana') where distrito = 'Santa Ana' limit 1`)).rows[0].id
+const an = (await db.query(`select anillo_entre($1,'c10-1') a, anillo_entre($2,'c10-1') b, metros_entre_colonias($2,'c10-1') m, anillo_entre('cenizal','c10-1') r`, [cercanaOsm, lejana])).rows[0]
+console.log(an.a === 'local' && an.b === 'inter' && +an.m > 5000 && an.r === 'inter' ? '✔' : '✘', 'envío por distancia: vecina a <1.5 km = local; Santa Ana = otra colonia; las 4 originales sin cambio')
+await falla('agregar colonia sin sesión', null, `select sugerir_colonia('Colonia Nueva', 'sv062412')`)
+const sug = await uno(U.cli, `select id, fuente, servicio, busqueda from sugerir_colonia('Colonia Los Pinos Nuevos', 'sv062217')`)
+const sug2 = await uno(U.cli, `select id from sugerir_colonia('colonia los pinos nuevos', 'sv062217')`)
+console.log(sug.fuente === 'vecino' && !sug.servicio && sug.busqueda.includes('soyapango') && sug2.id === sug.id ? '✔' : '✘', 'vecino agrega su colonia (y no se duplica)')
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria) values ($1, 'Tienda Pinos', '7000-0000', $2, 'Calle 1', 'tienda')`, [U.dueno, sug.id])
+console.log((await db.query('select servicio from colonias where id=$1', [sug.id])).rows[0].servicio ? '✔' : '✘', 'al registrar un negocio, su colonia pasa a "con servicio"')
+await db.exec(schema)
+console.log((await db.query(`select count(*)::int n from colonias`)).rows[0].n > 5000 ? '✔' : '✘', 'schema re-ejecutado: colonias del país intactas')

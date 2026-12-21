@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Mic, MicOff, Send, Search, Check, HelpCircle, MessageCircleQuestion, Plus, Minus, Store, X, ShoppingBag } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { metrosColonias, MAX_METROS_CERCA } from '../lib/negocio.js'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { useVoz } from '../hooks/useVoz.js'
@@ -53,7 +54,7 @@ export function useTiendasCercanas(catalogo) {
     return (catalogo?.comercios ?? []).filter((c) => {
       if (c.categoria !== 'comida' || c.estado_aprobacion !== 'activo' || !c.owner_id) return false
       const a = anillo(c.colonia_id)
-      return a === 'local' || (a === 'inter' && mia?.vecinas?.includes(c.colonia_id))
+      return a === 'local' || (a === 'inter' && (mia?.vecinas?.includes(c.colonia_id) || (metrosColonias(mia, coloniaPorId[c.colonia_id]) ?? Infinity) <= MAX_METROS_CERCA))
     })
   }, [catalogo, anillo, coloniaPorId, ubicacion?.colonia_id])
 }

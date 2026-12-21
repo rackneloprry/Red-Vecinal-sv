@@ -80,13 +80,15 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `007_editar_traspasar_pedidos.sql`: la tienda edita el pedido (quita o baja cantidades) y, al cancelar, lo ofrece a tiendas cercanas; el vecino elige cuál lo hace.
   - `008_tarifas_taxonomia_oficios_demo.sql`: tarifas $0.35/$0.75 por zona (`colonias.zona_tarifa`) y calles reales por colonia; taxonomía de 15 categorías y 71 subcategorías (`categorias`, `subcategorias`, `comercio_subcategorias`, enum `flujo_tipo`) con los negocios existentes pasados a los nuevos tipos; agenda por días para oficios (`agenda_oficios` con nota privada, `dias_laborales`, `tarifa_referencia`, `telefono_contacto`, RPC `agenda_publica`); marca `es_demo` y `limpiar_datos_demo()`.
   - `009_favoritos_cuenta.sql`: los negocios marcados con el corazón se guardan en la cuenta (`perfiles.favoritos`), para que vuelvan al entrar en otro teléfono.
+  - `010_colonias_pais.sql`: colonias de todo El Salvador. Tabla `distritos` (262 distritos, 44 municipios, 14 departamentos), coordenadas y búsqueda en `colonias`, envío por distancia (≤1.5 km $0.35, más lejos $0.75, sin envío a más de 5 km; las 4 colonias originales siguen con sus zonas), RPC `buscar_colonias`, `colonias_cerca`, `distritos_cerca`, `colonias_de_distrito` y `sugerir_colonia` (“No aparece mi colonia”, 5 por día por cuenta).
+- **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
 ### Datos demo (opcional)
 
 Para probar la app con negocios de mentira antes de invitar a vecinos reales. El orden exacto es:
 
-1. `supabase/schema.sql` (o las migraciones hasta la 008).
+1. `supabase/schema.sql` (o las migraciones hasta la 010) y `supabase/datos/colonias_sv.sql`.
 2. Crear el primer `admin` (paso 3): el seed le asigna los negocios demo.
 3. `supabase/seed_demo.sql`: 17 negocios (7 en la 1ª Etapa, 6 en la 2ª y 4 en colonias vecinas), con productos, turnos, agenda de oficios, 3 artículos de garaje, 2 vendedores ambulantes y compras consolidadas. Todo lleva `es_demo = true` y la insignia **DEMO** en la app. Se puede re-ejecutar: primero borra lo demo anterior.
 4. `supabase/limpiar_demo.sql` cuando quieras salir en vivo. También está en *Panel de Coordinador → Datos demo → Limpiar datos demo* (pide escribir `LIMPIAR`). Borra los negocios demo y todo lo hecho con ellos; no toca colonias, categorías ni cuentas de personas.

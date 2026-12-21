@@ -40,7 +40,8 @@ export function Privacidad() {
       <L>
         <li><b>Cuenta:</b> tu correo electrónico. Si entrás con Google, recibimos de Google solo tu nombre, tu correo y tu foto de perfil. No accedemos a tus contactos, correos, archivos ni a nada más de tu cuenta de Google.</li>
         <li><b>Pedidos y turnos:</b> tu nombre, teléfono, la dirección que escribís, el punto que marcás en el mapa y lo que pedís o reservás.</li>
-        <li><b>Ubicación:</b> solo cuando tocás "Estoy aquí" o "Estoy en mi casa", para ubicar tu dirección. No seguimos tu ubicación en segundo plano.</li>
+        <li><b>Ubicación:</b> solo cuando tocás "Usar mi ubicación", "Estoy aquí" o "Estoy en mi casa", para ubicar tu dirección. No seguimos tu ubicación en segundo plano.</li>
+        <li><b>Zona aproximada por tu conexión:</b> al abrir la bienvenida, nuestro proveedor de alojamiento (Vercel) estima la ciudad o zona de tu conexión a internet para sugerirte municipios cercanos. No te pedimos permiso de ubicación para esto, no guardamos tu dirección IP y la sugerencia puede ser imprecisa.</li>
         <li><b>Negocios, repartidores y proveedores:</b> datos del negocio (nombre, horario, productos, fotos) y, para verificar identidad, el número de DUI, fotos del DUI y una selfie.</li>
         <li><b>Negocios registrados en persona (censo):</b> nombre del negocio, teléfono, ubicación, nombre del dueño y los últimos 4 dígitos de su DUI, con su consentimiento.</li>
         <li><b>Fiado:</b> los montos que un comercio anota a nombre de un cliente.</li>
@@ -58,7 +59,7 @@ export function Privacidad() {
       <p>Las fotos del DUI y la selfie se guardan en un espacio privado que solo puede abrir el coordinador. Después de revisarlas, se borran y el número completo de DUI se elimina; solo guardamos una huella cifrada del número para detectar si se usa en varias cuentas, y los últimos dígitos.</p>
 
       <H>Con quién se comparten</H>
-      <p>Usamos servicios de terceros que procesan los datos por cuenta nuestra: Supabase (base de datos y acceso), Vercel (alojamiento de la página), Google (inicio de sesión, si lo elegís), OpenStreetMap/Nominatim (mapas y búsqueda de direcciones) y Resend (correos de confirmación). Solo compartiremos datos con autoridades si la ley lo exige.</p>
+      <p>Usamos servicios de terceros que procesan los datos por cuenta nuestra: Supabase (base de datos y acceso), Vercel (alojamiento de la página), Google (inicio de sesión, si lo elegís), OpenStreetMap/Nominatim (mapas y búsqueda de direcciones; la lista de colonias de El Salvador viene de © colaboradores de OpenStreetMap, con licencia ODbL) y Resend (correos de confirmación). Solo compartiremos datos con autoridades si la ley lo exige.</p>
 
       <H>Uso de datos de Google</H>
       <p>El uso que Red Vecinal hace de la información recibida de las API de Google se ajusta a la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de uso limitado. Solo usamos tu nombre, correo y foto para crear e identificar tu cuenta.</p>

@@ -58,14 +58,14 @@ function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
 }
 
 export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr }) {
-  const { anillo, infoNegocio, compararNegocios, verVecinas, setVerVecinas, visita, coloniaPorId, taxonomia } = useApp()
+  const { anillo, infoNegocio, compararNegocios, verVecinas, setVerVecinas, visita, zona, coloniaPorId, taxonomia } = useApp()
   const [abiertoId, setAbiertoId] = useState(null)
   const [preguntar, setPreguntar] = useState(null)
   const cercanas = useTiendasCercanas(catalogo)
   const { intentar, modal } = useAgregarConConfirmacion()
 
   const activos = useMemo(() => catalogo.comercios.filter((c) => c.estado_aprobacion === 'activo'), [catalogo])
-  const { items } = useProximidad(activos, { busqueda: '', textoDe: (c) => c.nombre })
+  const { items, respaldo } = useProximidad(activos, { busqueda: '', textoDe: (c) => c.nombre })
   const ordenados = useMemo(() => [...items].sort((a, b) => compararNegocios(a, b)), [items, compararNegocios])
 
   const detalleDe = (c) => {
@@ -98,7 +98,9 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   const cerca = visita ? [...enZona].map((c) => ({ c, m: metrosEntre(visita, c) })).sort((a, b) => (a.m ?? 1e9) - (b.m ?? 1e9)).slice(0, 8) : []
 
   const mios = ordenados.filter((c) => { const i = infoNegocio(c); return i.favorito || i.veces > 0 })
-  const abiertasCerca = ordenados.filter((c) => c.categoria === 'comida' && !mios.includes(c) && c.anillo === 'local').slice(0, 6)
+  const abiertasCerca = ordenados.filter((c) => c.categoria === 'comida' && !mios.includes(c)).slice(0, 6)
+  const miColonia = coloniaPorId[zona?.colonia_id]
+  const sinNegocios = !visita && (respaldo || items.length === 0)
 
   if (q.length >= 2) {
     return (
@@ -121,6 +123,13 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   return (
     <section className="space-y-6">
       <MisPreguntas catalogo={catalogo} abrirCarrito={abrirCarrito} />
+
+      {sinNegocios && (
+        <div className="rounded-[20px] bg-maiz-100 p-4 text-amber-950">
+          <p className="text-lg font-black leading-tight">Todavía no hay negocios en {miColonia?.corto ?? 'tu colonia'}</p>
+          <p className="mt-1 text-base leading-snug">{items.length ? 'Te mostramos los más cercanos. ' : 'Red Vecinal recién está llegando a tu zona. '}¿Conocés una tienda, pupusería o tortillería de tu colonia? Recomendala abajo y la invitamos.</p>
+        </div>
+      )}
 
       {visita && (
         <div>
@@ -175,9 +184,9 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
             </div>
           )}
           <div>
-            <h2 className="mb-3 px-1 text-xl font-black">Abiertas cerca de vos</h2>
+            <h2 className="mb-3 px-1 text-xl font-black">{respaldo ? 'Las más cercanas a tu colonia' : 'Abiertas cerca de vos'}</h2>
             {abiertasCerca.length === 0 ? (
-              <Vacio icono={Store} titulo="Todavía no hay tiendas en tu colonia" texto="Mirá las de las colonias vecinas o recomendanos una." />
+              <Vacio icono={Store} titulo="Todavía no hay tiendas cerca" texto="Recomendanos una de tu colonia y la invitamos a Red Vecinal." />
             ) : (
               <div className="space-y-2.5">{abiertasCerca.map((c) => <FilaNegocio key={c.id} comercio={c} detalle={detalleDe(c)} onClick={() => abrir(c)} />)}</div>
             )}

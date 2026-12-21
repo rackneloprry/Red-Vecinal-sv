@@ -1,12 +1,13 @@
 /**
  * Regla "Consumo Local Primero":
- * 1) por defecto solo la colonia del vecino;
- * 2) si no hay resultados (o activa "Ver colonias vecinas"), se agregan colonias
- *    aledañas, ordenadas misma zona (1ª y 2ª Etapa juntas) → otra colonia, y etiquetadas.
+ * 1) por defecto solo su colonia (y las que están a menos de 1.5 km, mismo envío de $0.35);
+ * 2) si no hay resultados (o activa "Ver colonias vecinas"), se agregan las colonias
+ *    aledañas o a menos de 4 km, ordenadas misma zona (1ª y 2ª Etapa juntas) → otra colonia, y etiquetadas.
  */
 import { useMemo } from 'react'
 import { useApp } from '../context/AppContext.jsx'
 import { normalizar } from '../lib/formato.js'
+import { metrosColonias, MAX_METROS_CERCA } from '../lib/negocio.js'
 
 const ORDEN = { local: 0, inter: 1 }
 
@@ -25,7 +26,7 @@ export function useProximidad(items, { busqueda = '', textoDe, coloniasDe, coinc
         const a = anillo(id)
         if (!a) continue
         // Solo colonias realmente colindantes participan en el respaldo
-        if (a === 'inter' && mia && !mia.vecinas.includes(id)) continue
+        if (a === 'inter' && mia && !(mia.vecinas ?? []).includes(id) && !((metrosColonias(mia, coloniaPorId[id]) ?? Infinity) <= MAX_METROS_CERCA)) continue
         if (mejor === null || ORDEN[a] < ORDEN[mejor]) { mejor = a; colMejor = id }
       }
       if (mejor) conAnillo.push({ ...it, anillo: mejor, colonia_anillo: colMejor })

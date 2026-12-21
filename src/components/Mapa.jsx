@@ -13,7 +13,7 @@ const pin = L.divIcon({
   iconSize: [0, 0],
 })
 
-export default function Mapa({ punto, onMover, alto = 220, soloVer = false }) {
+export default function Mapa({ punto, onMover, alto = 220, soloVer = false, centro = null }) {
   const div = useRef(null)
   const mapa = useRef(null)
   const marca = useRef(null)
@@ -22,7 +22,7 @@ export default function Mapa({ punto, onMover, alto = 220, soloVer = false }) {
 
   useEffect(() => {
     const m = L.map(div.current, { zoomControl: true, attributionControl: true, dragging: true, tap: true })
-      .setView(punto ? [punto.lat, punto.lng] : [CENTRO_ZONA.lat, CENTRO_ZONA.lng], punto ? 18 : 15)
+      .setView(punto ? [punto.lat, punto.lng] : centro?.lat != null ? [Number(centro.lat), Number(centro.lng)] : [CENTRO_ZONA.lat, CENTRO_ZONA.lng], punto ? 18 : centro?.lat != null ? 16 : 15)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m)
     if (!soloVer) m.on('click', (e) => onMoverRef.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }))
     mapa.current = m

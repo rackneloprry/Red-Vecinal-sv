@@ -9,10 +9,11 @@ import { supabase, q } from '../lib/supabase.js'
 import SelectorRubro, { guardarExtras } from '../components/SelectorRubro.jsx'
 import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../components/ui.jsx'
 import DireccionConMapa from '../components/DireccionConMapa.jsx'
+import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import VerificarIdentidad, { useMiVerificacion } from '../components/VerificarIdentidad.jsx'
 
 export default function RegistrarComercio({ onCerrar, onListo }) {
-  const { sesion, colonias, ubicacion, avisar, taxonomia } = useApp()
+  const { sesion, coloniaPorId, cargarColonias, ubicacion, avisar, taxonomia } = useApp()
   const [rubro, setRubro] = useState({ principal: null, extras: [] })
   const [f, setF] = useState({ nombre: '', colonia_id: ubicacion?.colonia_id ?? '', pasaje: '', telefono: '', descripcion: '', horario: '' })
   const [punto, setPunto] = useState(null)
@@ -47,7 +48,16 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
       <div className="space-y-4">
         <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería Doña Toña" /></Campo>
         <SelectorRubro principal={rubro.principal} extras={rubro.extras} onCambio={setRubro} />
-        <Campo etiqueta="Colonia"><select className={inputClase} value={f.colonia_id} onChange={set('colonia_id')}><option value="">Elegí</option>{colonias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></Campo>
+        <Campo etiqueta="Colonia del negocio">
+          {f.colonia_id && coloniaPorId[f.colonia_id] ? (
+            <div className="flex items-center gap-2 rounded-xl bg-vecinal-50 px-3 py-2.5 ring-1 ring-vecinal-200">
+              <span className="flex-1 text-base font-bold">{coloniaPorId[f.colonia_id].nombre}{coloniaPorId[f.colonia_id].distrito ? <span className="font-normal text-stone-600"> · {coloniaPorId[f.colonia_id].distrito.nombre}</span> : null}</span>
+              <button type="button" onClick={() => setF((x) => ({ ...x, colonia_id: '' }))} className="text-sm font-bold text-vecinal-700 underline">Cambiar</button>
+            </div>
+          ) : (
+            <BuscadorColonia placeholder="Buscá la colonia del negocio" onElegir={async (c) => { await cargarColonias([c.id]); setF((x) => ({ ...x, colonia_id: c.id })) }} />
+          )}
+        </Campo>
         <DireccionConMapa etiqueta="Dirección del negocio" texto={f.pasaje} onTexto={(v) => setF((x) => ({ ...x, pasaje: v }))} punto={punto} onPunto={setPunto} coloniaId={f.colonia_id} textoGps="Estoy en el negocio" />
         <Campo etiqueta="Teléfono de contacto" ayuda="Solo lo ve el coordinador para verificar el negocio."><input className={inputClase} inputMode="tel" value={f.telefono} onChange={set('telefono')} maxLength={15} /></Campo>
         <Campo etiqueta="Horario (opcional)"><input className={inputClase} value={f.horario} onChange={set('horario')} maxLength={80} placeholder="Ej. 5:30 AM - 12:30 PM / 4:00 - 7:00 PM" /></Campo>

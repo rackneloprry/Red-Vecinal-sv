@@ -9,7 +9,7 @@ import { supabase, q } from '../lib/supabase.js'
 import { Hoja, Boton, Campo, inputClase, cx } from '../components/ui.jsx'
 
 export default function RecomendarNegocio() {
-  const { sesion, ubicacion, colonias, avisar } = useApp()
+  const { sesion, zona: ubicacion, colonias, coloniaPorId, avisar } = useApp()
   const [abierta, setAbierta] = useState(false)
   const [f, setF] = useState({ nombre: '', colonia_id: ubicacion?.colonia_id ?? '', referencia: '', telefono: '' })
   const [enviando, setEnviando] = useState(false)
@@ -35,7 +35,7 @@ export default function RecomendarNegocio() {
           <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería de la Niña Rosa" /></Campo>
           <div>
             <span className="mb-1 block text-sm font-semibold text-stone-700">Colonia</span>
-            <div className="grid grid-cols-2 gap-2">{colonias.map((c) => <button key={c.id} type="button" onClick={() => setF((x) => ({ ...x, colonia_id: c.id }))} className={cx('rounded-xl border-2 px-2 py-2 text-xs font-semibold', f.colonia_id === c.id ? 'border-vecinal-600 bg-vecinal-50' : 'border-stone-200')}>{c.nombre}</button>)}</div>
+            <div className="grid grid-cols-2 gap-2">{[...colonias, ...(ubicacion?.colonia_id && !colonias.some((c) => c.id === ubicacion.colonia_id) && coloniaPorId[ubicacion.colonia_id] ? [coloniaPorId[ubicacion.colonia_id]] : [])].map((c) => <button key={c.id} type="button" onClick={() => setF((x) => ({ ...x, colonia_id: c.id }))} className={cx('rounded-xl border-2 px-2 py-2 text-xs font-semibold', f.colonia_id === c.id ? 'border-vecinal-600 bg-vecinal-50' : 'border-stone-200')}>{c.nombre}</button>)}</div>
           </div>
           <Campo etiqueta="¿Dónde queda? (opcional)"><input className={inputClase} value={f.referencia} onChange={set('referencia')} maxLength={200} placeholder="Senda 4, frente a la cancha" /></Campo>
           <Campo etiqueta="Teléfono del negocio (opcional)"><input className={inputClase} inputMode="tel" value={f.telefono} onChange={set('telefono')} maxLength={20} /></Campo>

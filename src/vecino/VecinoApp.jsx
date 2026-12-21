@@ -86,7 +86,7 @@ export default function VecinoApp() {
   const catalogo = useCatalogo()
   const ranking = useRanking()
   const uid = sesion?.user?.id
-  const mi = useUsarMiUbicacion(catalogo.data?.comercios)
+  const mi = useUsarMiUbicacion()
   useAvisoRespuestas(catalogo.data)
 
   const activos = useConsulta(

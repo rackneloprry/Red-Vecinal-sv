@@ -20,14 +20,34 @@ export function subsDe(taxonomia, comercio) {
   return [...new Set([comercio?.subcategoria, ...extras].filter(Boolean))]
 }
 
+/** Metros entre los puntos de dos colonias (null si alguna no tiene punto). */
+export function metrosColonias(a, b) {
+  if (a?.lat == null || b?.lat == null) return null
+  const dLat = Number(b.lat) - Number(a.lat)
+  const dLng = (Number(b.lng) - Number(a.lng)) * Math.cos(((Number(a.lat) + Number(b.lat)) / 2) * Math.PI / 180)
+  return Math.round(111320 * Math.sqrt(dLat * dLat + dLng * dLng))
+}
+
+/**
+ * Igual que anillo_entre() en Supabase: local = misma colonia, misma zona de tarifa o
+ * (fuera de las 4 colonias originales de la Red) a menos de 1.5 km; inter = más lejos.
+ */
 export function anilloEntre(colonias, coloniaCliente, coloniaComercio) {
   if (!coloniaCliente || !coloniaComercio) return null
   if (coloniaCliente === coloniaComercio) return 'local'
-  const a = colonias.find((c) => c.id === coloniaCliente)
-  const b = colonias.find((c) => c.id === coloniaComercio)
+  const buscar = (id) => (Array.isArray(colonias) ? colonias.find((c) => c.id === id) : colonias?.[id])
+  const a = buscar(coloniaCliente)
+  const b = buscar(coloniaComercio)
   if (a && b && (a.zona_tarifa ?? a.id) === (b.zona_tarifa ?? b.id)) return 'local'
-  return 'inter'
+  if (a?.fuente === 'red' && b?.fuente === 'red') return 'inter'
+  const m = metrosColonias(a, b)
+  return m != null && m <= 1500 ? 'local' : 'inter'
 }
+
+/** Más allá de esto el negocio no hace envíos (se puede pasar a traer). Igual que en Supabase. */
+export const MAX_METROS_ENVIO = 5000
+/** Hasta dónde se muestran negocios de otras colonias como "cercanos". */
+export const MAX_METROS_CERCA = 4000
 
 /** Minutos para tener el pedido listo en el local. */
 export function etaRecoger(comercio) {
