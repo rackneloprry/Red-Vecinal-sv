@@ -201,4 +201,5 @@ revoke execute on function public.buscar_colonias(text, numeric, numeric, int), 
   public.distritos_cerca(numeric, numeric, int), public.colonias_de_distrito(text), public.sugerir_colonia(text, text, numeric, numeric) from public;
 grant execute on function public.buscar_colonias(text, numeric, numeric, int), public.colonias_cerca(numeric, numeric, int),
   public.distritos_cerca(numeric, numeric, int), public.colonias_de_distrito(text) to anon, authenticated;
+revoke execute on function public.sugerir_colonia(text, text, numeric, numeric) from anon;
 grant execute on function public.sugerir_colonia(text, text, numeric, numeric) to authenticated;
