@@ -12,6 +12,7 @@ export function useConfigRed() {
   return {
     anunciantesActivos: valor('anunciantes_activos') === true, soporteWhatsapp: typeof wa === 'string' && wa ? wa : null,
     resenasActivas: valor('resenas_activas') === true, resenasPublicas: valor('resenas_publicas') === true, resenasParaComercios: valor('resenas_para_comercios') === true,
+    minutosCambio: typeof valor('minutos_cambio_cliente') === 'number' ? valor('minutos_cambio_cliente') : 10,
     cargando: r.cargando, recargar: r.recargar,
   }
 }

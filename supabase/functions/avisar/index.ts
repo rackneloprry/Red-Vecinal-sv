@@ -128,6 +128,27 @@ Deno.serve(async (req) => {
       }
       return json({ enviados: n })
     }
+    if (cuerpo.tipo === 'cambio') {
+      const { data: p } = await db.from('pedidos').select('*').eq('id', cuerpo.id).single()
+      if (!p) return json({ enviados: 0 })
+      const eq = await equipoDe(p.comercio_id)
+      const esCliente = p.cliente_id === uid
+      if (!esCliente && !eq.ids.includes(uid)) return json({ error: 'Este pedido no es tuyo' }, 403)
+      if (!(await primeraVez(`c:${p.id}:${p.modificado_at ?? ''}:${p.solicitud_at ?? ''}:${p.solicitud_respuesta ?? ''}:${esCliente}`))) return json({ enviados: 0 })
+      const mio = `/mis-pedidos?nuevo=${p.id}`
+      const vecino = p.cliente_nombre || 'Un vecino'
+      let n = 0
+      if (!esCliente && p.propuesta_comercio) {
+        n = await mandar([p.cliente_id], { titulo: `✏️ ${eq.nombre} te propone un cambio`, cuerpo: `${p.propuesta_comercio.detalle}. Tocá para aceptarlo o no.`, url: mio, etiqueta: `pedido-${p.id}` })
+      } else if (esCliente && p.solicitud_cliente) {
+        n = await mandar(eq.ids.filter((x) => x !== uid), { titulo: `🙋 ${vecino} pide ${p.solicitud_cliente === 'cancelar' ? 'cancelar' : 'cambiar'} su pedido`, cuerpo: p.solicitud_motivo || '', url: '/mostrador', etiqueta: `pedido-${p.id}` })
+      } else if (esCliente) {
+        n = await mandar(eq.ids.filter((x) => x !== uid), { titulo: `✏️ ${vecino}`, cuerpo: p.ultimo_cambio || 'Cambió su pedido', url: '/mostrador', etiqueta: `pedido-${p.id}` })
+      } else {
+        n = await mandar([p.cliente_id], { titulo: `✏️ ${eq.nombre}`, cuerpo: p.solicitud_respuesta || p.ultimo_cambio || 'Respondió sobre tu pedido', url: mio, etiqueta: `pedido-${p.id}` })
+      }
+      return json({ enviados: n })
+    }
     return json({ error: 'Tipo no válido' }, 400)
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500)

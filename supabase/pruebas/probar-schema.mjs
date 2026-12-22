@@ -357,6 +357,7 @@ const itemPe = (await db.query('select id from pedido_items where pedido_id=$1',
 await falla('la tienda sube cantidades sin permiso', U.dueno, 'select comercio_editar_pedido($1, $2::jsonb)', [pe, JSON.stringify([{ id: itemPe, cantidad: 5 }])])
 await falla('otro edita el pedido de la tienda', U.otro, 'select comercio_editar_pedido($1, $2::jsonb)', [pe, JSON.stringify([{ id: itemPe, cantidad: 1 }])])
 await como(U.dueno, `select comercio_editar_pedido($1, $2::jsonb, 'Se agotó un producto')`, [pe, JSON.stringify([{ id: itemPe, cantidad: 1 }])])
+await como(U.cli, `select responder_propuesta_pedido($1, 'aceptar')`, [pe])
 let e10 = await est(pe)
 console.log(+e10.subtotal === 4 ? '✔' : '✘', 'la tienda baja de 3 a 1 combo:', e10.ultimo_cambio)
 await falla('dejar el pedido sin productos (hay que cancelar)', U.dueno, 'select comercio_editar_pedido($1, $2::jsonb)', [pe, JSON.stringify([{ id: itemPe, cantidad: 0 }])])
@@ -802,3 +803,56 @@ console.log((await como(U.cli, `select tengo_avisos_push('https://fcm.googleapis
 await como(U.cli, `select borrar_suscripcion_push('https://fcm.googleapis.com/x1')`)
 console.log((await db.query(`select count(*)::int n from suscripciones_push`)).rows[0].n === 1 ? '✔' : '✘', 'no se puede borrar el buzón de otra cuenta')
 await falla('el buzón tiene que ser https', U.cli, `select guardar_suscripcion_push('http://malo', 'p', 'a')`)
+
+// ── 027 · Cambios al pedido solo con permiso del vecino ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update productos_servicios set stock = 50 where comercio_id = '${com}'`)
+const pq = (await pedir(U.cli, {})).rows[0]
+const pidQ = pq.id
+const itQ = (await db.query(`select id, cantidad from pedido_items where pedido_id = $1`, [pidQ])).rows[0]
+const totQ = (await db.query(`select total from pedidos where id = $1`, [pidQ])).rows[0].total
+await como(U.dueno, `select comercio_editar_pedido($1, $2::jsonb, 'Solo me queda uno')`, [pidQ, JSON.stringify([{ id: itQ.id, cantidad: 1 }])])
+const trasProp = (await db.query(`select total, propuesta_comercio from pedidos where id = $1`, [pidQ])).rows[0]
+console.log(trasProp.total === totQ && trasProp.propuesta_comercio?.detalle ? '✔' : '✘', `el negocio solo propone: el total no cambia (${trasProp.total}) hasta que el vecino acepte`)
+await falla('no se manda otra propuesta encima', U.dueno, `select comercio_editar_pedido($1, $2::jsonb)`, [pidQ, JSON.stringify([{ id: itQ.id, cantidad: 1 }])])
+await falla('un extraño no responde la propuesta', U.otro, `select responder_propuesta_pedido($1, 'aceptar')`, [pidQ])
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pidQ])
+await como(U.dueno, `select actualizar_estado_pedido($1,'listo')`, [pidQ])
+try { await db.exec(`reset role; update pedidos set estado = 'en_camino' where id = '${pidQ}'`); console.log('✘ con propuesta pendiente el pedido salió') } catch (e) { console.log(/no respondió el cambio/.test(e.message) ? '✔' : '✘', 'bloqueado: con una propuesta sin responder el pedido no sale →', e.message.slice(0, 70)) }
+await como(U.cli, `select responder_propuesta_pedido($1, 'aceptar')`, [pidQ])
+const acQ = (await db.query(`select total, propuesta_comercio, ultimo_cambio from pedidos where id = $1`, [pidQ])).rows[0]
+console.log(Number(acQ.total) < Number(totQ) && !acQ.propuesta_comercio ? '✔' : '✘', `el vecino acepta y se aplica (${totQ} → ${acQ.total}: ${acQ.ultimo_cambio})`)
+await como(U.dueno, `select actualizar_estado_pedido($1,'cancelado','prueba')`, [pidQ])
+
+const pr = (await pedir(U.cli, {})).rows[0]
+const itR = (await db.query(`select id from pedido_items where pedido_id = $1`, [pr.id])).rows[0]
+await como(U.dueno, `select comercio_editar_pedido($1, $2::jsonb)`, [pr.id, JSON.stringify([{ id: itR.id, cantidad: 1 }])])
+await como(U.cli, `select responder_propuesta_pedido($1, 'rechazar')`, [pr.id])
+const reR = (await db.query(`select total, propuesta_comercio from pedidos where id = $1`, [pr.id])).rows[0]
+console.log(reR.total === pr.total && !reR.propuesta_comercio ? '✔' : '✘', 'el vecino rechaza y el pedido queda igual')
+await como(U.admin, `select comercio_editar_pedido($1, $2::jsonb, 'corrección')`, [pr.id, JSON.stringify([{ id: itR.id, cantidad: 1 }])])
+console.log((await db.query(`select total from pedidos where id = $1`, [pr.id])).rows[0].total !== pr.total ? '✔' : '✘', 'el coordinador sí puede cambiarlo directo')
+
+const prodsC = (await db.query(`select id from productos_servicios where comercio_id = $1 and activo and tipo = 'producto' limit 1`, [com])).rows[0]
+const ps = (await pedir(U.cli, {})).rows[0]
+await como(U.cli, `select modificar_pedido($1, $2::jsonb)`, [ps.id, JSON.stringify([{ producto_id: prodsC.id, cantidad: 1 }])])
+console.log('✔ dentro del tiempo, el vecino cambia su pedido solo')
+await db.exec(`reset role; update pedidos set created_at = now() - interval '20 minutes' where id = '${ps.id}'`)
+await falla('pasado el tiempo, el vecino ya no lo cambia solo', U.cli, `select modificar_pedido($1, $2::jsonb)`, [ps.id, JSON.stringify([{ producto_id: prodsC.id, cantidad: 2 }])])
+await como(U.cli, `select solicitar_cambio_pedido($1, 'cambiar', 'Quiero otra cosa')`, [ps.id])
+await como(U.dueno, `select responder_solicitud_pedido($1, true)`, [ps.id])
+await como(U.cli, `select modificar_pedido($1, $2::jsonb)`, [ps.id, JSON.stringify([{ producto_id: prodsC.id, cantidad: 2 }])])
+console.log('✔ con permiso del negocio, el vecino vuelve a poder cambiarlo')
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [ps.id])
+await falla('en preparación el vecino no lo cambia', U.cli, `select modificar_pedido($1, $2::jsonb)`, [ps.id, JSON.stringify([{ producto_id: prodsC.id, cantidad: 1 }])])
+await falla('el tiempo máximo va de 0 a 60 minutos', U.admin, `select admin_config('minutos_cambio_cliente', '90')`)
+await como(U.admin, `select admin_config('minutos_cambio_cliente', '15')`)
+console.log((await como(U.cli, `select minutos_cambio_cliente() m`)).rows[0].m === 15 ? '✔' : '✘', 'el coordinador ajusta el tiempo máximo')
+await falla('el dueño no ajusta el tiempo', U.dueno, `select admin_config('minutos_cambio_cliente', '60')`)
+
+// La misma cuenta como vecino y como negocio
+await db.exec(`reset role; update pedidos set cliente_id = '${U.dueno}' where id = '${ps.id}'`)
+const m1 = (await como(U.dueno, `select rol from enviar_mensaje_pedido($1, 'hola como vecino', null, null, 'cliente')`, [ps.id])).rows[0].rol
+const m2 = (await como(U.dueno, `select rol from enviar_mensaje_pedido($1, 'hola como negocio', null, null, 'comercio')`, [ps.id])).rows[0].rol
+console.log(m1 === 'cliente' && m2 === 'comercio' ? '✔' : '✘', `la misma cuenta escribe como vecino o como negocio (${m1}, ${m2})`)
+await falla('no se puede escribir como un rol que no tenés', U.cli, `select enviar_mensaje_pedido($1, 'x', null, null, 'repartidor')`, [ps.id])

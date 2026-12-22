@@ -1,16 +1,15 @@
 /**
- * La tienda edita un pedido en vez de cancelarlo: quita lo que no tiene o baja
- * cantidades. Nunca sube el total sin permiso del vecino. Stock, fiado y vuelto se
- * recalculan en el servidor y el vecino ve qué cambió.
+ * La tienda PROPONE un cambio en vez de cancelar: quitar lo que no tiene o bajar
+ * cantidades. El pedido no cambia hasta que el vecino lo acepta (regla 027).
  */
 import { useState } from 'react'
-import { Minus, Plus, Trash2, Save } from 'lucide-react'
+import { Minus, Plus, Trash2, Send } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
 import { usd } from '../lib/formato.js'
 import { Boton, Hoja, cx, inputClase } from '../components/ui.jsx'
 
-const MOTIVOS = ['Se agotó un producto', 'No tengo la cantidad completa', 'El cliente me lo pidió']
+const MOTIVOS = ['Se agotó un producto', 'No tengo la cantidad completa', 'El cliente me lo pidió por el chat']
 
 export default function EditarPedidoComercio({ pedido, onCerrar, onListo }) {
   const { avisar } = useApp()
@@ -34,18 +33,18 @@ export default function EditarPedidoComercio({ pedido, onCerrar, onListo }) {
         p_items: items.map((i) => ({ id: i.id, cantidad: cant[i.id] })),
         p_motivo: [motivo, detalle.trim()].filter(Boolean).join(': ') || null,
       })
-      avisar('Pedido actualizado. El vecino ya lo ve.')
+      avisar('Propuesta enviada. El pedido cambia cuando el vecino la acepte.')
       onListo()
     } catch (e) { avisar(e.message, 'error') } finally { setGuardando(false) }
   }
 
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo={`Editar pedido de ${pedido.cliente_nombre || 'un vecino'}`}
+    <Hoja abierta onCerrar={onCerrar} titulo={`Proponer un cambio a ${pedido.cliente_nombre || 'el vecino'}`}
       pie={<Boton tamano="lg" className="w-full" disabled={!cambios.length || !quedan.length} cargando={guardando} onClick={guardar}>
-        <Save className="h-5 w-5" /> Guardar · nuevo total {usd(nuevoTotal)}
+        <Send className="h-5 w-5" /> Enviar al vecino · nuevo total {usd(nuevoTotal)}
       </Boton>}>
       <div className="space-y-4">
-        <p className="text-sm text-stone-600">Quitá lo que no tenés o bajá cantidades. Para <b>agregar</b> algo, el vecino tiene que cambiar su pedido.</p>
+        <p className="text-sm text-stone-600">Marcá lo que no tenés o bajá cantidades. <b>El pedido no cambia hasta que el vecino acepte</b>; él también puede elegir cambiarlo él mismo. Mientras tanto no lo podés mandar ni entregar.</p>
         <ul className="divide-y divide-stone-100">
           {items.map((i) => (
             <li key={i.id} className={cx('flex items-center gap-2 py-2', cant[i.id] === 0 && 'opacity-50')}>
@@ -71,8 +70,8 @@ export default function EditarPedidoComercio({ pedido, onCerrar, onListo }) {
           </div>
           <input className={cx(inputClase, 'mt-2')} maxLength={120} placeholder="Ej. solo me quedaba 1 libra" value={detalle} onChange={(e) => setDetalle(e.target.value)} />
         </div>
-        {pedido.metodo_pago === 'transferencia' && cambios.length > 0 && <p className="text-xs font-semibold text-amber-800">Pagó por transferencia: devolvele {usd(Number(pedido.total) - nuevoTotal)}.</p>}
-        {pedido.metodo_pago === 'fiado' && cambios.length > 0 && <p className="text-xs text-stone-500">La diferencia se descuenta sola de su libreta de fiado.</p>}
+        {pedido.metodo_pago === 'transferencia' && cambios.length > 0 && <p className="text-xs font-semibold text-amber-800">Pagó por transferencia: si acepta, devolvele {usd(Number(pedido.total) - nuevoTotal)}.</p>}
+        {pedido.metodo_pago === 'fiado' && cambios.length > 0 && <p className="text-xs text-stone-500">Si acepta, la diferencia se descuenta sola de su libreta de fiado.</p>}
       </div>
     </Hoja>
   )

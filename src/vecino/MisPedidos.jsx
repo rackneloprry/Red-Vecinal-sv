@@ -9,6 +9,7 @@ import { ArrowLeft, Bike, Footprints, CalendarDays, Receipt, Store, Home, XCircl
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
+import { useConfigRed } from '../hooks/useConfigRed.js'
 import { usd, hora, fechaHora, fechaLarga, horaTexto, minutosHasta } from '../lib/formato.js'
 import { ESTADO_CITA } from '../lib/negocio.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Confirmar, Hoja, cx } from '../components/ui.jsx'
@@ -76,13 +77,41 @@ function OtrasTiendas({ p }) {
   )
 }
 
-function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onChat, sinLeer }) {
+function hastaCambio(p, minutos) {
+  if (p.estado !== 'recibido') return null
+  const base = new Date(p.created_at).getTime() + minutos * 60000
+  return Math.max(base, p.cambio_autorizado_hasta ? new Date(p.cambio_autorizado_hasta).getTime() : 0)
+}
+
+function Propuesta({ p, onResponder }) {
+  const [enviando, setEnviando] = useState(null)
+  const pr = p.propuesta_comercio
+  const responder = async (r) => { setEnviando(r); try { await onResponder(p, r) } finally { setEnviando(null) } }
+  return (
+    <div className="mt-3 rounded-2xl bg-sky-50 p-3 ring-2 ring-sky-300">
+      <p className="text-sm font-black text-sky-950">El negocio te propone un cambio</p>
+      <p className="mt-1 text-sm text-sky-950">{pr.detalle}{pr.motivo ? <> — <i>{pr.motivo}</i></> : ''}</p>
+      <p className="mt-1 text-sm text-sky-900">Nuevo total: <b>{usd(pr.total_nuevo)}</b> (antes {usd(p.total)}). Tu pedido no cambia si no aceptás.</p>
+      <div className="mt-2 grid gap-2">
+        <Boton tamano="sm" cargando={enviando === 'aceptar'} onClick={() => responder('aceptar')}>Aceptar el cambio</Boton>
+        <div className="grid grid-cols-2 gap-2">
+          <Boton tamano="sm" variante="contorno" cargando={enviando === 'cambiar_yo'} onClick={() => responder('cambiar_yo')}><PencilLine className="h-4 w-4" /> Cambiarlo yo</Boton>
+          <Boton tamano="sm" variante="contorno" className="text-red-600" cargando={enviando === 'rechazar'} onClick={() => responder('rechazar')}>No acepto</Boton>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onChat, sinLeer, minutosCambio = 10, onPropuesta }) {
   useReloj(30000)
   const ref = useRef(null)
   useEffect(() => { if (destacado) ref.current?.scrollIntoView({ block: 'center' }) }, [destacado])
   const abierto = !['entregado', 'cancelado'].includes(p.estado)
   const faltan = minutosHasta(p.eta_entrega_at)
   const listoRetiro = p.tipo_entrega === 'retiro' && p.estado === 'listo'
+  const hasta = hastaCambio(p, minutosCambio)
+  const puedeCambiar = hasta != null && Date.now() < hasta && !p.propuesta_comercio
   return (
     <article ref={ref} className={cx('rounded-2xl bg-white p-4 shadow-card ring-1', destacado ? 'ring-2 ring-vecinal-500' : 'ring-stone-200/70')}>
       <div className="flex items-start justify-between gap-2">
@@ -144,13 +173,21 @@ function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onCha
         {p.tipo_entrega === 'domicilio' && <li className="flex justify-between"><span>Envío</span><span>{Number(p.costo_envio_cliente) === 0 ? 'Gratis' : usd(p.costo_envio_cliente)}</span></li>}
         <li className="flex justify-between font-bold text-stone-900"><span>Total ({p.metodo_pago === 'efectivo' ? `efectivo${p.vuelto != null ? `, vuelto ${usd(p.vuelto)}` : ''}` : p.metodo_pago === 'fiado' ? '📒 a tu libreta de fiado' : 'transferencia'})</span><span>{usd(p.total)}</span></li>
       </ul>
-      {p.estado === 'recibido' && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Boton variante="contorno" tamano="sm" onClick={() => onCambiar(p)}><PencilLine className="h-4 w-4" /> Cambiar pedido</Boton>
-          <Boton variante="contorno" tamano="sm" className="text-red-600" onClick={() => onCancelar(p)}><XCircle className="h-4 w-4" /> Cancelar</Boton>
-        </div>
+      {abierto && p.propuesta_comercio && onPropuesta && <Propuesta p={p} onResponder={onPropuesta} />}
+      {p.estado === 'recibido' && !p.propuesta_comercio && (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {puedeCambiar
+              ? <Boton variante="contorno" tamano="sm" onClick={() => onCambiar(p)}><PencilLine className="h-4 w-4" /> Cambiar pedido</Boton>
+              : <Boton variante="contorno" tamano="sm" disabled={Boolean(p.solicitud_cliente)} onClick={() => onSolicitar({ ...p, _tipo: 'cambiar' })}><MessageSquareWarning className="h-4 w-4" /> Pedir un cambio</Boton>}
+            <Boton variante="contorno" tamano="sm" className="text-red-600" onClick={() => onCancelar(p)}><XCircle className="h-4 w-4" /> Cancelar</Boton>
+          </div>
+          <p className="mt-1.5 text-center text-xs text-stone-500">
+            {puedeCambiar ? <>Podés cambiarlo vos hasta las <b>{hora(new Date(hasta).toISOString())}</b>. Después, el negocio tiene que autorizarlo.</> : 'Ya pasó el tiempo para cambiarlo vos: el negocio tiene que autorizar el cambio.'}
+          </p>
+        </>
       )}
-      {['preparando', 'listo'].includes(p.estado) && !p.solicitud_cliente && (
+      {['preparando', 'listo'].includes(p.estado) && !p.solicitud_cliente && !p.propuesta_comercio && (
         <Boton variante="contorno" tamano="sm" className="mt-3 w-full" onClick={() => onSolicitar(p)}><MessageSquareWarning className="h-4 w-4" /> Pedir un cambio o cancelar</Boton>
       )}
     </article>
@@ -188,6 +225,15 @@ export default function MisPedidos() {
   const [solicitar, setSolicitar] = useState(null) // { p, tipo: null | 'cambiar' | 'cancelar' }
   const [chatId, setChatId] = useState(params.get('chat'))
   const sinLeer = useChatsSinLeer({ abierto: chatId })
+  const { minutosCambio } = useConfigRed()
+  const responderPropuesta = async (p, r) => {
+    try {
+      await rpc('responder_propuesta_pedido', { p_pedido: p.id, p_respuesta: r })
+      if (r === 'cambiar_yo') setEditar(p)
+      avisar(r === 'aceptar' ? 'Listo, aceptaste el cambio' : r === 'rechazar' ? 'Le avisamos al negocio que no aceptaste' : 'Ya podés cambiar tu pedido')
+      pedidos.recargar()
+    } catch (e) { avisar(e.message, 'error') }
+  }
   const estadosPrevios = useRef({})
 
   const pedidos = useConsulta(
@@ -264,7 +310,7 @@ export default function MisPedidos() {
               ? <Vacio icono={Receipt} titulo="Todavía no has pedido nada" accion={<Link to="/" className="font-semibold text-vecinal-700 underline">Ver negocios de mi vecindario</Link>} />
               : (
                 <>
-                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: null })} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
+                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: x._tipo ?? null })} minutosCambio={minutosCambio} onPropuesta={responderPropuesta} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
                   {pasadosP.length > 0 && <h2 className="pt-2 text-sm font-bold uppercase tracking-wide text-stone-500">Anteriores</h2>}
                   {pasadosP.map((p) => <TarjetaPedido key={p.id} p={p} onCancelar={() => {}} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
                 </>

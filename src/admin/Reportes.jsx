@@ -35,6 +35,27 @@ function NumeroAyuda() {
   )
 }
 
+function TiempoCambio() {
+  const { avisar } = useApp()
+  const { minutosCambio, recargar } = useConfigRed()
+  const [min, setMin] = useState(null)
+  const valor = min ?? String(minutosCambio)
+  const guardar = async () => {
+    try { await rpc('admin_config', { p_clave: 'minutos_cambio_cliente', p_valor: Number(valor) }); avisar('Tiempo guardado'); setMin(null); recargar() } catch (e) { avisar(e.message, 'error') }
+  }
+  return (
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-stone-200">
+      <p className="text-sm font-bold">⏱️ Tiempo para que el vecino cambie su pedido</p>
+      <p className="mt-0.5 text-xs text-stone-500">Minutos desde que pide, mientras el negocio no lo empiece. Después solo con permiso del negocio. El negocio nunca cambia un pedido sin que el vecino acepte (de 0 a 60).</p>
+      <div className="mt-2 flex items-center gap-2">
+        <input className={cx(inputClase, 'w-24')} inputMode="numeric" value={valor} onChange={(e) => setMin(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+        <span className="flex-1 text-sm text-stone-600">minutos</span>
+        <Boton tamano="sm" onClick={guardar} disabled={min === null || min === ''}>Guardar</Boton>
+      </div>
+    </div>
+  )
+}
+
 function Reporte({ r, persona, onEstado }) {
   const [abierto, setAbierto] = useState(false)
   const [foto, setFoto] = useState(null)
@@ -91,6 +112,7 @@ export default function Reportes() {
   return (
     <div className="space-y-3">
       <NumeroAyuda />
+      <TiempoCambio />
       <div className="flex gap-2">
         {[['abiertos', 'Por revisar'], ['resueltos', 'Resueltos']].map(([id, n]) => (
           <button key={id} type="button" onClick={() => setFiltro(id)} className={cx('rounded-full px-3 py-1.5 text-sm font-bold ring-1', filtro === id ? 'bg-stone-900 text-white ring-stone-900' : 'bg-white text-stone-700 ring-stone-300')}>{n}</button>

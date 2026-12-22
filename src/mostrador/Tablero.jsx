@@ -104,7 +104,12 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
           </div>
         </div>
       )}
-      {p.ultimo_cambio && p.modificado_at && Date.now() - new Date(p.modificado_at).getTime() < 3 * 3600e3 && (
+      {p.propuesta_comercio && (
+        <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-900 ring-1 ring-sky-200">
+          <Clock className="mt-px h-3.5 w-3.5 shrink-0" />Esperando que el vecino acepte: {p.propuesta_comercio.detalle}. Mientras tanto el pedido sigue igual.
+        </p>
+      )}
+      {!p.propuesta_comercio && p.ultimo_cambio && p.modificado_at && Date.now() - new Date(p.modificado_at).getTime() < 3 * 3600e3 && (
         <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
           <PencilLine className="mt-px h-3.5 w-3.5 shrink-0" />{p.ultimo_cambio} · {haceCuanto(p.modificado_at)}
         </p>
@@ -140,7 +145,7 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
           <Boton key={estado} tamano="lg" variante={variante} className="flex-1" onClick={() => onAccion(p, estado)}><Icono className="h-5 w-5" />{texto}</Boton>
         ))}
         {['recibido', 'preparando', 'listo'].includes(p.estado) && <>
-          <Boton tamano="lg" variante="contorno" onClick={() => onEditar(p)} aria-label="Editar pedido"><PencilLine className="h-5 w-5" /></Boton>
+          <Boton tamano="lg" variante="contorno" disabled={Boolean(p.propuesta_comercio)} onClick={() => onEditar(p)} aria-label="Proponer un cambio al vecino"><PencilLine className="h-5 w-5" /></Boton>
           <Boton tamano="lg" variante="contorno" className="text-red-600" onClick={() => onCancelar(p)} aria-label="Cancelar pedido"><XCircle className="h-5 w-5" /></Boton>
         </>}
       </div>
@@ -194,6 +199,9 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
           } else if (p.ultimo_cambio?.startsWith('El cliente cambió') && reciente(p.modificado_at)) {
             sonarTimbre(2)
             if (vozRef.current) hablar(`${p.cliente_nombre || 'Un cliente'} cambió su pedido.`)
+          } else if (/^(Cambio aceptado por el vecino|El cliente no aceptó|El cliente va a cambiar)/.test(p.ultimo_cambio ?? '') && reciente(p.modificado_at)) {
+            sonarTimbre(2)
+            if (vozRef.current) hablar(`${p.cliente_nombre || 'El cliente'} ${p.ultimo_cambio.startsWith('Cambio aceptado') ? 'aceptó el cambio' : p.ultimo_cambio.startsWith('El cliente no') ? 'no aceptó el cambio' : 'va a cambiar su pedido'}.`)
           } else if (p.estado === 'cancelado' && p.cancelado_por === 'cliente' && reciente(p.cancelado_at)) {
             sonarTimbre(1)
             if (vozRef.current) hablar(`${p.cliente_nombre || 'Un cliente'} canceló su pedido.`)

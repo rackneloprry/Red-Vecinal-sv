@@ -191,7 +191,7 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
   const mandar = async ({ t, audio, dur }) => {
     setEnviando(true)
     try {
-      await rpc('enviar_mensaje_pedido', { p_pedido: pedido.id, p_texto: t ?? null, p_audio: audio ?? null, p_duracion: dur ?? null })
+      await rpc('enviar_mensaje_pedido', { p_pedido: pedido.id, p_texto: t ?? null, p_audio: audio ?? null, p_duracion: dur ?? null, p_rol: rol ?? null })
       msgs.recargar()
       return true
     } catch (e) {
@@ -258,9 +258,9 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={titulo || 'Chat del pedido'} encima pie={pie}>
-      {activo && tels.data?.length > 0 && (
+      {activo && tels.data?.some((t) => t.quien !== miRol) && (
         <div className="mb-3 flex flex-wrap gap-2">
-          {tels.data.map((t) => (
+          {tels.data.filter((t) => t.quien !== miRol).map((t) => (
             <a key={t.quien} href={`tel:${t.telefono.replace(/[^\d+]/g, '')}`}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-200">
               <Phone className="h-4 w-4" />Llamar {t.quien === 'cliente' ? `a ${t.nombre}` : t.quien === 'repartidor' ? 'al repartidor' : 'al negocio'}
@@ -274,7 +274,7 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
         <div className="space-y-2">
           {msgs.data?.length === 0 && <p className="py-6 text-center text-sm text-stone-500">{abierto ? 'Todavía no hay mensajes. Tocá una respuesta rápida o escribí.' : 'No hubo mensajes en este pedido.'}</p>}
           {msgs.data?.map((m) => {
-            const mio = m.autor_id === uid
+            const mio = rol ? m.rol === rol : m.autor_id === uid
             return (
               <div key={m.id} className={cx('flex', mio ? 'justify-end' : 'justify-start')}>
                 <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-[15px]', mio ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>

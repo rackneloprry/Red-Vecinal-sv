@@ -29,6 +29,11 @@ const AVISAN = {
   elegir_traspaso: (a, r) => ['pedido', r?.id],
   actualizar_estado_pedido: (a) => ['pedido', a?.p_pedido],
   enviar_mensaje_pedido: (a, r) => ['mensaje', r?.id],
+  comercio_editar_pedido: (a) => ['cambio', a?.p_pedido],
+  responder_propuesta_pedido: (a) => ['cambio', a?.p_pedido],
+  solicitar_cambio_pedido: (a) => ['cambio', a?.p_pedido],
+  responder_solicitud_pedido: (a) => ['cambio', a?.p_pedido],
+  modificar_pedido: (a) => ['cambio', a?.p_pedido],
 }
 
 /** Llama una función RPC. */
