@@ -18,6 +18,7 @@ import { usd } from '../lib/formato.js'
 import { calcularEnvio } from '../lib/negocio.js'
 import { Hoja, Boton, Cargando, ErrorCaja, cx } from '../components/ui.jsx'
 import Bienvenida, { FormUbicacion } from './Ubicacion.jsx'
+import EscuchandoVoz, { ErrorVoz } from '../components/EscuchandoVoz.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import ComidaTab from './ComidaTab.jsx'
 import ServiciosTab from './ServiciosTab.jsx'
@@ -277,10 +278,14 @@ function BotonVozBuscar({ onTexto }) {
   const voz = useVoz({ onTexto })
   if (!voz.disponible) return null
   return (
-    <button type="button" onClick={voz.escuchando ? voz.parar : voz.empezar} aria-label={voz.escuchando ? 'Dejar de escuchar' : 'Decirlo con la voz'}
-      className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]', voz.escuchando ? 'animate-pulse bg-red-100 text-red-700' : 'bg-maiz-100 text-maiz-700')}>
-      <Mic className="h-[22px] w-[22px]" />
-    </button>
+    <>
+      <button type="button" onClick={voz.escuchando ? voz.parar : voz.empezar} aria-label={voz.escuchando ? 'Dejar de escuchar' : 'Decirlo con la voz'}
+        className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]', voz.escuchando ? 'bg-red-500 text-white' : 'bg-maiz-100 text-maiz-700')}>
+        <Mic className="h-[22px] w-[22px]" />
+      </button>
+      <EscuchandoVoz voz={voz} ejemplo="Por ejemplo: “pupusas”, “barbero” o “Tiendita Lidia”" />
+      {voz.error && <ErrorVoz texto={voz.error} />}
+    </>
   )
 }
 

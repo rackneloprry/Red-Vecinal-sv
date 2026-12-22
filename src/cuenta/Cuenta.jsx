@@ -21,6 +21,7 @@ import { BotonAyuda } from '../components/ReportarProblema.jsx'
 import { AvisoInvitacionCuenta } from '../components/Invitacion.jsx'
 import { AvisoEmpleo } from './Empleo.jsx'
 import { TarjetaInvitar } from '../components/InvitarVecinos.jsx'
+import Apariencia from '../components/Apariencia.jsx'
 import { leerInvitacion } from '../lib/invitacion.js'
 
 function IconoGoogle() {
@@ -278,6 +279,7 @@ export default function Cuenta() {
           </div>
         )}
         <TarjetaInvitar className="!rounded-3xl" />
+        <Apariencia />
         <div className="flex items-center gap-3 rounded-3xl bg-white p-4 ring-1 ring-stone-200">
           <LifeBuoy className="h-7 w-7 shrink-0 text-vecinal-700" />
           <div className="min-w-0 flex-1">

@@ -12,3 +12,83 @@
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
+
+/* =============================================================================
+   MODO OSCURO (clase .oscuro en <html>, ver src/lib/tema.js)
+   Se reemplazan los colores claros de toda la app sin tocar cada pantalla: fondos claros
+   pasan a oscuros, textos oscuros a claros y los tonos pastel a versiones apagadas.
+   Los botones de color sólido (verde, rojo, naranja) se quedan como están.
+   ============================================================================= */
+html.oscuro { color-scheme: dark; }
+html.oscuro body { background-color: #0c0a09; color: #f5f5f4; }
+
+/* Superficies */
+.oscuro .bg-white { background-color: #1c1917; }
+.oscuro .bg-white\/95 { background-color: rgb(28 25 23 / .95); }
+.oscuro .bg-white\/70 { background-color: rgb(28 25 23 / .7); }
+.oscuro .bg-white\/60 { background-color: rgb(28 25 23 / .6); }
+.oscuro .bg-crema, .oscuro .bg-stone-100 { background-color: #0c0a09; }
+.oscuro .bg-stone-50 { background-color: #231f1d; }
+.oscuro .bg-stone-200 { background-color: #3a3532; }
+.oscuro .bg-stone-300 { background-color: #57534e; }
+.oscuro main .bg-stone-100, .oscuro [role=dialog] .bg-stone-100, .oscuro article .bg-stone-100 { background-color: #292524; }
+
+/* Textos */
+.oscuro .text-stone-950, .oscuro .text-stone-900 { color: #f5f5f4; }
+.oscuro .text-stone-800 { color: #e7e5e4; }
+.oscuro .text-stone-700 { color: #d6d3d1; }
+.oscuro .text-stone-600, .oscuro .text-stone-500 { color: #a8a29e; }
+.oscuro .text-stone-400 { color: #8a837d; }
+.oscuro .text-stone-300 { color: #57534e; }
+
+/* Bordes y anillos */
+.oscuro .border-stone-100, .oscuro .divide-stone-100 > * + * { border-color: #292524; }
+.oscuro .border-stone-200 { border-color: #3a3532; }
+.oscuro .border-stone-300 { border-color: #57534e; }
+.oscuro .ring-stone-200, .oscuro .ring-stone-200\/70 { --tw-ring-color: #3a3532; }
+.oscuro .ring-stone-300 { --tw-ring-color: #57534e; }
+.oscuro input, .oscuro textarea, .oscuro select { background-color: #1c1917; color: #f5f5f4; border-color: #57534e; }
+.oscuro input::placeholder, .oscuro textarea::placeholder { color: #78716c; }
+
+/* Fondos pastel → tonos apagados */
+.oscuro .bg-vecinal-50 { background-color: rgb(16 185 129 / .12); }
+.oscuro .bg-vecinal-100 { background-color: rgb(16 185 129 / .2); }
+.oscuro .bg-amber-50, .oscuro .bg-maiz-50 { background-color: rgb(245 158 11 / .12); }
+.oscuro .bg-amber-100, .oscuro .bg-maiz-100 { background-color: rgb(245 158 11 / .2); }
+.oscuro .bg-sky-50 { background-color: rgb(14 165 233 / .12); }
+.oscuro .bg-sky-100 { background-color: rgb(14 165 233 / .2); }
+.oscuro .bg-red-50 { background-color: rgb(239 68 68 / .14); }
+.oscuro .bg-red-100 { background-color: rgb(239 68 68 / .22); }
+.oscuro .bg-rose-50 { background-color: rgb(244 63 94 / .12); }
+.oscuro .bg-rose-100 { background-color: rgb(244 63 94 / .2); }
+.oscuro .bg-violet-50 { background-color: rgb(139 92 246 / .14); }
+.oscuro .bg-violet-100 { background-color: rgb(139 92 246 / .22); }
+.oscuro .bg-fuchsia-50 { background-color: rgb(217 70 239 / .12); }
+.oscuro .bg-fuchsia-100 { background-color: rgb(217 70 239 / .2); }
+.oscuro .bg-orange-100 { background-color: rgb(249 115 22 / .2); }
+.oscuro .ring-vecinal-100, .oscuro .ring-vecinal-200 { --tw-ring-color: rgb(16 185 129 / .35); }
+.oscuro .ring-amber-100, .oscuro .ring-amber-200, .oscuro .ring-maiz-100, .oscuro .ring-maiz-200 { --tw-ring-color: rgb(245 158 11 / .35); }
+.oscuro .ring-sky-100, .oscuro .ring-sky-200 { --tw-ring-color: rgb(14 165 233 / .35); }
+.oscuro .ring-red-200, .oscuro .ring-rose-200, .oscuro .ring-violet-100, .oscuro .ring-violet-200, .oscuro .ring-fuchsia-200 { --tw-ring-color: rgb(244 63 94 / .3); }
+.oscuro .border-amber-200, .oscuro .border-red-200, .oscuro .border-vecinal-200 { border-color: rgb(120 113 108 / .5); }
+
+/* Textos de color oscuros → claros (se leen sobre fondo oscuro) */
+.oscuro .text-vecinal-700, .oscuro .text-vecinal-800, .oscuro .text-vecinal-900, .oscuro .text-vecinal-950, .oscuro .text-emerald-900 { color: #6ee7b7; }
+.oscuro .text-amber-700, .oscuro .text-amber-800, .oscuro .text-amber-900, .oscuro .text-amber-950, .oscuro .text-maiz-700 { color: #fcd34d; }
+.oscuro .text-sky-700, .oscuro .text-sky-800, .oscuro .text-sky-900, .oscuro .text-sky-950 { color: #7dd3fc; }
+.oscuro .text-red-600, .oscuro .text-red-700, .oscuro .text-red-800, .oscuro .text-red-900 { color: #fca5a5; }
+.oscuro .text-rose-700, .oscuro .text-rose-800 { color: #fda4af; }
+.oscuro .text-violet-700, .oscuro .text-violet-800, .oscuro .text-violet-900 { color: #c4b5fd; }
+.oscuro .text-fuchsia-700, .oscuro .text-fuchsia-800, .oscuro .text-fuchsia-900 { color: #f0abfc; }
+.oscuro .text-comal-600, .oscuro .text-comal-700 { color: #fdba74; }
+
+/* Sobre fondos de color sólido el texto se queda como estaba */
+.oscuro .bg-vecinal-600 .text-white, .oscuro .bg-vecinal-700, .oscuro .bg-vecinal-800 { color: #fff; }
+.oscuro .bg-maiz-300, .oscuro .bg-maiz-400, .oscuro .bg-amber-400 { color: #1c1917; }
+.oscuro .bg-maiz-300 .text-stone-900, .oscuro .bg-maiz-400 .text-stone-900, .oscuro .bg-amber-400 .text-stone-900,
+.oscuro .bg-maiz-300.text-stone-900, .oscuro .bg-maiz-400.text-stone-900, .oscuro .bg-amber-400.text-stone-900 { color: #1c1917; }
+/* Encabezados verdes un poco más oscuros de noche */
+.oscuro .bg-vecinal-700 { background-color: #065f46; }
+.oscuro .bg-vecinal-800 { background-color: #064e3b; }
+/* El círculo del micrófono y el visor de fotos ya son oscuros */
+.oscuro .shadow-card { box-shadow: 0 1px 2px rgb(0 0 0 / .4); }

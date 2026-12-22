@@ -12,6 +12,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { metrosColonias, MAX_METROS_CERCA } from '../lib/negocio.js'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
+import EscuchandoVoz from '../components/EscuchandoVoz.jsx'
 import { useVoz } from '../hooks/useVoz.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { interpretar, buscarEn, paquetesPara } from '../lib/entender.js'
@@ -41,7 +42,8 @@ export function CajaFrase({ placeholder = '¿Qué necesitás? Ej: frijoles, caf�
           <button type="submit" className="flex h-9 shrink-0 items-center gap-1 rounded-lg bg-vecinal-700 px-3 text-xs font-bold text-white">{boton}</button>
         )}
       </div>
-      {voz.error && <p className="px-1 text-xs font-medium text-comal-700">{voz.error}</p>}
+      {voz.error && <p className="px-1 text-sm font-semibold text-comal-700">{voz.error}</p>}
+      <EscuchandoVoz voz={voz} ejemplo="Por ejemplo: “2 libras de arroz y una coca”" />
     </form>
   )
 }
@@ -188,7 +190,8 @@ export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas
             </button>
           )}
         </div>
-        {voz.error && <p className="text-xs font-medium text-comal-700">{voz.error}</p>}
+        {voz.error && <p className="text-sm font-semibold text-comal-700">{voz.error}</p>}
+        <EscuchandoVoz voz={voz} ejemplo="Por ejemplo: “¿Tenés Maseca?”" />
         {soloComercio && cercanas.length > 1 && (
           <div className="grid grid-cols-2 gap-2 text-sm">
             {[['una', `Solo a ${soloComercio.nombre}`], ['cercanas', `A las ${cercanas.length} tiendas cercanas`]].map(([id, t]) => (

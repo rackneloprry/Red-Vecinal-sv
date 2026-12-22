@@ -6,6 +6,10 @@ import { supabaseConfigurado } from './lib/supabase.js'
 import './index.css'
 import { iniciarDiagnostico } from './lib/diagnostico.js'
 import { capturarInvitacion } from './lib/invitacion.js'
+import { aplicarTema, escucharTemaDelTelefono } from './lib/tema.js'
+
+aplicarTema()
+escucharTemaDelTelefono()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -11,6 +11,7 @@ export function useVoz({ onTexto } = {}) {
   const [parcial, setParcial] = useState('')
   const [error, setError] = useState(null)
   const rec = useRef(null)
+  const cancelado = useRef(false)
   const cb = useRef(onTexto)
   cb.current = onTexto
 
@@ -20,6 +21,7 @@ export function useVoz({ onTexto } = {}) {
     if (!Reconocimiento) return
     setError(null)
     setParcial('')
+    cancelado.current = false
     const r = new Reconocimiento()
     r.lang = 'es-SV'
     r.interimResults = true
@@ -41,7 +43,7 @@ export function useVoz({ onTexto } = {}) {
     }
     r.onend = () => {
       setEscuchando(false)
-      if (final.trim()) cb.current?.(final.trim())
+      if (final.trim() && !cancelado.current) cb.current?.(final.trim())
       setParcial('')
     }
     rec.current = r
@@ -49,6 +51,8 @@ export function useVoz({ onTexto } = {}) {
   }, [])
 
   const parar = useCallback(() => rec.current?.stop(), [])
+  // Cancelar: deja de escuchar y no usa lo que se dijo
+  const cancelar = useCallback(() => { cancelado.current = true; rec.current?.abort?.(); setEscuchando(false); setParcial('') }, [])
 
-  return { disponible: Boolean(Reconocimiento), escuchando, parcial, error, empezar, parar }
+  return { disponible: Boolean(Reconocimiento), escuchando, parcial, error, empezar, parar, cancelar }
 }
