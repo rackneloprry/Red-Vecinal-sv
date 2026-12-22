@@ -15,6 +15,8 @@ import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Confirmar, Hoja, cx } fr
 import { MiLibreta } from './Fiado.jsx'
 import EditarPedido from './EditarPedido.jsx'
 import { HojaMotivo, MOTIVOS_CLIENTE } from '../components/Motivo.jsx'
+import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
+import ChatPedido, { BotonChat, useChatsSinLeer, chatAbierto } from '../components/ChatPedido.jsx'
 
 function pasosPedido(p) {
   if (p.tipo_entrega === 'retiro') return [['recibido', 'Recibido'], ['preparando', 'Preparando'], ['listo', `¡Listo para retirar! (#${p.codigo_retiro})`], ['entregado', 'Entregado']]
@@ -74,7 +76,7 @@ function OtrasTiendas({ p }) {
   )
 }
 
-function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar }) {
+function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onChat, sinLeer }) {
   useReloj(30000)
   const ref = useRef(null)
   useEffect(() => { if (destacado) ref.current?.scrollIntoView({ block: 'center' }) }, [destacado])
@@ -88,9 +90,12 @@ function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar }) {
           <p className="font-bold text-stone-900">{p.comercios?.nombre}</p>
           <p className="text-xs text-stone-500">{fechaHora(p.created_at)} · #{p.codigo_retiro}</p>
         </div>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
         <span className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold', p.tipo_entrega === 'domicilio' ? 'bg-violet-50 text-violet-800' : 'bg-maiz-100 text-maiz-700')}>
           {p.tipo_entrega === 'domicilio' ? <><Bike className="h-3 w-3" /> Domicilio</> : <><Footprints className="h-3 w-3" /> Retiro</>}
         </span>
+        {onChat && (chatAbierto(p) || sinLeer > 0) && <BotonChat pedido={p} sinLeer={sinLeer} onAbrir={() => onChat(p)} />}
+        </div>
       </div>
       {listoRetiro && (
         <div className="mt-3 rounded-2xl bg-vecinal-600 p-4 text-center text-white">
@@ -181,6 +186,8 @@ export default function MisPedidos() {
   const [cancelando, setCancelando] = useState(false)
   const [editar, setEditar] = useState(null)
   const [solicitar, setSolicitar] = useState(null) // { p, tipo: null | 'cambiar' | 'cancelar' }
+  const [chatId, setChatId] = useState(params.get('chat'))
+  const sinLeer = useChatsSinLeer({ abierto: chatId })
   const estadosPrevios = useRef({})
 
   const pedidos = useConsulta(
@@ -251,14 +258,15 @@ export default function MisPedidos() {
         <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Turnos', cuenta: (citas.data ?? []).filter((c) => ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)).length }, { id: 'libreta', nombre: '📒 Libreta' }]} />
         {vista === 'pedidos' && (
           <>
+            {activosP.length > 0 && <AvisoActivarAvisos para="vecino" />}
             <ErrorCaja error={pedidos.error} onReintentar={pedidos.recargar} />
             {pedidos.cargando && !pedidos.data ? <Cargando /> : (pedidos.data ?? []).length === 0
               ? <Vacio icono={Receipt} titulo="Todavía no has pedido nada" accion={<Link to="/" className="font-semibold text-vecinal-700 underline">Ver negocios de mi vecindario</Link>} />
               : (
                 <>
-                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: null })} />)}
+                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: null })} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
                   {pasadosP.length > 0 && <h2 className="pt-2 text-sm font-bold uppercase tracking-wide text-stone-500">Anteriores</h2>}
-                  {pasadosP.map((p) => <TarjetaPedido key={p.id} p={p} onCancelar={() => {}} />)}
+                  {pasadosP.map((p) => <TarjetaPedido key={p.id} p={p} onCancelar={() => {}} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
                 </>
               )}
           </>
@@ -272,6 +280,9 @@ export default function MisPedidos() {
           </>
         )}
       </main>
+      {chatId && (pedidos.data ?? []).some((x) => x.id === chatId) && (
+        <ChatPedido rol="cliente" pedido={pedidos.data.find((x) => x.id === chatId)} titulo={`Chat con ${pedidos.data.find((x) => x.id === chatId).comercios?.nombre ?? 'el negocio'}`} onCerrar={() => setChatId(null)} />
+      )}
       <Confirmar abierta={cancelar?.tipo === 'cita'} titulo="¿Cancelar el turno?" texto="El horario quedará libre para otro vecino."
         textoOk="Sí, cancelar" peligro cargando={cancelando} onOk={confirmarCancelacion} onCancelar={() => setCancelar(null)} />
       {cancelar?.tipo === 'pedido' && (

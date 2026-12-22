@@ -23,9 +23,22 @@ export async function q(promesa) {
   return data
 }
 
+// Después de estas acciones se avisa a los demás del pedido (aunque tengan la app cerrada)
+const AVISAN = {
+  crear_pedido_con_stock: (a, r) => ['pedido', r?.id],
+  elegir_traspaso: (a, r) => ['pedido', r?.id],
+  actualizar_estado_pedido: (a) => ['pedido', a?.p_pedido],
+  enviar_mensaje_pedido: (a, r) => ['mensaje', r?.id],
+}
+
 /** Llama una función RPC. */
-export function rpc(nombre, args) {
-  return q(supabase.rpc(nombre, args))
+export async function rpc(nombre, args) {
+  const r = await q(supabase.rpc(nombre, args))
+  if (AVISAN[nombre]) {
+    const [tipo, id] = AVISAN[nombre](args, r)
+    if (id) supabase.functions.invoke('avisar', { body: { tipo, id } }).catch(() => {})
+  }
+  return r
 }
 
 export function mensajeError(error) {

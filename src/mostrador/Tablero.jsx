@@ -12,6 +12,9 @@ import { sonarTimbre, hablar } from '../lib/alertas.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Hoja, cx } from '../components/ui.jsx'
 import { HojaMotivo, MOTIVOS_COMERCIO, MOTIVOS_REGRESAR } from '../components/Motivo.jsx'
 import EditarPedidoComercio from './EditarPedidoComercio.jsx'
+import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
+import { useSearchParams } from 'react-router-dom'
+import ChatPedido, { BotonChat, useChatsSinLeer } from '../components/ChatPedido.jsx'
 
 function textoVoz(p, items) {
   const prods = items.map((i) => `${i.cantidad} ${i.nombre}`).join(', ')
@@ -58,7 +61,7 @@ export function ControlesEnVivo({ comercio, onActualizar }) {
   )
 }
 
-function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEditar, destacado }) {
+function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEditar, onChat, sinLeer, destacado }) {
   const [verComprobante, setVerComprobante] = useState(false)
   const domicilio = p.tipo_entrega === 'domicilio'
   const minProg = p.momento === 'programado' ? minutosHasta(p.hora_programada) : null
@@ -114,7 +117,7 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
         <div>
           <p className="font-semibold text-stone-900">{p.cliente_nombre || 'Vecino/a'}</p>
           {domicilio && <p>{direccionTexto(p)}{p.referencia ? ` · ${p.referencia}` : ''}{enlaceMapa(p) && <a href={enlaceMapa(p)} target="_blank" rel="noreferrer" className="ml-2 font-bold underline">Ver en mapa</a>}</p>}
-          {p.cliente_telefono && <p>{p.cliente_telefono}</p>}
+          <BotonChat pedido={p} sinLeer={sinLeer} onAbrir={() => onChat(p)} className="mt-1 px-2.5 py-1.5 text-xs" />
           {domicilio && <p className="mt-0.5 font-semibold">{p.quien_reparte === 'repartidor_red' ? (p.repartidor_nombre ? `Lo lleva: ${p.repartidor_nombre}` : 'Esperando repartidor de la red') : 'Reparto propio'}</p>}
         </div>
         <div className="text-right">
@@ -166,6 +169,9 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
   const [regresar, setRegresar] = useState(null)
   const [rechazar, setRechazar] = useState(null)
   const [editar, setEditar] = useState(null)
+  const [params] = useSearchParams()
+  const [chat, setChat] = useState(() => params.get('chat'))
+  const sinLeer = useChatsSinLeer({ abierto: chat })
   const [recientes, setRecientes] = useState([])
   const turnoRef = useRef(turnoAbierto)
   turnoRef.current = turnoAbierto
@@ -246,6 +252,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
   return (
     <div className="space-y-3">
       <ControlesEnVivo comercio={comercio} onActualizar={onActualizar} />
+      <AvisoActivarAvisos para="comercio" />
       <p className="text-center text-xs text-stone-500">ETA que ven los vecinos ahora: <b>~{comercio.tiempo_base_min + Math.ceil(comercio.pedidos_activos * comercio.min_por_pedido) + ({ fila: 10, lleno: 20 }[comercio.nivel_fila] ?? 0)} min</b> para retirar · {comercio.pedidos_activos} en cola</p>
       <div className="grid grid-cols-4 gap-1 rounded-2xl bg-stone-200 p-1">
         {PESTANAS.map((t) => {
@@ -264,7 +271,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
       {pedidos.cargando && !pedidos.data ? <Cargando /> : lista.length === 0 ? (
         <Vacio icono={ChefHat} titulo={pestana === 'nuevos' ? 'Sin pedidos nuevos' : 'Nada por aquí'} texto={turnoAbierto ? 'Te avisamos con sonido cuando entre uno.' : 'Abrí turno para recibir alertas con sonido.'} />
       ) : (
-        <div className="space-y-3">{lista.map((p) => <Ticket key={p.id} p={p} destacado={recientes.includes(p.id)} onAccion={accion} onPago={pago} onCancelar={setCancelar} onRegresar={setRegresar} onSolicitud={solicitud} onEditar={setEditar} />)}</div>
+        <div className="space-y-3">{lista.map((p) => <Ticket key={p.id} p={p} destacado={recientes.includes(p.id)} onAccion={accion} onPago={pago} onCancelar={setCancelar} onRegresar={setRegresar} onSolicitud={solicitud} onEditar={setEditar} onChat={(x) => setChat(x.id)} sinLeer={sinLeer[p.id]} />)}</div>
       )}
       {cancelar && (
         <HojaMotivo titulo="¿Por qué cancelás?" opciones={MOTIVOS_COMERCIO} textoOk="Cancelar pedido" peligro
@@ -282,6 +289,9 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
             }
             setCancelar(null)
           }} />
+      )}
+      {chat && (pedidos.data ?? []).some((x) => x.id === chat) && (
+        <ChatPedido rol="comercio" pedido={pedidos.data.find((x) => x.id === chat)} titulo={`Chat con ${pedidos.data.find((x) => x.id === chat).cliente_nombre || 'el vecino'}`} onCerrar={() => setChat(null)} />
       )}
       {editar && <EditarPedidoComercio pedido={editar} onCerrar={() => setEditar(null)} onListo={() => { setEditar(null); pedidos.recargar() }} />}
       {regresar && (

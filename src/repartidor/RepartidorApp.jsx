@@ -3,7 +3,7 @@
  * la Red, agrupados por pasaje, con cobro/vuelto claro y resumen del día.
  */
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bike, MapPin, Banknote, Smartphone, Gift, CheckCircle2, Hand, Store, Undo2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
@@ -11,8 +11,10 @@ import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, hora, haceCuanto, hoyLocal, localAIso, minutosHasta, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { ESTADO_PEDIDO, envioLiquidable } from '../lib/negocio.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, cx } from '../components/ui.jsx'
+import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
+import ChatPedido, { BotonChat, useChatsSinLeer } from '../components/ChatPedido.jsx'
 
-function Tarjeta({ p, mio, coloniaPorId, onAccion }) {
+function Tarjeta({ p, mio, coloniaPorId, onAccion, onChat, sinLeer }) {
   const cobrar = p.metodo_pago === 'efectivo'
   const fiado = p.metodo_pago === 'fiado'
   return (
@@ -30,7 +32,10 @@ function Tarjeta({ p, mio, coloniaPorId, onAccion }) {
         <p className="flex items-center gap-1.5 text-base font-black text-stone-900"><MapPin className="h-4 w-4 shrink-0 text-comal-500" />{direccionTexto(p)}</p>
         {enlaceMapa(p) && <a href={enlaceMapa(p)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800 ring-1 ring-sky-200"><MapPin className="h-3.5 w-3.5" /> Abrir en el mapa</a>}
         <p className="text-xs text-stone-600">{coloniaPorId[p.colonia_id]?.nombre}{p.referencia ? ` · ${p.referencia}` : ''}</p>
-        <p className="mt-1 text-sm">{p.cliente_nombre || 'Vecino/a'}{p.cliente_telefono ? ` · ${p.cliente_telefono}` : ''}</p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <p className="text-sm">{p.cliente_nombre || 'Vecino/a'}</p>
+          {mio && <BotonChat pedido={p} sinLeer={sinLeer} onAbrir={() => onChat(p)} className="px-2.5 py-1.5 text-xs" />}
+        </div>
       </div>
       <div className="mt-3 rounded-xl p-3 ring-1 ring-stone-200">
         {cobrar ? (
@@ -67,6 +72,9 @@ export default function RepartidorApp() {
   const uid = sesion.user.id
   useReloj(30000)
   const [vista, setVista] = useState('disponibles')
+  const [params] = useSearchParams()
+  const [chat, setChat] = useState(() => (params.get('chat') ? { id: params.get('chat') } : null))
+  const sinLeer = useChatsSinLeer({ abierto: chat?.id })
 
   const cola = useConsulta(
     () => q(supabase.from('pedidos').select('*, comercios(nombre, pasaje, casa, colonia_id), pedido_items(cantidad)')
@@ -124,6 +132,7 @@ export default function RepartidorApp() {
         </div>
       </header>
       <main className="space-y-3 px-4 py-4 pb-12">
+        <AvisoActivarAvisos para="repartidor" />
         <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'disponibles', nombre: 'Disponibles', cuenta: disponibles.length }, { id: 'mias', nombre: 'Mis entregas', cuenta: mias.length }, { id: 'resumen', nombre: 'Hoy' }]} />
         <ErrorCaja error={cola.error} onReintentar={cola.recargar} />
         {vista === 'resumen' ? (
@@ -147,10 +156,14 @@ export default function RepartidorApp() {
         ) : grupos.map(([pasaje, ps]) => (
           <section key={pasaje} className="space-y-2">
             <h2 className="flex items-center gap-1.5 pt-1 text-sm font-black uppercase tracking-wide text-violet-800"><MapPin className="h-4 w-4" />{pasaje} <span className="rounded-full bg-violet-100 px-2 text-xs">{ps.length}</span></h2>
-            {ps.map((p) => <Tarjeta key={p.id} p={p} mio={p.repartidor_id === uid} coloniaPorId={coloniaPorId} onAccion={accion} />)}
+            {ps.map((p) => <Tarjeta key={p.id} p={p} mio={p.repartidor_id === uid} coloniaPorId={coloniaPorId} onAccion={accion} onChat={(x) => setChat(x)} sinLeer={sinLeer[p.id]} />)}
           </section>
         ))}
       </main>
+      {chat && (cola.data ?? []).some((x) => x.id === chat.id) && (() => {
+        const pc = cola.data.find((x) => x.id === chat.id)
+        return <ChatPedido rol="repartidor" pedido={pc} titulo={`Chat · ${pc.cliente_nombre || 'Vecino'} y ${pc.comercios?.nombre ?? 'el negocio'}`} onCerrar={() => setChat(null)} />
+      })()}
     </div>
   )
 }

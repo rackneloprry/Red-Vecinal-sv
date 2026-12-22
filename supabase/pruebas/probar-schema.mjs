@@ -742,3 +742,63 @@ await falla('solo el coordinador enciende o apaga las reseñas', U.dueno, `selec
 await como(U.admin, `select admin_config('resenas_activas', 'true')`)
 await como(UV2, `select escribir_resena($1, 5)`, [com])
 console.log('✔ al encenderlas de nuevo, se puede volver a reseñar')
+
+// ── 025 · Chat del pedido y teléfonos ocultos ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update productos_servicios set stock = 50 where comercio_id = '${com}'`)
+const pedC = (await pedir(U.cli, { cliente_telefono: '7777-1234' })).rows[0]
+const pidC = pedC.id ?? pedC.crear_pedido_con_stock?.id
+const telC = (await db.query(`select cliente_telefono from pedidos where id = $1`, [pidC])).rows[0].cliente_telefono
+const guardC = (await db.query(`select telefono from pedido_contactos where pedido_id = $1`, [pidC])).rows[0]?.telefono
+console.log(telC === null && guardC === '7777-1234' ? '✔' : '✘', `el teléfono sale de pedidos y queda aparte (${telC} / ${guardC})`)
+await falla('nadie lee la tabla de teléfonos directo', U.cli, `select * from pedido_contactos`)
+const telDC = (await como(U.dueno, `select * from telefono_en_pedido($1)`, [pidC])).rows
+console.log(telDC.some((t) => t.quien === 'cliente' && t.telefono === '7777-1234') ? '✔' : '✘', 'el negocio puede llamar al vecino con el pedido activo')
+console.log((await como(U.rep, `select * from telefono_en_pedido($1)`, [pidC])).rows.length === 0 ? '✔' : '✘', 'un repartidor que no lo tomó no ve el teléfono')
+console.log((await como(U.otro, `select * from telefono_en_pedido($1)`, [pidC])).rows.length === 0 ? '✔' : '✘', 'un extraño no ve el teléfono')
+await como(U.rep, 'select tomar_entrega($1)', [pidC])
+console.log((await como(U.rep, `select * from telefono_en_pedido($1)`, [pidC])).rows.length === 0 ? '✔' : '✘', 'el repartidor no ve el teléfono antes de que esté listo')
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pidC])
+await como(U.dueno, `select actualizar_estado_pedido($1,'listo')`, [pidC])
+console.log((await como(U.rep, `select * from telefono_en_pedido($1)`, [pidC])).rows.some((t) => t.telefono === '7777-1234') ? '✔' : '✘', 'el repartidor ve el teléfono cuando ya lo lleva')
+
+await como(U.cli, `select enviar_mensaje_pedido($1, 'Estoy en el portón verde')`, [pidC])
+await como(U.dueno, `select enviar_mensaje_pedido($1, 'Ya va saliendo')`, [pidC])
+await como(U.rep, `select enviar_mensaje_pedido($1, null, $2, 4)`, [pidC, `${pidC}/nota1.webm`])
+const msgsC = (await como(U.cli, `select rol, autor, texto, audio_path from mensajes_pedido where pedido_id = $1 order by created_at`, [pidC])).rows
+console.log(msgsC.length === 3 && msgsC.map((m) => m.rol).join() === 'cliente,comercio,repartidor' ? '✔' : '✘', `los tres se escriben en el chat (${msgsC.map((m) => `${m.rol}:${m.autor}`).join(' | ')})`)
+console.log((await como(U.otro, `select count(*)::int n from mensajes_pedido where pedido_id = $1`, [pidC])).rows[0].n === 0 ? '✔' : '✘', 'un extraño no lee el chat')
+await falla('un extraño no escribe en el chat', U.otro, `select enviar_mensaje_pedido($1, 'hola')`, [pidC])
+await falla('nadie escribe directo en la tabla', U.cli, `insert into mensajes_pedido (pedido_id, autor_id, rol, texto) values ($1, $2, 'comercio', 'falso')`, [pidC, U.cli])
+await falla('el audio tiene que ser de ese pedido', U.cli, `select enviar_mensaje_pedido($1, null, 'otro/x.webm', 3)`, [pidC])
+await falla('mensaje vacío', U.cli, `select enviar_mensaje_pedido($1, '   ')`, [pidC])
+const sinLeerC = (await como(U.cli, `select * from chats_sin_leer()`)).rows.find((r) => r.pedido_id === pidC)?.sin_leer
+await como(U.cli, `select marcar_chat_leido($1)`, [pidC])
+const sinLeerC2 = (await como(U.cli, `select * from chats_sin_leer()`)).rows.find((r) => r.pedido_id === pidC)?.sin_leer
+console.log(sinLeerC === 2 && !sinLeerC2 ? '✔' : '✘', `globito de no leídos (${sinLeerC} → ${sinLeerC2 ?? 0})`)
+console.log((await como(U.cli, `select public.es_participante_pedido_txt($1)`, [pidC])).rows[0].es_participante_pedido_txt === true
+  && (await como(U.otro, `select public.es_participante_pedido_txt($1)`, [pidC])).rows[0].es_participante_pedido_txt === false
+  && (await como(U.cli, `select public.es_participante_pedido_txt('../x')`)).rows[0].es_participante_pedido_txt === false ? '✔' : '✘', 'los audios solo los abre la gente del pedido')
+
+await como(U.rep, `select actualizar_estado_pedido($1,'en_camino')`, [pidC])
+await como(U.rep, `select actualizar_estado_pedido($1,'entregado')`, [pidC])
+console.log((await como(U.dueno, `select * from telefono_en_pedido($1)`, [pidC])).rows.length === 0 ? '✔' : '✘', 'entregado: ya nadie ve el teléfono')
+await como(U.cli, `select enviar_mensaje_pedido($1, 'Gracias!')`, [pidC])
+console.log('✔ recién entregado todavía se puede escribir')
+await db.exec(`reset role; update pedidos set entregado_at = now() - interval '3 hours' where id = '${pidC}'`)
+await falla('chat cerrado 2 horas después de entregado', U.cli, `select enviar_mensaje_pedido($1, 'otra cosa')`, [pidC])
+console.log((await como(U.cli, `select count(*)::int n from mensajes_pedido where pedido_id = $1`, [pidC])).rows[0].n === 4 ? '✔' : '✘', 'el chat cerrado queda para leer')
+console.log((await como(U.admin, `select count(*)::int n from mensajes_pedido where pedido_id = $1`, [pidC])).rows[0].n === 4 ? '✔' : '✘', 'el coordinador puede revisar el chat')
+
+// ── 026 · Avisos con la app cerrada ──
+await db.exec(`reset role; insert into claves_push (publica, llaves_jwk) values ('BPUB', '{"privateKey":{"d":"secreto"}}') on conflict do nothing`)
+console.log((await como(U.cli, `select clave_push_publica() k`)).rows[0].k === 'BPUB' ? '✔' : '✘', 'la app recibe solo la llave pública')
+await falla('nadie lee la llave privada', U.admin, `select * from claves_push`)
+await como(U.cli, `select guardar_suscripcion_push('https://fcm.googleapis.com/x1', 'p', 'a')`)
+console.log((await como(U.cli, `select tengo_avisos_push('https://fcm.googleapis.com/x1') t`)).rows[0].t === true ? '✔' : '✘', 'el teléfono queda suscrito')
+await falla('nadie lee los buzones de otros', U.dueno, `select * from suscripciones_push`)
+await como(U.dueno, `select guardar_suscripcion_push('https://fcm.googleapis.com/x1', 'p', 'a')`)
+console.log((await como(U.cli, `select tengo_avisos_push('https://fcm.googleapis.com/x1') t`)).rows[0].t === false ? '✔' : '✘', 'si otra cuenta entra en el mismo teléfono, el buzón pasa a ella')
+await como(U.cli, `select borrar_suscripcion_push('https://fcm.googleapis.com/x1')`)
+console.log((await db.query(`select count(*)::int n from suscripciones_push`)).rows[0].n === 1 ? '✔' : '✘', 'no se puede borrar el buzón de otra cuenta')
+await falla('el buzón tiene que ser https', U.cli, `select guardar_suscripcion_push('http://malo', 'p', 'a')`)

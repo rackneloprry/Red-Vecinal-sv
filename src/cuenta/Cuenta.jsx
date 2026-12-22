@@ -3,6 +3,7 @@
  * convertir la sesión de invitado en cuenta (conserva el historial),
  * accesos por rol y solicitudes: registrar negocio, ser repartidor, registrar ruta.
  */
+import { TarjetaAvisos } from '../components/AvisosTelefono.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, LogIn, LogOut, Store, Bike, Route, ShieldCheck, Mail, KeyRound, UserRound, Clock, CheckCircle2, Truck, Megaphone, ClipboardList, LifeBuoy } from 'lucide-react'
@@ -280,6 +281,7 @@ export default function Cuenta() {
           </div>
         )}
         <TarjetaInstalar />
+        <TarjetaAvisos />
         <TarjetaInvitar className="!rounded-3xl" />
         <Apariencia />
         <div className="flex items-center gap-3 rounded-3xl bg-white p-4 ring-1 ring-stone-200">

@@ -1,0 +1,135 @@
+// Función "avisar": manda avisos al teléfono (aunque la app esté cerrada).
+// La app la llama después de: mandar un mensaje en el chat, hacer un pedido o cambiarle el estado.
+// Quien la llama tiene que ser parte del pedido; los avisos van a los demás participantes.
+// Las llaves VAPID se crean solas la primera vez y se guardan en claves_push (solo el servidor las lee).
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import * as webpush from 'jsr:@negrel/webpush@0.5.0'
+
+const URL_SB = Deno.env.get('SUPABASE_URL')!
+const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
+const CONTACTO = 'mailto:avisos@red-vecinal.online'
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+const db = createClient(URL_SB, SERVICIO, { auth: { persistSession: false } })
+
+let servidor: webpush.ApplicationServer | null = null
+async function llaves() {
+  const { data } = await db.from('claves_push').select('publica, llaves_jwk').eq('id', 1).maybeSingle()
+  if (data) return data
+  const k = await webpush.generateVapidKeys({ extractable: true })
+  const fila = { id: 1, publica: await webpush.exportApplicationServerKey(k), llaves_jwk: await webpush.exportVapidKeys(k) }
+  await db.from('claves_push').upsert(fila, { onConflict: 'id', ignoreDuplicates: true })
+  const { data: otra } = await db.from('claves_push').select('publica, llaves_jwk').eq('id', 1).single()
+  return otra
+}
+async function appServer() {
+  if (servidor) return servidor
+  const l = await llaves()
+  const vapidKeys = await webpush.importVapidKeys(l!.llaves_jwk, { extractable: false })
+  servidor = await webpush.ApplicationServer.new({ contactInformation: CONTACTO, vapidKeys })
+  return servidor
+}
+
+type Aviso = { titulo: string; cuerpo: string; url: string; etiqueta: string }
+
+async function mandar(perfiles: (string | null | undefined)[], aviso: Aviso) {
+  const ids = [...new Set(perfiles.filter(Boolean))] as string[]
+  if (!ids.length) return 0
+  const { data: subs } = await db.from('suscripciones_push').select('endpoint, p256dh, auth').in('perfil_id', ids)
+  if (!subs?.length) return 0
+  const as = await appServer()
+  let ok = 0
+  await Promise.all(subs.map(async (s) => {
+    try {
+      await as.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } })
+        .pushTextMessage(JSON.stringify(aviso), { urgency: webpush.Urgency.High, ttl: 3600 })
+      ok++
+      await db.from('suscripciones_push').update({ usada_at: new Date().toISOString() }).eq('endpoint', s.endpoint)
+    } catch (e) {
+      const st = (e as webpush.PushMessageError)?.response?.status
+      if (st === 404 || st === 410) await db.from('suscripciones_push').delete().eq('endpoint', s.endpoint)
+    }
+  }))
+  return ok
+}
+
+// Solo una vez por evento
+async function primeraVez(clave: string) {
+  const { error } = await db.from('push_enviados').insert({ clave })
+  return !error
+}
+
+async function equipoDe(comercioId: string) {
+  const { data: c } = await db.from('comercios').select('owner_id, nombre').eq('id', comercioId).single()
+  const { data: emp } = await db.from('empleados_comercio').select('user_id').eq('comercio_id', comercioId).eq('estado', 'activo')
+  return { nombre: c?.nombre ?? 'el negocio', ids: [c?.owner_id, ...(emp ?? []).map((e) => e.user_id)] }
+}
+
+const usd = (n: unknown) => `$${Number(n ?? 0).toFixed(2)}`
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  try {
+    const cuerpo = await req.json().catch(() => ({}))
+    // Llave pública (crea las llaves si todavía no existen)
+    if (cuerpo.tipo === 'clave') return json({ publica: (await llaves())!.publica })
+
+    const yo = createClient(URL_SB, ANON, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
+    const { data: u } = await yo.auth.getUser()
+    const uid = u?.user?.id
+    if (!uid) return json({ error: 'Sin sesión' }, 401)
+
+    if (cuerpo.tipo === 'mensaje') {
+      const { data: m } = await db.from('mensajes_pedido').select('*').eq('id', cuerpo.id).single()
+      if (!m || m.autor_id !== uid || Date.now() - new Date(m.created_at).getTime() > 5 * 60e3) return json({ enviados: 0 })
+      if (!(await primeraVez(`m:${m.id}`))) return json({ enviados: 0 })
+      const { data: p } = await db.from('pedidos').select('id, cliente_id, repartidor_id, comercio_id').eq('id', m.pedido_id).single()
+      const eq = await equipoDe(p!.comercio_id)
+      const texto = m.texto ?? '🎤 Nota de voz'
+      const base = { titulo: `💬 ${m.autor ?? 'Mensaje'}`, cuerpo: texto, etiqueta: `chat-${p!.id}` }
+      let n = 0
+      if (p!.cliente_id !== uid) n += await mandar([p!.cliente_id], { ...base, url: `/mis-pedidos?chat=${p!.id}` })
+      if (p!.repartidor_id && p!.repartidor_id !== uid) n += await mandar([p!.repartidor_id], { ...base, url: `/repartidor?chat=${p!.id}` })
+      n += await mandar(eq.ids.filter((x) => x !== uid && x !== p!.cliente_id && x !== p!.repartidor_id), { ...base, url: `/mostrador?chat=${p!.id}` })
+      return json({ enviados: n })
+    }
+
+    if (cuerpo.tipo === 'pedido') {
+      const { data: p } = await db.from('pedidos').select('*').eq('id', cuerpo.id).single()
+      if (!p) return json({ enviados: 0 })
+      const eq = await equipoDe(p.comercio_id)
+      const participa = p.cliente_id === uid || p.repartidor_id === uid || eq.ids.includes(uid)
+      if (!participa) return json({ error: 'Este pedido no es tuyo' }, 403)
+      if (!(await primeraVez(`p:${p.id}:${p.estado}`))) return json({ enviados: 0 })
+      const cliente = (url: string, titulo: string, txt: string) => mandar([p.cliente_id], { titulo, cuerpo: txt, url, etiqueta: `pedido-${p.id}` })
+      const mio = `/mis-pedidos?nuevo=${p.id}`
+      let n = 0
+      switch (p.estado) {
+        case 'recibido':
+          n += await mandar(eq.ids.filter((x) => x !== uid), { titulo: '🛎️ ¡Pedido nuevo!', cuerpo: `${p.cliente_nombre || 'Un vecino'} · ${usd(p.total)} · ${p.tipo_entrega === 'domicilio' ? 'a domicilio' : 'pasa a traer'}`, url: '/mostrador', etiqueta: `nuevo-${p.id}` })
+          break
+        case 'preparando': n += await cliente(mio, `👩‍🍳 ${eq.nombre}`, 'Ya están preparando tu pedido'); break
+        case 'listo':
+          n += await cliente(mio, `✅ ${eq.nombre}`, p.tipo_entrega === 'retiro' ? `Tu pedido está listo. Código para retirar: ${p.codigo_retiro}` : 'Tu pedido está listo y pronto sale')
+          if (p.repartidor_id && p.repartidor_id !== uid) n += await mandar([p.repartidor_id], { titulo: '📦 Listo para recoger', cuerpo: `${eq.nombre}: el pedido de ${p.cliente_nombre || 'un vecino'} ya está listo`, url: '/repartidor', etiqueta: `rep-${p.id}` })
+          break
+        case 'en_camino': n += await cliente(mio, '🛵 Tu pedido va en camino', `${p.repartidor_nombre || eq.nombre} ya va para tu casa`); break
+        case 'entregado': if (p.cliente_id !== uid) n += await cliente(mio, `🎉 ${eq.nombre}`, 'Pedido entregado. ¡Gracias por comprar en el vecindario!'); break
+        case 'cancelado':
+          if (p.cliente_id === uid) n += await mandar(eq.ids, { titulo: '❌ Pedido cancelado', cuerpo: `${p.cliente_nombre || 'El vecino'} canceló su pedido de ${usd(p.total)}`, url: '/mostrador', etiqueta: `pedido-${p.id}` })
+          else n += await cliente(mio, `❌ ${eq.nombre}`, `Se canceló tu pedido${p.motivo_cancelacion ? `: ${p.motivo_cancelacion}` : ''}`)
+          if (p.repartidor_id && p.repartidor_id !== uid) n += await mandar([p.repartidor_id], { titulo: '❌ Entrega cancelada', cuerpo: `${eq.nombre} canceló el pedido de ${p.cliente_nombre || 'un vecino'}`, url: '/repartidor', etiqueta: `rep-${p.id}` })
+          break
+      }
+      return json({ enviados: n })
+    }
+    return json({ error: 'Tipo no válido' }, 400)
+  } catch (e) {
+    return json({ error: String((e as Error)?.message ?? e) }, 500)
+  }
+})
