@@ -5,15 +5,22 @@
  *
  * También exporta useMiVerificacion() y EstadoIdentidad para mostrar el estado.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ShieldCheck, Camera, CheckCircle2, IdCard, User, Clock, Eye, Trash2, Lock, Ban, RotateCcw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { useBotonAtras } from '../hooks/useBotonAtras.js'
+import CamaraEnPagina, { camaraEnPaginaDisponible } from './CamaraEnPagina.jsx'
 import { subirFotoPrivada } from '../lib/imagen.js'
 import { duiValido, formatoDui } from '../lib/negocio.js'
 import { Hoja, Boton, Campo, ErrorCaja, inputClase, cx } from './ui.jsx'
+
+// Progreso del paso del DUI en esta pestaña: si el teléfono recarga la página (poca memoria),
+// no se pierden las fotos ya subidas. Solo las rutas privadas y el nombre; el número de DUI
+// no se guarda. Se borra al enviar y al cerrar la pestaña.
+const claveProgreso = (uid) => `rv:dui:${uid}`
+const leerProgreso = (uid) => { try { return JSON.parse(sessionStorage.getItem(claveProgreso(uid)) ?? 'null') ?? {} } catch { return {} } }
 
 /** Verificaciones de la persona (la más reciente primero) y si ya está verificada. */
 export function useMiVerificacion() {
@@ -32,6 +39,9 @@ export function useMiVerificacion() {
 }
 
 export function EstadoIdentidad({ v, onVerificar }) {
+  const { sesion } = useApp()
+  const p = leerProgreso(sesion?.user?.id ?? 'anon')
+  const avanzado = Boolean(p.frente || p.reverso || p.selfie)
   if (v.cargando) return null
   if (v.verificada) return <p className="flex items-center gap-2 rounded-2xl bg-vecinal-50 p-3 text-sm font-semibold text-vecinal-900 ring-1 ring-vecinal-200"><ShieldCheck className="h-5 w-5" /> Identidad verificada {v.ultima?.dui_mascara && <span className="font-normal text-vecinal-700">· DUI {v.ultima.dui_mascara}</span>}</p>
   if (v.pendiente) return <p className="flex items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"><ShieldCheck className="h-5 w-5" /> Tu DUI está en revisión. Te avisamos al aprobarlo.</p>
@@ -40,7 +50,7 @@ export function EstadoIdentidad({ v, onVerificar }) {
       <p className="flex items-center gap-2 text-base font-bold text-stone-900"><ShieldCheck className="h-5 w-5 text-amber-600" /> Te falta un paso: confirmar que sos vos</p>
       {v.ultima?.estado === 'rechazada' && <p className="mt-1 text-xs text-red-700">La anterior fue rechazada{v.ultima.motivo_rechazo ? `: ${v.ultima.motivo_rechazo}` : ''}.</p>}
       <p className="mt-1 text-sm text-stone-600">Lo que llenaste ya está guardado. Para aprobarlo solo falta tu DUI (3 fotos, unos 3 minutos).</p>
-      <Boton className="mt-2 w-full" onClick={onVerificar}><IdCard className="h-4 w-4" /> Terminar con mi DUI</Boton>
+      <Boton className="mt-2 w-full" onClick={onVerificar}><IdCard className="h-4 w-4" /> {avanzado ? 'Seguir donde me quedé' : 'Terminar con mi DUI'}</Boton>
     </div>
   )
 }
@@ -54,6 +64,10 @@ function FotoDui({ etiqueta, ayuda, icono: Icono, valor, onChange, camara, numer
   const { avisar } = useApp()
   const ref = useRef(null)
   const [revisar, setRevisar] = useState(null) // { archivo, vista }
+  const [enCamara, setEnCamara] = useState(false)
+  // Cámara dentro de la página (no se cierra el navegador en teléfonos con poca memoria)
+  const abrir = () => (camaraEnPaginaDisponible() ? setEnCamara(true) : ref.current?.click())
+  const conFoto = (f) => { setEnCamara(false); setRevisar({ archivo: f, vista: URL.createObjectURL(f) }) }
   const [subiendo, setSubiendo] = useState(false)
   useBotonAtras(Boolean(revisar), () => setRevisar(null)) // "atrás" cierra la vista de la foto, no todo
   const elegir = (e) => {
@@ -67,11 +81,13 @@ function FotoDui({ etiqueta, ayuda, icono: Icono, valor, onChange, camara, numer
   }
   return (
     <>
-      <button type="button" onClick={() => ref.current?.click()}
+      <button type="button" onClick={abrir}
         className={cx('flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left', valor ? 'border-vecinal-500 bg-vecinal-50' : 'border-dashed border-stone-300 bg-white')}>
         <input ref={ref} type="file" accept="image/*" capture={camara} className="hidden" onChange={elegir} />
         {valor
-          ? <img src={valor.vista} alt="" className="h-20 w-28 shrink-0 rounded-lg bg-stone-800 object-contain" />
+          ? (valor.vista
+            ? <img src={valor.vista} alt="" className="h-20 w-28 shrink-0 rounded-lg bg-stone-800 object-contain" />
+            : <span className="flex h-20 w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-vecinal-100 text-vecinal-800"><CheckCircle2 className="h-7 w-7" /><span className="text-xs font-bold">Ya guardada</span></span>)
           : <span className="flex h-20 w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-stone-50 ring-1 ring-stone-200"><Icono className="h-7 w-7 text-stone-400" /><span className="text-xs font-bold text-stone-500">Foto {numero}</span></span>}
         <span className="min-w-0 flex-1">
           <span className="block text-base font-extrabold text-stone-900">{etiqueta}</span>
@@ -79,6 +95,11 @@ function FotoDui({ etiqueta, ayuda, icono: Icono, valor, onChange, camara, numer
         </span>
         {valor ? <CheckCircle2 className="h-6 w-6 shrink-0 text-vecinal-600" /> : <Camera className="h-6 w-6 shrink-0 text-vecinal-700" />}
       </button>
+      {enCamara && (
+        <CamaraEnPagina titulo={etiqueta} frontal={camara === 'user'} marco={camara === 'user' ? 'cara' : 'tarjeta'}
+          ayuda={camara === 'user' ? 'Tu cara y el DUI al lado, que se vean los dos.' : 'Poné el DUI dentro del cuadro.'}
+          onFoto={conFoto} onCerrar={() => setEnCamara(false)} />
+      )}
       {revisar && (
         <div className="fixed inset-0 z-[70] flex flex-col bg-stone-950 text-white" role="dialog" aria-modal="true" aria-label={`Revisar ${etiqueta}`}>
           <p className="px-5 pb-2 pt-[calc(env(safe-area-inset-top)+1rem)] text-center text-lg font-black">{etiqueta}</p>
@@ -88,7 +109,7 @@ function FotoDui({ etiqueta, ayuda, icono: Icono, valor, onChange, camara, numer
           <div className="space-y-2.5 px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3">
             <p className="text-center text-base leading-snug text-stone-200">¿Se leen bien los datos? Está bien si se ve un poco de mesa alrededor.</p>
             <Boton tamano="lg" className="w-full" cargando={subiendo} onClick={usar}><CheckCircle2 className="h-5 w-5" /> Sí, se ve bien</Boton>
-            <button type="button" disabled={subiendo} onClick={() => { setRevisar(null); setTimeout(() => ref.current?.click(), 50) }}
+            <button type="button" disabled={subiendo} onClick={() => { setRevisar(null); setTimeout(abrir, 50) }}
               className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white/10 text-lg font-extrabold"><RotateCcw className="h-5 w-5" /> Tomar otra</button>
           </div>
         </div>
@@ -133,13 +154,21 @@ function Antes({ paso, onEmpezar, onDespues }) {
 }
 
 export default function VerificarIdentidad({ motivo, referencia = null, onCerrar, onListo, paso = null }) {
-  const { perfil, avisar } = useApp()
-  const [empezo, setEmpezo] = useState(false)
-  const [nombre, setNombre] = useState(perfil?.nombre ?? '')
+  const { perfil, avisar, sesion } = useApp()
+  const uid = sesion?.user?.id ?? 'anon'
+  const [inicial] = useState(() => leerProgreso(uid))
+  const [empezo, setEmpezo] = useState(Boolean(inicial.empezo))
+  const [nombre, setNombre] = useState(inicial.nombre ?? perfil?.nombre ?? '')
   const [dui, setDui] = useState('')
-  const [frente, setFrente] = useState(null)
-  const [reverso, setReverso] = useState(null)
-  const [selfie, setSelfie] = useState(null)
+  const [frente, setFrente] = useState(inicial.frente ? { ruta: inicial.frente } : null)
+  const [reverso, setReverso] = useState(inicial.reverso ? { ruta: inicial.reverso } : null)
+  const [selfie, setSelfie] = useState(inicial.selfie ? { ruta: inicial.selfie } : null)
+  const recuperado = Boolean(inicial.frente || inicial.reverso || inicial.selfie)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(claveProgreso(uid), JSON.stringify({ empezo, nombre, frente: frente?.ruta, reverso: reverso?.ruta, selfie: selfie?.ruta }))
+    } catch { /* sin almacenamiento */ }
+  }, [uid, empezo, nombre, frente, reverso, selfie])
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
   const duiCompleto = dui.replace(/\D/g, '').length === 9
@@ -156,6 +185,7 @@ export default function VerificarIdentidad({ motivo, referencia = null, onCerrar
     try {
       // Aceptó al tocar "Tengo mi DUI, empezar", después de leer qué hacemos con sus datos
       await rpc('enviar_verificacion', { p_motivo: motivo, p_referencia: referencia, p_nombre: nombre.trim(), p_dui: dui, p_frente: frente.ruta, p_reverso: reverso.ruta, p_selfie: selfie.ruta })
+      try { sessionStorage.removeItem(claveProgreso(uid)) } catch { /* nada */ }
       avisar('¡Gracias! Te avisamos cuando lo revisemos.')
       onListo?.()
     } catch (e) { setError(e.message) } finally { setEnviando(false) }
@@ -179,6 +209,7 @@ export default function VerificarIdentidad({ motivo, referencia = null, onCerrar
         </div>
       )}>
       <div className="space-y-4">
+        {recuperado && <p className="rounded-2xl bg-sky-50 p-3 text-sm leading-snug text-sky-950 ring-1 ring-sky-200"><b>Seguimos donde te quedaste.</b> Las fotos que ya habías tomado están guardadas. Solo volvé a escribir el número de DUI.</p>}
         <Campo etiqueta="Tu nombre completo, como dice el DUI"><input className={cx(inputClase, 'text-lg')} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} autoComplete="name" /></Campo>
         <Campo etiqueta="Número de DUI">
           <input className={cx(inputClase, 'text-lg tracking-wider', duiCompleto && !duiOk && 'border-red-400 focus:border-red-500 focus:ring-red-200')} inputMode="numeric" placeholder="00000000-0"
