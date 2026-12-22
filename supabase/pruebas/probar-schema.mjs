@@ -627,3 +627,26 @@ console.log((await verPedE()) === 0 ? '✔' : '✘', 'la empleada se puede salir
 const inv2E = (await como(U.dueno, `select * from invitar_empleado($1, 'Pedro')`, [com])).rows[0]
 await como(U.dueno, `select quitar_empleado($1)`, [inv2E.id])
 console.log((await como(U.cli, `select count(*)::int n from info_empleo($1)`, [inv2E.codigo])).rows[0].n === 0 ? '✔' : '✘', 'si el dueño quita una invitación, el enlace deja de servir')
+
+// ── 020 · Los vecinos también invitan ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const UV1 = '00000000-0000-0000-0000-0000000000f1', UV2 = '00000000-0000-0000-0000-0000000000f2', UV3 = '00000000-0000-0000-0000-0000000000f3'
+await db.exec(`insert into auth.users(id, email, is_anonymous, raw_user_meta_data) values ('${UV1}', 'carmen@x.sv', false, '{"nombre":"Carmen López"}')`)
+await db.exec(`insert into auth.users(id, email, is_anonymous, created_at) values ('${UV2}', null, false, now()), ('${UV3}', 'tienda@x.sv', false, now() - interval '30 days')`)
+await db.exec(`update perfiles set nombre = 'Carmen López', colonia_id = 'c10-1' where id = '${UV1}'`)
+const codV = (await como(UV1, `select mi_codigo_invitacion() c`)).rows[0].c
+const codV2 = (await como(UV1, `select mi_codigo_invitacion() c`)).rows[0].c
+console.log(/^[2-9A-Z]{7}$/.test(codV) && codV === codV2 ? '✔' : '✘', 'cada vecino tiene su código (siempre el mismo)')
+const infoV = (await como(U.cli, `select * from info_invitacion_vecino($1)`, [codV.toLowerCase()])).rows[0]
+console.log(infoV?.nombre === 'Carmen' && infoV.colonia_id === 'c10-1' && Object.keys(infoV).length === 2 ? '✔' : '✘', 'quien abre el enlace solo ve el primer nombre y el vecindario')
+console.log((await como(UV1, `select aceptar_invitacion_vecino($1, 'cliente') r`, [codV])).rows[0].r === false ? '✔' : '✘', 'abrir tu propio enlace no cuenta')
+console.log((await como(UV2, `select aceptar_invitacion_vecino($1, 'cliente') r`, [codV])).rows[0].r === true ? '✔' : '✘', 'un vecino nuevo que llega por el enlace cuenta')
+console.log((await como(UV2, `select aceptar_invitacion_vecino($1, 'cliente') r`, [codV])).rows[0].r === false ? '✔' : '✘', 'no se cuenta dos veces')
+console.log((await como(UV3, `select aceptar_invitacion_vecino($1, 'comercio') r`, [codV])).rows[0].r === false ? '✔' : '✘', 'un negocio no cuenta hasta que lo registra')
+await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria) values ($1, 'Pupusería de Rosa', '7000-0030', 'c10-1', 'P2', 'pupuseria')`, [UV3])
+console.log((await como(UV3, `select aceptar_invitacion_vecino($1, 'comercio') r`, [codV])).rows[0].r === true ? '✔' : '✘', 'cuando registra su negocio, cuenta para quien lo invitó')
+const misV = Object.fromEntries((await como(UV1, `select * from mis_invitados_vecino()`)).rows.map((r) => [r.tipo, r]))
+console.log(misV.cliente.total === 1 && misV.cliente.nuevos === 1 && misV.comercio.total === 1 && misV.comercio.nuevos === 0 ? '✔' : '✘', 'el vecino ve cuántos llegaron por su enlace (y cuántos eran nuevos)')
+console.log((await como(U.rep, `select count(*)::int n from invitaciones_vecinos`)).rows[0].n === 0 ? '✔' : '✘', 'nadie más ve a quién invitó cada vecino')
+await falla('un tipo de invitación inventado no se acepta', U.cli, `select aceptar_invitacion_vecino('XXXXXXX', 'otro')`)
+console.log(/^[2-9A-Z]{7}$/.test((await como(U.cli, `select mi_codigo_invitacion() c`)).rows[0].c) ? '✔' : '✘', 'quien usa la app sin cuenta también puede invitar')

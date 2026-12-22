@@ -4,10 +4,10 @@
  *  - Proveedor / repartidor: se registra la llegada cuando ya tiene cuenta (en Mi cuenta).
  */
 import { useEffect, useState } from 'react'
-import { X, Heart, Truck, Bike, Store } from 'lucide-react'
+import { X, Heart, Truck, Bike, Store, UserRound } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
-import { leerInvitacion, olvidarInvitacion } from '../lib/invitacion.js'
+import { leerInvitacion, olvidarInvitacion, aceptarInvitacion } from '../lib/invitacion.js'
 import { LogoNegocio } from './Negocio.jsx'
 
 const aceptadas = new Set() // una vez por visita
@@ -22,15 +22,16 @@ export function useInvitacion(paraEsperado = null) {
   useEffect(() => {
     if (!vale) return
     let vivo = true
-    supabase.rpc('info_invitacion', { p_codigo: inv.codigo }).then(({ data }) => {
+    const deVecino = inv.origen === 'vecino'
+    supabase.rpc(deVecino ? 'info_invitacion_vecino' : 'info_invitacion', { p_codigo: inv.codigo }).then(({ data }) => {
       if (!vivo) return
-      const n = data?.[0]
+      const n = data?.[0] ? { ...data[0], deVecino } : null
       if (!n) { olvidarInvitacion(); setInv(null); return }
       setNegocio(n)
       if (n.colonia_id) cargarColonias([n.colonia_id]).catch(() => {})
     })
     return () => { vivo = false }
-  }, [vale, inv?.codigo, cargarColonias])
+  }, [vale, inv?.codigo, inv?.origen, cargarColonias])
 
   // Registrar la llegada: cliente con cualquier sesión; proveedor y repartidor con cuenta
   useEffect(() => {
@@ -39,10 +40,10 @@ export function useInvitacion(paraEsperado = null) {
     const k = `${inv.codigo}:${inv.para}:${sesion.user.id}`
     if (aceptadas.has(k)) { setAceptada(true); return }
     aceptadas.add(k)
-    supabase.rpc('aceptar_invitacion', { p_codigo: inv.codigo, p_tipo: inv.para }).then(({ error }) => {
+    aceptarInvitacion(supabase, inv).then(({ error }) => {
       if (error) { aceptadas.delete(k); return }
       setAceptada(true)
-      if (inv.para === 'cliente') recargarPerfil?.()
+      if (inv.para === 'cliente' && !negocio.deVecino) recargarPerfil?.()
     })
   }, [vale, negocio, sesion, cuentaReal, inv, recargarPerfil])
 
@@ -53,7 +54,22 @@ export function useInvitacion(paraEsperado = null) {
 /** Tarjeta "Te invitó …" para clientes (inicio y bienvenida). */
 export function AvisoInvitacion({ enBienvenida = false, className = '' }) {
   const { inv, negocio, cerrar } = useInvitacion('cliente')
+  const { coloniaPorId } = useApp()
   if (!inv || !negocio) return null
+  if (negocio.deVecino) {
+    const vecindario = coloniaPorId[negocio.colonia_id]?.nombre
+    return (
+      <div className={`relative flex items-center gap-3 rounded-[20px] bg-white p-3.5 pr-10 ring-2 ring-vecinal-300 ${className}`}>
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-vecinal-100 text-vecinal-800"><UserRound className="h-7 w-7" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-vecinal-700">Te invitó</p>
+          <p className="text-lg font-black leading-tight text-stone-900">{negocio.nombre}{vecindario ? <span className="font-semibold text-stone-600">, de {vecindario}</span> : ''}</p>
+          <p className="mt-0.5 text-sm text-stone-600">{enBienvenida ? 'Elegí tu vecindario para ver qué tiendas y negocios tenés cerca.' : 'Mirá lo que hay cerca y pedí desde el teléfono.'}</p>
+        </div>
+        <button type="button" onClick={cerrar} aria-label="Cerrar aviso" className="absolute right-2 top-2 rounded-full p-1.5 text-stone-400 hover:bg-stone-100"><X className="h-5 w-5" /></button>
+      </div>
+    )
+  }
   return (
     <div className={`relative flex items-center gap-3 rounded-[20px] bg-white p-3.5 pr-10 ring-2 ring-vecinal-300 ${className}`}>
       <LogoNegocio comercio={negocio} tamano="h-14 w-14" />

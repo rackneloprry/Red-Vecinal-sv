@@ -21,7 +21,7 @@ import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 import { useBotonAtras } from '../hooks/useBotonAtras.js'
 import { capitalizar } from '../lib/rubros.js'
 import { BotonAyuda } from '../components/ReportarProblema.jsx'
-import { leerInvitacion, olvidarInvitacion } from '../lib/invitacion.js'
+import { leerInvitacion, olvidarInvitacion, aceptarInvitacion } from '../lib/invitacion.js'
 
 const PASOS = ['Tu negocio', 'Dónde queda', 'Contacto', 'Revisá tus datos']
 
@@ -70,7 +70,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
       borrador.borrar()
       // Si llegó por la invitación de otro negocio, ahora sí cuenta
       const inv = leerInvitacion()
-      if (inv?.para === 'comercio') { supabase.rpc('aceptar_invitacion', { p_codigo: inv.codigo, p_tipo: 'comercio' }).then(() => olvidarInvitacion()) }
+      if (inv?.para === 'comercio') { aceptarInvitacion(supabase, inv, 'comercio').then(() => olvidarInvitacion()) }
       if (como === 'dui') { avisar('Tu negocio quedó guardado.'); setVerificar(nuevo.id); return }
       avisar(como === 'despues' ? 'Tu negocio quedó guardado. Te falta confirmar con tu DUI: lo terminás en Mi cuenta.' : '¡Listo! Revisamos tu negocio y te avisamos.')
       onListo()

@@ -18,6 +18,7 @@ import { LogoNegocio } from '../components/Negocio.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
+import { TarjetaInvitar } from '../components/InvitarVecinos.jsx'
 import { MisPreguntas, PreguntarHoja, ProductosEncontrados, useTiendasCercanas } from './Pedir.jsx'
 import { useAgregarConConfirmacion } from './VecinoApp.jsx'
 import { useProximidad } from './useProximidad.js'
@@ -201,6 +202,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
       <div className="rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-200">
         <Interruptor id="vecinas-inicio" activo={verVecinas} onChange={setVerVecinas} etiqueta={<span className="text-base font-semibold">Mostrar también vecindarios cercanos</span>} />
       </div>
+      <TarjetaInvitar />
       <RecomendarNegocio />
       {comercioAbierto && <HojaTienda comercio={comercioAbierto} catalogo={catalogo} ranking={ranking} cercanas={cercanas} onAgregar={intentar} abrirCarrito={abrirCarrito} onCerrar={() => setAbiertoId(null)} />}
       {modal}

@@ -7,12 +7,14 @@ import { Lightbulb, Send } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { Hoja, Boton, Campo, inputClase, cx } from '../components/ui.jsx'
+import { HojaInvitar } from '../components/InvitarVecinos.jsx'
 
 export default function RecomendarNegocio() {
   const { sesion, zona: ubicacion, colonias, coloniaPorId, avisar } = useApp()
   const [abierta, setAbierta] = useState(false)
   const [f, setF] = useState({ nombre: '', colonia_id: ubicacion?.colonia_id ?? '', referencia: '', telefono: '' })
   const [enviando, setEnviando] = useState(false)
+  const [invitar, setInvitar] = useState(false)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   const enviar = async () => {
     setEnviando(true)
@@ -32,6 +34,9 @@ export default function RecomendarNegocio() {
       <Hoja abierta={abierta} onCerrar={() => setAbierta(false)} titulo="Recomendá un negocio"
         pie={<Boton tamano="lg" className="w-full" disabled={f.nombre.trim().length < 2 || !f.colonia_id} cargando={enviando} onClick={enviar}><Send className="h-5 w-5" /> Enviar recomendación</Boton>}>
         <div className="space-y-3">
+          <button type="button" onClick={() => setInvitar(true)} className="w-full rounded-xl bg-[#25D366]/10 p-3 text-left text-base text-emerald-900 ring-1 ring-[#25D366]/40">
+            <b>¿Tenés su WhatsApp?</b> Mandale tu enlace y se registra solo, más rápido. <span className="font-bold underline">Enviar enlace</span>
+          </button>
           <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería de la Niña Rosa" /></Campo>
           <div>
             <span className="mb-1 block text-sm font-semibold text-stone-700">Colonia</span>
@@ -41,6 +46,7 @@ export default function RecomendarNegocio() {
           <Campo etiqueta="Teléfono del negocio (opcional)"><input className={inputClase} inputMode="tel" value={f.telefono} onChange={set('telefono')} maxLength={20} /></Campo>
         </div>
       </Hoja>
+      {invitar && <HojaInvitar paraInicial="comercio" encima onCerrar={() => setInvitar(false)} />}
     </>
   )
 }
