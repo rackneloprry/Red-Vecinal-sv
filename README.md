@@ -85,6 +85,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `012_rubros_faciles.sql`: categoría “Regalos, juguetes y variedades” (peluches, regalos, manualidades, bazar) y “Otro tipo de negocio”, donde el dueño escribe con sus palabras qué vende (`comercios.rubro_texto`).
   - `013_limites_oficiales.sql` (solo datos): cada colonia en su distrito según los límites municipales oficiales (CNR, publicados en github.com/eaguilarjz/elsalvador), centro de cada distrito en su cabecera, nombres completos, y 10 de Octubre / El Cenizal en su ubicación real (los negocios demo se mueven con ellas).
   - `014_reportes.sql`: “Reportar un problema” (tabla `reportes` con datos técnicos y captura opcional en el bucket privado `identidad`) y el número de WhatsApp de ayuda (`config_red.soporte_whatsapp`, lo cambia el coordinador).
+  - `015_nombre_al_conectar.sql`: quien empezó sin cuenta y después entró con Google ya no queda “Sin nombre”; en el panel, si falta, se muestra el nombre del DUI (sin copiarlo al perfil).
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

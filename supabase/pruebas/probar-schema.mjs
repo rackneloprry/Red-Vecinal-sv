@@ -502,3 +502,16 @@ console.log((await como(U.admin, `update reportes set estado = 'resuelto' return
 await como(U.admin, `select admin_config('soporte_whatsapp', '"50370000000"'::jsonb)`)
 await falla('número de WhatsApp inválido se rechaza', U.admin, `select admin_config('soporte_whatsapp', '"hola"'::jsonb)`)
 await falla('solo el coordinador cambia el número', U.cli, `select admin_config('soporte_whatsapp', '"50370000001"'::jsonb)`)
+
+// ── 015 · Nombre al conectar Google después de usar la app sin cuenta ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update perfiles set nombre = null where id = '${U.otro}'`)
+await db.exec(`update auth.users set is_anonymous = false, email = 'otro@x.sv', raw_user_meta_data = '{"full_name":"María de Jesús Reyes"}' where id = '${U.otro}'`)
+console.log((await db.query(`select nombre from perfiles where id = '${U.otro}'`)).rows[0].nombre === 'María de Jesús Reyes' ? '✔' : '✘', 'al conectar Google se copia el nombre al perfil')
+await db.exec(`update perfiles set nombre = 'Mari' where id = '${U.otro}'; update auth.users set raw_user_meta_data = '{"full_name":"Otro Nombre"}' where id = '${U.otro}'`)
+console.log((await db.query(`select nombre from perfiles where id = '${U.otro}'`)).rows[0].nombre === 'Mari' ? '✔' : '✘', 'no pisa el nombre que la persona ya puso')
+await db.exec(`update perfiles set nombre = null where id = '${U.otro}'; update auth.users set raw_user_meta_data = '{}' where id = '${U.otro}'`)
+await db.exec(`insert into verificaciones_identidad (perfil_id, motivo, nombre_completo, dui_mascara, dui_hash, foto_frente, foto_reverso, selfie) values ('${U.otro}', 'comercio', 'Nombre Del DUI', '0123••••-5', 'h-prueba-015', 'a', 'b', 'c')`).catch((e) => console.log('  (insert verif)', e.message.slice(0, 80)))
+const ap = (await como(U.admin, `select nombre from admin_perfiles() where id = $1`, [U.otro])).rows[0]
+console.log(ap?.nombre === 'Nombre Del DUI' ? '✔' : '✘', 'panel: si falta el nombre, muestra el del DUI (' + ap?.nombre + ')')
+console.log((await db.query(`select nombre from perfiles where id = '${U.otro}'`)).rows[0].nombre === null ? '✔' : '✘', 'el nombre del DUI no se copia al perfil')
