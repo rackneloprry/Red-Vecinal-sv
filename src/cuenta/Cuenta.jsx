@@ -152,8 +152,8 @@ function Accesos() {
   const resaltarRepartidor = params.get('registrar') === 'repartidor'
   const mis = useConsulta(async () => {
     const [comercios, rutas, proveedores, anunciantes] = await Promise.all([
-      q(supabase.from('comercios').select('id, nombre, estado_aprobacion, proveedor_id').eq('owner_id', uid)),
-      q(supabase.from('rutas_ambulantes').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
+      q(supabase.from('comercios').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
+      q(supabase.from('rutas_ambulantes').select('id, nombre, estado_aprobacion, proveedor_id').eq('owner_id', uid)),
       q(supabase.from('proveedores').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
       q(supabase.from('anunciantes').select('id, marca, estado_aprobacion').eq('owner_id', uid)),
     ])
