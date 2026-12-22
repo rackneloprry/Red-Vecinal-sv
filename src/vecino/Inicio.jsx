@@ -27,7 +27,6 @@ import { MisPreguntas, PreguntarHoja, ProductosEncontrados, useTiendasCercanas }
 import { useAgregarConConfirmacion } from './VecinoApp.jsx'
 import { useProximidad } from './useProximidad.js'
 import { AvisoInvitacion } from '../components/Invitacion.jsx'
-import { AvisoInstalar } from '../components/InstalarApp.jsx'
 
 /** Los 8 botones: a qué pantalla llevan y con qué filtro. */
 export const ATAJOS = [
@@ -139,7 +138,6 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   return (
     <section className="space-y-6">
       <AvisoInvitacion />
-      <AvisoInstalar />
       <MisPreguntas catalogo={catalogo} abrirCarrito={abrirCarrito} />
 
       {sinNegocios && (

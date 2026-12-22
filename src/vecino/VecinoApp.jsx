@@ -19,6 +19,7 @@ import { calcularEnvio } from '../lib/negocio.js'
 import { Hoja, Boton, Cargando, ErrorCaja, cx } from '../components/ui.jsx'
 import Bienvenida, { FormUbicacion } from './Ubicacion.jsx'
 import EscuchandoVoz, { ErrorVoz } from '../components/EscuchandoVoz.jsx'
+import { BotonInstalarArriba } from '../components/InstalarApp.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import ComidaTab from './ComidaTab.jsx'
 import ServiciosTab from './ServiciosTab.jsx'
@@ -168,11 +169,15 @@ export default function VecinoApp() {
             </>
           ) : (
             <>
-              <button type="button" onClick={() => setEditando(true)} className="flex w-full items-center gap-2 text-left" aria-label="Cambiar mi vecindario o dirección">
-                <MapPin className="h-5 w-5 shrink-0" />
-                <span className="min-w-0 flex-1 text-base font-semibold leading-tight">Tu vecindario: <b className="font-black">{casa?.corto}</b></span>
-                <span className="text-sm font-extrabold underline underline-offset-2">Cambiar</span>
-              </button>
+              {/* Tocar el vecindario lo cambia. A la derecha: "Instalar" mientras la app no esté
+                  instalada; ya instalada, vuelve a decir "Cambiar". */}
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setEditando(true)} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Cambiar mi vecindario o dirección">
+                  <MapPin className="h-5 w-5 shrink-0" />
+                  <span className="min-w-0 flex-1 text-base font-semibold leading-tight">Tu vecindario: <b className="font-black">{casa?.corto}</b></span>
+                </button>
+                <BotonInstalarArriba onCambiar={() => setEditando(true)} />
+              </div>
               <div className="mt-3 grid grid-cols-2 rounded-2xl bg-black/20 p-1">
                 <span className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white text-base font-black text-vecinal-800"><Home className="h-5 w-5" /> Mi casa</span>
                 <button type="button" onClick={abrirOtroLugar} disabled={mi.cargando} className="flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl text-base font-extrabold">

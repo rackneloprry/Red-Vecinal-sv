@@ -111,3 +111,19 @@ export function AvisoInstalar({ className }) {
     </div>
   )
 }
+
+/** Esquina superior derecha del inicio: "Instalar" (o "Cambiar" si la app ya está instalada). */
+export function BotonInstalarArriba({ onCambiar }) {
+  const { modo, instalar, hoja } = useInstalar()
+  if (modo === 'instalada') {
+    return <button type="button" onClick={onCambiar} className="shrink-0 px-1 py-2 text-sm font-extrabold underline underline-offset-2">Cambiar</button>
+  }
+  return (
+    <>
+      <button type="button" onClick={instalar} className="flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full bg-[#ffffff] px-3.5 text-[15px] font-black text-[#065f46] shadow-sm">
+        <Download className="h-[18px] w-[18px]" /> Instalar
+      </button>
+      {hoja}
+    </>
+  )
+}
