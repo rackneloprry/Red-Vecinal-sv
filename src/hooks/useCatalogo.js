@@ -11,5 +11,5 @@ export function useCatalogo() {
     const porComercio = {}
     for (const p of productos) (porComercio[p.comercio_id] ??= []).push(p)
     return { comercios, porComercio }
-  }, [], { tablas: [{ tabla: 'comercios' }, { tabla: 'productos_servicios' }] })
+  }, [], { tablas: [{ tabla: 'comercios' }, { tabla: 'productos_servicios' }], guardarComo: 'catalogo' })
 }

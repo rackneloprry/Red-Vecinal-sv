@@ -7,15 +7,31 @@
  *   [id],
  *   { tablas: [{ tabla: 'pedidos', filtro: `comercio_id=eq.${id}` }], onCambio }
  * )
+ *
+ * guardarComo: 'catalogo' → lo último que llegó se guarda en el teléfono y se muestra al
+ * instante en la próxima visita, mientras llega lo nuevo (la app abre rápido con datos móviles).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
 
+const leerGuardado = (clave) => { try { return clave ? JSON.parse(localStorage.getItem(`rv:cache-${clave}`) ?? 'null') : null } catch { return null } }
+function guardar(clave, data) {
+  if (!clave) return
+  try {
+    const txt = JSON.stringify(data)
+    if (txt.length < 1_500_000) localStorage.setItem(`rv:cache-${clave}`, txt) // no llenar el teléfono
+  } catch { /* sin espacio: se sigue sin guardar */ }
+}
+
 let contadorCanales = 0
 
-export function useConsulta(fn, deps, { tablas = [], activo = true, onCambio } = {}) {
-  const [data, setData] = useState(null)
-  const [cargando, setCargando] = useState(true)
+export function useConsulta(fn, deps, { tablas = [], activo = true, onCambio, guardarComo = null } = {}) {
+  const [data, setData] = useState(() => leerGuardado(guardarComo))
+  const [cargando, setCargando] = useState(() => leerGuardado(guardarComo) == null)
+  const guardarRef = useRef(guardarComo)
+  guardarRef.current = guardarComo
+  const hayDatos = useRef(false)
+  hayDatos.current = data != null
   const [error, setError] = useState(null)
   const fnRef = useRef(fn)
   fnRef.current = fn
@@ -27,7 +43,7 @@ export function useConsulta(fn, deps, { tablas = [], activo = true, onCambio } =
     const turno = ++vigente.current
     try {
       const r = await fnRef.current()
-      if (turno === vigente.current) { setData(r); setError(null) }
+      if (turno === vigente.current) { setData(r); setError(null); guardar(guardarRef.current, r) }
     } catch (e) {
       if (turno === vigente.current) setError(e.message)
     } finally {
@@ -38,7 +54,7 @@ export function useConsulta(fn, deps, { tablas = [], activo = true, onCambio } =
 
   useEffect(() => {
     if (!activo) return
-    setCargando(true)
+    if (!guardarRef.current || !hayDatos.current) setCargando(true) // con lo guardado no se muestra "cargando"
     recargar()
   }, [recargar, activo])
 

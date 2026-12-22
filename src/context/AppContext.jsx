@@ -50,35 +50,52 @@ export function AppProvider({ children }) {
     if (!uid) { setPerfil(null); return null }
     const p = await q(supabase.from('perfiles').select('*').eq('id', uid).maybeSingle())
     setPerfil(p)
+    if (p) guardarPref('cache-inicio', { ...leerPref('cache-inicio', {}), perfil: p })
     return p
   }, [])
 
-  // Sesión: si no hay, se crea una anónima para que el vecino pida sin registrarse.
+  // Arranque. Antes: esperar la sesión, luego vecindarios y categorías, luego el perfil,
+  // uno tras otro (varios segundos con datos móviles). Ahora:
+  //  · Quien ya usó la app en este teléfono ve el inicio al instante con lo guardado de su
+  //    última visita, y todo se actualiza por detrás.
+  //  · Quien entra por primera vez: todo se pide a la vez (no uno tras otro).
+  // Si no hay sesión, se crea una anónima para que el vecino pida sin registrarse.
   useEffect(() => {
     let activo = true
+    const guardarCache = (datos) => guardarPref('cache-inicio', { ...leerPref('cache-inicio', {}), ...datos, t: Date.now() })
     async function iniciar() {
+      const { data: { session } } = await supabase.auth.getSession() // está en el teléfono: no espera la red
+      if (!activo) return
+      const cache = leerPref('cache-inicio', null)
+      const conCache = Boolean(session && cache?.colonias?.length && cache?.taxo?.categorias?.length && cache?.perfil?.id === session.user.id)
+      if (conCache) {
+        setColonias(cache.colonias)
+        setTaxo(cache.taxo)
+        setSesion(session)
+        setPerfil(cache.perfil)
+        setListo(true)
+      }
       try {
-        const [{ data: { session } }, cols, cats, subs] = await Promise.all([
-          supabase.auth.getSession(),
+        const sesionLista = session
+          ? Promise.resolve(session)
+          : supabase.auth.signInAnonymously().then(({ data, error }) => {
+            if (error) setErrorSesion('El acceso de invitados está desactivado en Supabase (Authentication → Sign In / Providers → Allow anonymous sign-ins).')
+            return data?.session ?? null
+          })
+        const [cols, cats, subs, s] = await Promise.all([
           // Solo los vecindarios con negocios en la Red; las demás del país se buscan cuando hacen falta
           q(supabase.from('colonias').select(SELECT_COLONIA).eq('servicio', true).order('orden')),
           q(supabase.from('categorias').select('*').eq('activa', true).order('orden')),
           q(supabase.from('subcategorias').select('*').eq('activa', true).order('orden')),
+          sesionLista.then(async (ses) => { if (ses) await cargarPerfil(ses.user.id); return ses }),
         ])
         if (!activo) return
         setColonias(cols)
         setTaxo({ categorias: cats, subcategorias: subs })
-        let s = session
-        if (!s) {
-          const { data, error } = await supabase.auth.signInAnonymously()
-          if (error) setErrorSesion('El acceso de invitados está desactivado en Supabase (Authentication → Sign In / Providers → Allow anonymous sign-ins).')
-          s = data?.session ?? null
-        }
-        if (!activo) return
         setSesion(s)
-        if (s) await cargarPerfil(s.user.id)
+        guardarCache({ colonias: cols, taxo: { categorias: cats, subcategorias: subs } })
       } catch (e) {
-        setErrorSesion(e.message)
+        if (!conCache) setErrorSesion(e.message) // con lo guardado la app sigue funcionando
       } finally {
         if (activo) setListo(true)
       }
