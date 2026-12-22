@@ -4260,7 +4260,8 @@ begin
   if not found or not (p_comercio = any (v_preg.comercios)) then raise exception 'Esta pregunta no es para tu negocio'; end if;
   if v_preg.expira_at < now() then raise exception 'La pregunta ya venció'; end if;
   if p_precio is not null and (p_precio < 0 or p_precio > 9999) then raise exception 'Precio no válido'; end if;
-  if p_tiene and p_precio is not null and char_length(trim(coalesce(p_agregar_nombre, ''))) >= 2 then
+  -- Agregar el producto al inventario solo si quien responde puede tocar el inventario
+  if p_tiene and p_precio is not null and char_length(trim(coalesce(p_agregar_nombre, ''))) >= 2 and public.puede_inventario(p_comercio) then
     insert into public.productos_servicios (comercio_id, nombre, precio, tipo, orden)
     values (p_comercio, left(trim(p_agregar_nombre), 100), round(p_precio, 2), 'producto', 999)
     returning id into v_prod;
