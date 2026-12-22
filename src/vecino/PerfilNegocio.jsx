@@ -55,7 +55,12 @@ function Resenas({ comercio }) {
   const [escribiendo, setEscribiendo] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [reportar, setReportar] = useState(null)
-  const cargar = () => rpc('resenas_de', { p_comercio: comercio.id }).then((r) => setLista(r ?? [])).catch(() => setLista([]))
+  // Los comentarios solo se muestran si el coordinador los habilitó; las estrellas siempre
+  const [publicos, setPublicos] = useState(false)
+  const cargar = () => {
+    rpc('comentarios_visibles', { p_comercio: comercio.id }).then((v) => setPublicos(v === true)).catch(() => setPublicos(false))
+    return rpc('resenas_de', { p_comercio: comercio.id }).then((r) => setLista(r ?? [])).catch(() => setLista([]))
+  }
   useEffect(() => { cargar() }, [comercio.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const mia = (lista ?? []).find((r) => r.es_mia)
   const esMio = comercio.owner_id && comercio.owner_id === sesion?.user?.id
@@ -79,7 +84,9 @@ function Resenas({ comercio }) {
           <ElegirEstrellas valor={estrellas} onChange={setEstrellas} />
           <textarea className="min-h-[90px] w-full rounded-xl border border-stone-300 bg-white p-3 text-base" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500}
             placeholder="Contá qué te gustó o qué pueden mejorar (opcional)" />
-          <p className="text-xs text-stone-600">Se publica con tu primer nombre y la inicial de tu apellido. No pongas teléfonos ni datos de otras personas.</p>
+          <p className="text-xs text-stone-600">{publicos
+            ? 'Se publica con tu primer nombre y la inicial de tu apellido. No pongas teléfonos ni datos de otras personas.'
+            : 'Tus estrellas se suman a la calificación del negocio. Tu comentario lo lee solo el equipo de Red Vecinal para cuidar la calidad.'}</p>
           <div className="grid grid-cols-2 gap-2">
             <Boton variante="contorno" onClick={() => setEscribiendo(false)}>Cancelar</Boton>
             <Boton disabled={!estrellas} cargando={guardando} onClick={guardar}>Publicar</Boton>
@@ -91,14 +98,20 @@ function Resenas({ comercio }) {
       ) : (
         <p className="rounded-xl bg-stone-100 p-3 text-sm text-stone-700">Para dejar tu opinión, <Link to="/cuenta" className="font-bold text-vecinal-700 underline">entrá con tu cuenta de Google</Link>.</p>
       ))}
+      {!publicos && lista !== null && (
+        <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">
+          {comercio.num_resenas > 0 ? `${comercio.num_resenas === 1 ? 'Una persona calificó' : `${comercio.num_resenas} personas calificaron`} este negocio. ` : 'Todavía nadie ha calificado este negocio. '}
+          Los comentarios los revisa el equipo de Red Vecinal.
+        </p>
+      )}
       {lista === null ? <p className="text-sm text-stone-500">Cargando reseñas…</p> : lista.length === 0 ? (
-        <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">Todavía nadie ha opinado. {esMio ? '' : '¡Sé la primera persona!'}</p>
+        publicos ? <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">Todavía nadie ha opinado. {esMio ? '' : '¡Sé la primera persona!'}</p> : null
       ) : (
         <ul className="space-y-3">
           {lista.map((r) => (
             <li key={r.id} className="rounded-2xl bg-white p-3 ring-1 ring-stone-200">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-base font-bold">{r.autor}{r.es_mia ? ' (vos)' : ''}</span>
+                <span className="text-base font-bold">{r.autor}{r.es_mia ? (publicos ? ' (vos)' : ' (tu reseña · solo la ve el equipo)') : ''}</span>
                 <EstrellasFijas n={r.estrellas} />
                 <span className="text-xs text-stone-500">{haceCuanto(r.updated_at ?? r.created_at)}</span>
               </div>

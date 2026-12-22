@@ -672,6 +672,7 @@ await falla('sin permiso de inventario no cambia el stock', UE, `select ajustar_
 
 // ── 022 · Perfil del negocio y reseñas ──
 await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update config_red set valor = 'true' where clave = 'resenas_publicas'`) // en 022 los comentarios eran públicos; la 023 los vuelve privados
 await falla('sin cuenta no se reseña', U.cli, `select escribir_resena($1, 5, 'Muy rico')`, [com])
 await falla('el dueño no reseña su propio negocio', U.dueno, `select escribir_resena($1, 5, 'El mejor')`, [com])
 await falla('estrellas fuera de 1 a 5 no', UV1, `select escribir_resena($1, 6)`, [com])
@@ -702,3 +703,33 @@ console.log((await como(UV1, `select count(*)::int n from resenas_de($1) where e
 await como(U.dueno, `update comercios set lo_especial = 'Tortillas de maíz criollo', horario_semana = '[null,{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"07:00","cierra":"12:00"}]', telefono_mayoreo = '7000-1111', nota_mayoreo = 'Más de 100 tortillas, con un día de anticipación' where id = $1`, [com])
 console.log((await db.query(`select jsonb_array_length(horario_semana) n from comercios where id = $1`, [com])).rows[0].n === 7 ? '✔' : '✘', 'el dueño guarda horario por día, lo especial y contacto para pedidos grandes')
 await falla('el horario semanal debe tener 7 días', U.dueno, `update comercios set horario_semana = '[]' where id = $1`, [com])
+
+// ── 023 · Comentarios privados por defecto ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update config_red set valor = 'false' where clave in ('resenas_publicas', 'resenas_para_comercios')`)
+await db.exec(`update resenas set oculta = false`)
+await db.query(`select recalcular_valoracion($1)`, [com])
+const vPubP = (await como(U.cli, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n
+const vDueP = (await como(U.dueno, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n
+const vAdmP = (await como(U.admin, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n
+const vMiaP = (await como(UV1, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n
+console.log(vPubP === 0 && vDueP === 0 && vAdmP === 2 && vMiaP === 1 ? '✔' : '✘', `comentarios privados: vecino ${vPubP}, dueño ${vDueP}, coordinador ${vAdmP}, autor ve la suya ${vMiaP}`)
+const estrP = (await como(U.cli, `select num_resenas, valoracion from comercios where id = $1`, [com])).rows[0]
+console.log(estrP.num_resenas === 2 && estrP.valoracion != null ? '✔' : '✘', `las estrellas sí se ven para todos (${estrP.valoracion} con ${estrP.num_resenas})`)
+const rrP = (await como(U.admin, `select id from resenas_de($1) limit 1`, [com])).rows[0]
+await falla('el dueño no responde lo que no puede leer', U.dueno, `select responder_resena($1, 'hola')`, [rrP.id])
+await como(U.dueno, `update comercios set resenas_visibles = true where id = $1`, [com])
+console.log((await db.query(`select resenas_visibles from comercios where id = $1`, [com])).rows[0].resenas_visibles === false ? '✔' : '✘', 'el dueño no puede habilitar sus comentarios')
+await como(U.admin, `select admin_config('resenas_para_comercios', 'true')`)
+console.log((await como(U.dueno, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n === 2 && (await como(U.cli, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n === 0 ? '✔' : '✘', 'con "para comercios", el dueño ve los suyos y los vecinos todavía no')
+await como(U.dueno, `select responder_resena($1, 'Gracias')`, [rrP.id])
+await como(U.admin, `select admin_config('resenas_para_comercios', 'false')`)
+await como(U.admin, `select admin_resenas_negocio($1, true)`, [com])
+console.log((await como(U.cli, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n === 2 ? '✔' : '✘', 'el coordinador habilita los comentarios de un negocio y todos los ven')
+await como(U.admin, `select admin_resenas_negocio($1, false)`, [com])
+await como(U.admin, `select admin_config('resenas_publicas', 'true')`)
+console.log((await como(U.cli, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n === 2 ? '✔' : '✘', 'con "públicos", todos los ven')
+await como(U.admin, `select admin_config('resenas_publicas', 'false')`)
+await falla('solo el coordinador ve el panel de reseñas', U.dueno, `select * from admin_resenas()`)
+const panelP = (await como(U.admin, `select * from admin_resenas('con_texto')`)).rows
+console.log(panelP.length >= 1 && panelP.every((x) => x.texto) && panelP[0].comercio ? '✔' : '✘', 'el coordinador ve todas las reseñas con su negocio y autor')

@@ -9,5 +9,9 @@ export function useConfigRed() {
   const r = useConsulta(() => q(supabase.from('config_red').select('clave, valor')), [], { tablas: [{ tabla: 'config_red' }] })
   const valor = (clave) => r.data?.find((x) => x.clave === clave)?.valor
   const wa = valor('soporte_whatsapp')
-  return { anunciantesActivos: valor('anunciantes_activos') === true, soporteWhatsapp: typeof wa === 'string' && wa ? wa : null, cargando: r.cargando, recargar: r.recargar }
+  return {
+    anunciantesActivos: valor('anunciantes_activos') === true, soporteWhatsapp: typeof wa === 'string' && wa ? wa : null,
+    resenasPublicas: valor('resenas_publicas') === true, resenasParaComercios: valor('resenas_para_comercios') === true,
+    cargando: r.cargando, recargar: r.recargar,
+  }
 }

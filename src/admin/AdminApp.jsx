@@ -13,6 +13,8 @@ import { usd, haceCuanto, hora, hoyLocal, fechaHora, DIAS_CORTOS } from '../lib/
 import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
 import DatosDemo, { AvisoDemo } from './DatosDemo.jsx'
 import Reportes from './Reportes.jsx'
+import Resenas from './Resenas.jsx'
+import { Star } from 'lucide-react'
 import { FlaskConical } from 'lucide-react'
 import { ESTADO_PEDIDO, CATEGORIAS_PROVEEDOR, TIPOS_AVISO, ESTADO_AVISO, diasTexto } from '../lib/negocio.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
@@ -316,7 +318,7 @@ export default function AdminApp() {
     { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },
     { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },
-    { id: 'reportes', n: 'Reportes', i: LifeBuoy }, { id: 'demo', n: 'Datos demo', i: FlaskConical },
+    { id: 'reportes', n: 'Reportes', i: LifeBuoy }, { id: 'resenas', n: 'Reseñas', i: Star }, { id: 'demo', n: 'Datos demo', i: FlaskConical },
   ]
   return (
     <div className="mx-auto min-h-dvh max-w-2xl bg-stone-100">
@@ -337,6 +339,7 @@ export default function AdminApp() {
         {vista === 'comercios' && <><AvisoDemo onVer={() => setVista('demo')} /><Comercios /></>}
         {vista === 'demo' && <DatosDemo />}
         {vista === 'reportes' && <Reportes />}
+        {vista === 'resenas' && <Resenas />}
         {vista === 'personas' && <Personas />}
         {vista === 'rutas' && <Rutas />}
         {vista === 'pedidos' && <Pedidos />}

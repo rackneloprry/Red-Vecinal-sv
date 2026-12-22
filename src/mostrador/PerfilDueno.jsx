@@ -55,7 +55,11 @@ export function ResenasDueno({ comercio }) {
   const [lista, setLista] = useState(null)
   const [responder, setResponder] = useState(null)
   const [texto, setTexto] = useState('')
-  const cargar = () => rpc('resenas_de', { p_comercio: comercio.id }).then((r) => setLista(r ?? [])).catch(() => setLista([]))
+  const [visibles, setVisibles] = useState(null)
+  const cargar = () => {
+    rpc('comentarios_visibles', { p_comercio: comercio.id }).then((v) => setVisibles(v === true)).catch(() => setVisibles(false))
+    return rpc('resenas_de', { p_comercio: comercio.id }).then((r) => setLista(r ?? [])).catch(() => setLista([]))
+  }
   useEffect(() => { cargar() }, [comercio.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const guardar = async () => {
     try { await rpc('responder_resena', { p_resena: responder.id, p_texto: texto }); avisar('Respuesta publicada'); setResponder(null); cargar() } catch (e) { avisar(e.message, 'error') }
@@ -63,7 +67,11 @@ export function ResenasDueno({ comercio }) {
   return (
     <section className="mb-4 space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
       <div className="flex items-center justify-between gap-2"><h3 className="font-bold">Lo que dicen tus clientes</h3><Valoracion comercio={comercio} /></div>
-      {lista === null ? <p className="text-sm text-stone-500">Cargando…</p> : lista.length === 0 ? (
+      {visibles === false ? (
+        <p className="text-sm text-stone-600">{comercio.num_resenas > 0
+          ? `${comercio.num_resenas === 1 ? 'Una persona te calificó' : `${comercio.num_resenas} personas te calificaron`}. Los vecinos ven tus estrellas. Los comentarios escritos los revisa el equipo de Red Vecinal.`
+          : 'Todavía no tenés calificaciones. Cuando tus clientes te califiquen, los vecinos van a ver tus estrellas.'}</p>
+      ) : lista === null ? <p className="text-sm text-stone-500">Cargando…</p> : lista.length === 0 ? (
         <p className="text-sm text-stone-600">Todavía no tenés reseñas. Pediles a tus clientes que te califiquen desde tu perfil en la app.</p>
       ) : lista.slice(0, 20).map((r) => (
         <div key={r.id} className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
