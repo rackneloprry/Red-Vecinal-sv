@@ -7,15 +7,22 @@
 import { useState } from 'react'
 import { Phone, MessageCircle, CalendarDays, BadgeDollarSign, Clock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { esAlquiler } from '../lib/negocio.js'
 import { disponibilidad, textoDisponibilidad, DIAS_CORTOS, diaSemana, enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
 import { Boton, Hoja, EtiquetaProximidad, InsigniaDemo, cx } from '../components/ui.jsx'
 import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio } from '../components/Negocio.jsx'
+
+// Para alquileres por días (camión, herramientas, trajes) se pregunta por el alquiler, no por "un trabajo"
+const mensajeOficio = (taxonomia, c) => (esAlquiler(taxonomia, c)
+  ? 'Hola, lo vi en Red Vecinal. ¿Lo tiene disponible para alquilar? ¿Qué días y a qué precio?'
+  : 'Hola, lo vi en Red Vecinal. ¿Tiene disponibilidad para un trabajo?')
 
 export function telefonoDe(c) {
   return c.telefono_contacto || c.telefono || ''
 }
 
 export function TarjetaOficio({ comercio, marcas }) {
+  const { taxonomia } = useApp()
   const [abierto, setAbierto] = useState(false)
   const disp = disponibilidad(comercio, marcas)
   const tel = telefonoDe(comercio)
@@ -44,7 +51,7 @@ export function TarjetaOficio({ comercio, marcas }) {
       {tel && (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <a href={`tel:${soloDigitos(tel)}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-vecinal-700 py-2.5 text-sm font-bold text-white"><Phone className="h-4 w-4" /> Llamar</a>
-          <a href={enlaceWhatsApp(tel, `Hola, lo vi en Red Vecinal. ¿Tiene disponibilidad para un trabajo?`)} target="_blank" rel="noreferrer"
+          <a href={enlaceWhatsApp(tel, mensajeOficio(taxonomia, comercio))} target="_blank" rel="noreferrer"
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-300"><MessageCircle className="h-4 w-4" /> WhatsApp</a>
         </div>
       )}
@@ -68,7 +75,7 @@ function MiniSemana({ dias }) {
 }
 
 function DetalleOficio({ comercio, disp, onCerrar }) {
-  const { coloniaPorId } = useApp()
+  const { coloniaPorId, taxonomia } = useApp()
   const tel = telefonoDe(comercio)
   const primero = diaSemana(disp.dias[0].fecha)
   return (
@@ -76,7 +83,7 @@ function DetalleOficio({ comercio, disp, onCerrar }) {
       pie={tel ? (
         <div className="grid grid-cols-2 gap-2">
           <a href={`tel:${soloDigitos(tel)}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-vecinal-700 py-3 font-bold text-white"><Phone className="h-5 w-5" /> Llamar</a>
-          <a href={enlaceWhatsApp(tel, 'Hola, lo vi en Red Vecinal. ¿Tiene disponibilidad para un trabajo?')} target="_blank" rel="noreferrer"
+          <a href={enlaceWhatsApp(tel, mensajeOficio(taxonomia, comercio))} target="_blank" rel="noreferrer"
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 font-bold text-vecinal-800 ring-1 ring-vecinal-300"><MessageCircle className="h-5 w-5" /> WhatsApp</a>
         </div>
       ) : null}>

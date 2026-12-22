@@ -9,6 +9,7 @@ import {
   Hammer, BrickWall, Wrench, PlugZap, PaintRoller, Trees, Tv, Drill, Brush, WashingMachine, Sofa, Baby, HeartHandshake, Scissors,
   Ruler, Stamp, Pencil, BookOpenCheck, Music, WandSparkles, House, Hand, Eye, HandHeart, Car, PawPrint, Dog, Bath, Bone,
   PartyPopper, Armchair, Gift, Speaker, Truck, Bike, Bus, Megaphone, PocketKnife, Sprout, Recycle, Tag, PackageOpen, Repeat,
+  KeyRound, BedDouble, Warehouse, CarFront, IceCreamCone,
 } from 'lucide-react'
 
 const ICONOS = {
@@ -17,6 +18,7 @@ const ICONOS = {
   Hammer, BrickWall, Wrench, PlugZap, PaintRoller, Trees, Tv, Drill, Brush, WashingMachine, Sofa, Baby, HeartHandshake, Scissors,
   Ruler, Stamp, Pencil, BookOpenCheck, Music, WandSparkles, House, Hand, Eye, HandHeart, Car, PawPrint, Dog, Bath, Bone,
   PartyPopper, Armchair, Gift, Speaker, Truck, Bike, Bus, Megaphone, PocketKnife, Sprout, Recycle, Tag, PackageOpen, Repeat,
+  KeyRound, BedDouble, Warehouse, CarFront, IceCreamCone,
 }
 
 const aPascal = (n) => String(n ?? '').split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('')

@@ -16,8 +16,12 @@ export function useFiltrosTaxonomia(comercios, pestanas) {
       .filter((s) => presentes.has(s.slug) && pestanas.includes(s.categoria?.pestana_app))
       .sort((a, b) => (a.categoria?.orden ?? 0) - (b.categoria?.orden ?? 0) || a.orden - b.orden)
       .map((s) => ({ id: s.slug, nombre: s.nombre, iconoNombre: s.icono }))
-    const coincide = (c, sub) => sub === 'todos' || subsDe(taxonomia, c).includes(sub)
-    return { opciones: [{ id: 'todos', nombre: 'Todo' }, ...opciones], coincide }
+    // 'cat:alquileres' = todo lo de esa categoría
+    const coincide = (c, sub) => sub === 'todos' || (sub?.startsWith('cat:')
+      ? subsDe(taxonomia, c).some((s) => taxonomia.subPorSlug[s]?.categoria?.slug === sub.slice(4))
+      : subsDe(taxonomia, c).includes(sub))
+    const deCategoria = (slug) => [{ id: `cat:${slug}`, nombre: 'Todo' }, ...opciones.filter((o) => taxonomia.subPorSlug[o.id]?.categoria?.slug === slug)]
+    return { opciones: [{ id: 'todos', nombre: 'Todo' }, ...opciones], coincide, deCategoria }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comercios, taxonomia, pestanas.join()])
 }

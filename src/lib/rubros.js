@@ -73,6 +73,16 @@ export const PALABRAS_RUBRO = {
   'regalos-detalles': 'regalos detalles arreglos flores rosas floristeria globos cajas sorpresa desayunos sorpresa',
   'manualidades-artesanias': 'manualidades artesanias tejidos crochet hecho a mano bisuteria artesanal velas jabones',
   'variedades-bazar': 'variedades bazar todo a dolar cosas del hogar plasticos trastes miscelanea',
+  'alquiler-casas': 'alquiler alquilo renta rento casa casas apartamento apartamentos vivienda',
+  'alquiler-cuartos': 'alquiler alquilo renta rento cuarto cuartos mesones meson habitacion habitaciones pieza',
+  'alquiler-locales': 'alquiler alquilo renta rento local locales bodega bodegas oficina negocio',
+  'alquiler-cocheras': 'alquiler renta cochera cocheras parqueo garaje estacionamiento',
+  'alquiler-vehiculos': 'alquiler renta rento camion camiones pickup pick microbus carro vehiculo viajes',
+  'alquiler-herramientas': 'alquiler renta herramientas maquinaria andamios mezcladora hidrolavadora escaleras taladro',
+  'alquiler-trajes': 'alquiler renta trajes vestidos disfraces smoking quinceanera graduacion boda',
+  'viajes-excursiones': 'viajes excursiones paseos microbus turismo playa',
+  'compras-mercado': 'compras mercado encargos mandados central de abastos',
+  'tortas-licuados': 'tortas licuados batidos sorbete sorbeteria helados leche frozen frozen granizadas jugos',
 }
 
 const sinTildes = (t) => normalizar(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()

@@ -12,9 +12,10 @@ import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import { FilaProducto, InsigniaGratis, LineaEta } from './TarjetaComercio.jsx'
 import AgendarCita from './AgendarCita.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
+import { TarjetaAlquiler } from './Alquileres.jsx'
 import { BotonFiado } from './Fiado.jsx'
 import { Chips, Vacio, Boton, EtiquetaProximidad, EstadoTienda, InsigniaDemo, cx } from '../components/ui.jsx'
-import { insigniaEnvioGratis, flujoDe } from '../lib/negocio.js'
+import { insigniaEnvioGratis, flujoDe, esInmueble } from '../lib/negocio.js'
 import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
 import { useFiltrosTaxonomia } from './filtros.js'
 import { TarjetaOficio } from './Oficios.jsx'
@@ -109,11 +110,15 @@ export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
 
   return (
     <section className={cx('space-y-3')}>
-      <p className="text-base text-stone-600">Reservá turno o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.</p>
-      <Chips opciones={filtros.opciones} valor={sub} onChange={setSub} />
+      <p className="text-base text-stone-600">{subInicial === 'cat:alquileres'
+        ? 'Casas, cuartos, locales y cocheras; camiones, herramientas y trajes por día. Preguntá directo a quien alquila.'
+        : 'Reservá turno o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.'}</p>
+      <Chips opciones={subInicial?.startsWith('cat:') ? filtros.deCategoria(subInicial.slice(4)) : filtros.opciones} valor={sub} onChange={setSub} />
       <AvisoRespaldo visible={respaldo} que="emprendedores de esta categoría" />
       {ordenados.length === 0 ? <Vacio icono={Scissors} titulo="Todavía no hay emprendedores aquí" texto="Activá “Ver vecindarios cercanos” para ver más." />
-        : <div className="space-y-3">{ordenados.map((c) => (flujoDe(taxonomia, c) === 'cotizacion_servicio'
+        : <div className="space-y-3">{ordenados.map((c) => (esInmueble(c)
+          ? <TarjetaAlquiler key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} />
+          : flujoDe(taxonomia, c) === 'cotizacion_servicio'
           ? <TarjetaOficio key={c.id} comercio={c} marcas={marcas.data ?? []} />
           : <TarjetaServicio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} onAgregar={intentar} onAgendar={(com, s) => setAgenda({ com, s })} />))}</div>}
       <RecomendarNegocio />

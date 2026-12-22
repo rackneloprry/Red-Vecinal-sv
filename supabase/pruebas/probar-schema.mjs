@@ -386,7 +386,7 @@ console.log((await db.query('select traspasado_a is not null t, buscando_otra_ti
 // ---------- 9h. Tarifas por zona, taxonomía, agenda de oficios y datos demo ----------
 const tax = (await db.query(`select (select count(*)::int from categorias) c, (select count(*)::int from subcategorias) s,
   (select count(*)::int from subcategorias where slug in ('encomiendas','tienda-esquina')) prohibidas, (select nombre from subcategorias where slug='tienda') tienda`)).rows[0]
-console.log(tax.c === 17 && tax.s === 77 && tax.prohibidas === 0 && tax.tienda === 'Tienda' ? '✔' : '✘', 'taxonomía:', tax.c, 'categorías,', tax.s, 'subcategorías; "Tienda" sin "de esquina"')
+console.log(tax.c === 18 && tax.s === 87 && tax.prohibidas === 0 && tax.tienda === 'Tienda' ? '✔' : '✘', 'taxonomía:', tax.c, 'categorías,', tax.s, 'subcategorías; "Tienda" sin "de esquina"')
 const tar = (await db.query(`select anillo_entre('c10-1','c10-2') a12, tarifa_envio(anillo_entre('c10-1','c10-2')) t12, tarifa_envio(anillo_entre('c10-1','cenizal')) tc,
   minutos_reparto(anillo_entre('c10-2','c10-1')) m12, minutos_reparto(anillo_entre('c10-1','urb10')) mu`)).rows[0]
 console.log(tar.a12 === 'local' && +tar.t12 === 0.35 && +tar.tc === 0.75 && tar.m12 === 8 && tar.mu === 15 ? '✔' : '✘', 'tarifas: 1ª↔2ª Etapa $0.35 (+8 min), otra colonia $0.75 (+15 min)')
@@ -419,7 +419,7 @@ await falla('un vecino limpia los datos demo', U.cli, 'select limpiar_datos_demo
 const limp = (await uno(U.admin, 'select limpiar_datos_demo() r')).r
 const quedan = (await db.query(`select (select count(*)::int from comercios where es_demo) c, (select count(*)::int from pedidos where comercio_id=$1) p,
   (select count(*)::int from comercios where id=$2) real, (select count(*)::int from colonias) col, (select count(*)::int from subcategorias) s`, [demo, com])).rows[0]
-console.log(quedan.c === 0 && quedan.p === 0 && quedan.real === 1 && quedan.col === 4 && quedan.s === 77 ? '✔' : '✘', 'limpiar demo: borra negocios demo y sus pedidos (aun de vecinos reales), deja lo real:', JSON.stringify(limp))
+console.log(quedan.c === 0 && quedan.p === 0 && quedan.real === 1 && quedan.col === 4 && quedan.s === 87 ? '✔' : '✘', 'limpiar demo: borra negocios demo y sus pedidos (aun de vecinos reales), deja lo real:', JSON.stringify(limp))
 await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)
 
@@ -442,7 +442,7 @@ const tarDemo = (await db.query(`select tarifa_envio(anillo_entre('c10-1', c.col
 console.log(tarDemo.join() === '0.75,0.35' ? '✔' : '✘', 'desde la 1ª Etapa: Pupusería El Túnel (2ª Etapa) $0.35, Carwash El Cenizal $0.75')
 await db.exec(readFileSync(new URL('../limpiar_demo.sql', import.meta.url), 'utf8'))
 const tras = (await db.query(`select (select count(*)::int from comercios where es_demo) d, (select count(*)::int from categorias) cat, (select count(*)::int from colonias) col, (select count(*)::int from perfiles) per`)).rows[0]
-console.log(tras.d === 0 && tras.cat === 17 && tras.col === 4 && tras.per > 0 ? '✔' : '✘', 'limpiar_demo.sql: sin demos; colonias, categorías y perfiles intactos')
+console.log(tras.d === 0 && tras.cat === 18 && tras.col === 4 && tras.per > 0 ? '✔' : '✘', 'limpiar_demo.sql: sin demos; colonias, categorías y perfiles intactos')
 
 // ---------- 010: colonias de todo el país ----------
 await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
@@ -650,3 +650,22 @@ console.log(misV.cliente.total === 1 && misV.cliente.nuevos === 1 && misV.comerc
 console.log((await como(U.rep, `select count(*)::int n from invitaciones_vecinos`)).rows[0].n === 0 ? '✔' : '✘', 'nadie más ve a quién invitó cada vecino')
 await falla('un tipo de invitación inventado no se acepta', U.cli, `select aceptar_invitacion_vecino('XXXXXXX', 'otro')`)
 console.log(/^[2-9A-Z]{7}$/.test((await como(U.cli, `select mi_codigo_invitacion() c`)).rows[0].c) ? '✔' : '✘', 'quien usa la app sin cuenta también puede invitar')
+
+// ── 021 · Alquileres ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const subsAlq = (await db.query(`select s.slug from subcategorias s join categorias c on c.id = s.categoria_id where c.slug = 'alquileres' order by s.orden`)).rows.map((r) => r.slug)
+console.log(subsAlq.length === 7 && subsAlq[0] === 'alquiler-casas' ? '✔' : '✘', `categoría Alquileres con ${subsAlq.length} tipos`)
+const alq = (await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria) values ($1, 'Cuartos Doña Rosa', '7000-0040', 'c10-1', 'P5', 'alquiler-cuartos') returning id, categoria`, [UV3])).rows[0]
+console.log(alq.categoria === 'servicios' ? '✔' : '✘', 'un alquiler se registra como negocio de servicios del barrio')
+await db.exec(`update comercios set estado_aprobacion = 'activo' where id = '${alq.id}'`)
+await como(UV3, `insert into productos_servicios (comercio_id, nombre, precio, periodo) values ($1, 'Cuarto con baño propio', 90, 'mes')`, [alq.id])
+console.log((await db.query(`select periodo from productos_servicios where comercio_id = $1`, [alq.id])).rows[0].periodo === 'mes' ? '✔' : '✘', 'cada cuarto o casa lleva su precio y si es al mes, semana, día o noche')
+await falla('un periodo inventado no se acepta', UV3, `insert into productos_servicios (comercio_id, nombre, precio, periodo) values ($1, 'Otro', 5, 'hora')`, [alq.id])
+// empleado con permiso de inventario usa los botones de stock
+const invS = (await como(U.dueno, `select * from invitar_empleado($1, 'Lucía', true)`, [com])).rows[0]
+await como(UE, `select aceptar_empleo($1)`, [invS.codigo])
+const prodS = (await db.query(`select id from productos_servicios where comercio_id = $1 limit 1`, [com])).rows[0]
+await como(UE, `select ajustar_stock($1, 'agotado')`, [prodS.id])
+console.log((await db.query(`select stock from productos_servicios where id = $1`, [prodS.id])).rows[0].stock === 0 ? '✔' : '✘', 'el empleado con permiso de inventario marca "Agotado"')
+await como(U.dueno, `select permiso_inventario_empleado($1, false)`, [invS.id])
+await falla('sin permiso de inventario no cambia el stock', UE, `select ajustar_stock($1, 'ilimitado')`, [prodS.id])

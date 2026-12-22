@@ -5,7 +5,7 @@
  * Cada tienda se abre en una hoja con sus productos (la misma tarjeta de siempre).
  */
 import { useMemo, useState } from 'react'
-import { ChevronRight, Footprints, ShoppingBag, Store, Wheat, Croissant, Flame, ChefHat, Scissors, Tag, Truck, Search, UtensilsCrossed } from 'lucide-react'
+import { ChevronRight, Footprints, ShoppingBag, Store, Wheat, Croissant, Flame, ChefHat, Scissors, Tag, Truck, Search, UtensilsCrossed, KeyRound, Hammer, Sparkles, Package } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -16,6 +16,8 @@ import { buscarEn } from '../lib/entender.js'
 import { Hoja, Interruptor, Vacio, InsigniaDemo, cx } from '../components/ui.jsx'
 import { LogoNegocio } from '../components/Negocio.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
+import { TarjetaAlquiler } from './Alquileres.jsx'
+import { esInmueble } from '../lib/negocio.js'
 import AvisosColonia from './AvisosColonia.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
 import { TarjetaInvitar } from '../components/InvitarVecinos.jsx'
@@ -32,6 +34,10 @@ export const ATAJOS = [
   { id: 'tienda', n: 'Tienda', i: Store, cl: 'bg-vecinal-100 text-vecinal-700', vista: 'comida', sub: 'tienda' },
   { id: 'casera', n: 'Comida casera', i: ChefHat, cl: 'bg-orange-100 text-comal-600', vista: 'comida', sub: 'comida-casera' },
   { id: 'servicios', n: 'Servicios', i: Scissors, cl: 'bg-vecinal-100 text-vecinal-700', vista: 'servicios' },
+  { id: 'oficios', n: 'Oficios', i: Hammer, cl: 'bg-amber-100 text-amber-800', vista: 'servicios', sub: 'cat:oficios' },
+  { id: 'belleza', n: 'Belleza', i: Sparkles, cl: 'bg-rose-100 text-rose-700', vista: 'servicios', sub: 'cat:belleza' },
+  { id: 'alquileres', n: 'Alquileres', i: KeyRound, cl: 'bg-sky-100 text-sky-800', vista: 'servicios', sub: 'cat:alquileres' },
+  { id: 'fletes', n: 'Fletes y mandados', i: Package, cl: 'bg-orange-100 text-comal-600', vista: 'servicios', sub: 'cat:fletes' },
   { id: 'garaje', n: 'Venta de garaje', i: Tag, cl: 'bg-maiz-100 text-maiz-700', vista: 'garaje' },
   { id: 'rutas', n: 'Los que pasan', i: Truck, cl: 'bg-orange-100 text-comal-600', vista: 'rutas' },
 ]
@@ -44,6 +50,7 @@ function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
   const cfg = ESTADO_TIENDA[comercio.estado_tienda] ?? ESTADO_TIENDA.cerrado
   const estado = comercio.estado_tienda === 'preventa' && comercio.preventa_horario
     ? `Apartalo: ${comercio.preventa_horario.replace(/^sale\s+/i, 'sale ')}`
+    : esInmueble(comercio) ? 'Se alquila'
     : abierta(comercio) ? (comercio.categoria === 'comida' ? 'Abierta ahora' : 'Atiende hoy') : cfg.texto
   return (
     <button type="button" onClick={onClick}
@@ -51,7 +58,7 @@ function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
       {izquierda ?? <LogoNegocio comercio={comercio} tamano="h-14 w-14" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-lg font-black leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></span>
-        <span className={cx('text-[15px] font-bold', abierta(comercio) ? (comercio.estado_tienda === 'preventa' ? 'text-maiz-700' : 'text-vecinal-700') : 'text-stone-500')}>{estado}</span>
+        <span className={cx('text-[15px] font-bold', esInmueble(comercio) ? 'text-sky-800' : abierta(comercio) ? (comercio.estado_tienda === 'preventa' ? 'text-maiz-700' : 'text-vecinal-700') : 'text-stone-500')}>{estado}</span>
         {detalle && <span className="text-[15px] text-stone-600">{detalle}</span>}
       </span>
       <ChevronRight className="h-6 w-6 shrink-0 text-stone-400" />
@@ -217,7 +224,7 @@ function HojaTienda({ comercio, catalogo, ranking, cercanas, onAgregar, abrirCar
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={comercio.nombre}
       pie={enCarrito > 0 ? <button type="button" onClick={() => { onCerrar(); abrirCarrito() }} className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-vecinal-700 text-lg font-black text-white"><ShoppingBag className="h-5 w-5" /> Ver mi pedido ({enCarrito})</button> : null}>
-      <TarjetaComercio comercio={{ ...comercio, anillo: anillo(comercio.colonia_id) }} productos={catalogo.porComercio[comercio.id] ?? []} ranking={ranking} cercanas={cercanas} onAgregar={onAgregar} />
+      {esInmueble(comercio) ? <TarjetaAlquiler comercio={{ ...comercio, anillo: anillo(comercio.colonia_id) }} productos={catalogo.porComercio[comercio.id] ?? []} /> : <TarjetaComercio comercio={{ ...comercio, anillo: anillo(comercio.colonia_id) }} productos={catalogo.porComercio[comercio.id] ?? []} ranking={ranking} cercanas={cercanas} onAgregar={onAgregar} />}
     </Hoja>
   )
 }

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus } from 'lucide-react'
+import { KeyRound, ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
@@ -29,7 +29,8 @@ import TraspasosMostrador from './TraspasosMostrador.jsx'
 import OtrosNegocios from './OtrosNegocios.jsx'
 import Equipo from './Equipo.jsx'
 import AgendaOficio from './AgendaOficio.jsx'
-import { flujoDe } from '../lib/negocio.js'
+import { flujoDe, esInmueble } from '../lib/negocio.js'
+import MisAlquileres from './MisAlquileres.jsx'
 
 export default function MostradorApp() {
   const { sesion, avisar, taxonomia } = useApp()
@@ -60,7 +61,9 @@ export default function MostradorApp() {
   const comercio = activos.find((c) => c.id === comercioId) ?? activos[0]
   // Los oficios por obra abren en "Mis días"; los demás en "Pedidos"
   const flujoActual = comercio ? flujoDe(taxonomia, comercio) : null
-  useEffect(() => { setSeccion(flujoActual === 'cotizacion_servicio' ? 'dias' : 'pedidos') }, [comercio?.id, flujoActual])
+  // Alquiler de casas/cuartos/locales: abre en "Mis alquileres" (no hay pedidos ni turno)
+  const inmueble = esInmueble(comercio)
+  useEffect(() => { setSeccion(inmueble ? 'alquileres' : flujoActual === 'cotizacion_servicio' ? 'dias' : 'pedidos') }, [comercio?.id, flujoActual, inmueble])
 
   // Solicitudes de fiado pendientes (insignia en la barra inferior)
   const solicitudesFiado = useConsulta(
@@ -162,7 +165,10 @@ export default function MostradorApp() {
   const elegir = (id) => { setComercioId(id); guardarPref('mostrador:comercio', id); setSeccion('pedidos') }
   // Los otros negocios abiertos de la misma persona también suenan (ver OtrosNegocios)
   const otrosAbiertos = activos.filter((c) => c.id !== comercio.id && c.estado_tienda !== 'cerrado')
-  const SECCIONES = empleo ? [
+  const SECCIONES = inmueble ? [
+    { id: 'alquileres', n: 'Mis alquileres', i: KeyRound },
+    ...(empleo ? [] : [{ id: 'invitar', n: 'Invitar', i: UserPlus }, { id: 'ajustes', n: 'Ajustes', i: Settings }]),
+  ] : empleo ? [
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
     ...(empleo.inventario ? [{ id: 'productos', n: 'Inventario', i: Package }] : []),
     { id: 'agenda', n: 'Turnos', i: CalendarDays },
@@ -196,7 +202,7 @@ export default function MostradorApp() {
             {voz ? <Megaphone className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />} Voz
           </button>
         </div>
-        {!turno ? (
+        {inmueble ? null : !turno ? (
           <button type="button" onClick={abrirTurno} className="flex w-full items-center justify-center gap-2 bg-vecinal-600 py-4 text-base font-black active:bg-vecinal-700">
             <Power className="h-6 w-6" /> Abrir turno y activar sonido
           </button>
@@ -227,8 +233,9 @@ export default function MostradorApp() {
       <main className="px-4 pb-28 pt-4">
         <OtrosNegocios otros={otrosAbiertos} turnoAbierto={turno} voz={voz} onIr={elegir} />
         {/* Siempre escuchando preguntas de vecinos; la tarjeta se ve en Pedidos */}
-        <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
-        <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
+        {seccion === 'alquileres' && inmueble && <MisAlquileres key={`a-${comercio.id}`} comercio={comercio} />}
+        {!inmueble && <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
+        {!inmueble && <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
         {seccion === 'dias' && esOficio && !empleo && <AgendaOficio key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
         {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} />}
         {seccion === 'productos' && (!empleo || empleo.inventario) && <Inventario comercio={comercio} />}

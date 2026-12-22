@@ -267,3 +267,10 @@ export const PRODUCTOS_SUGERIDOS = {
 }
 
 export const HORARIOS_RAPIDOS = ['Lun a Sáb 6 am – 7 pm', 'Todos los días 6 am – 8 pm', 'Lun a Vie 7 am – 5 pm', 'Solo por la tarde 2 – 8 pm']
+
+/** Alquileres de lugares (casas, cuartos, locales, cocheras): se muestran como unidades con
+ *  foto y precio, y el vecino contacta directo. No llevan carrito ni turnos. */
+export const SUBS_INMUEBLE = ['alquiler-casas', 'alquiler-cuartos', 'alquiler-locales', 'alquiler-cocheras']
+export const esInmueble = (comercio) => SUBS_INMUEBLE.includes(comercio?.subcategoria)
+export const esAlquiler = (taxonomia, comercio) => subDe(taxonomia, comercio)?.categoria?.slug === 'alquileres'
+export const PERIODOS = { mes: 'al mes', semana: 'a la semana', dia: 'al día', noche: 'la noche' }
