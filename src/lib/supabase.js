@@ -35,6 +35,12 @@ const AVISAN = {
   responder_solicitud_pedido: (a) => ['cambio', a?.p_pedido],
   modificar_pedido: (a) => ['cambio', a?.p_pedido],
   cancelar_pedido_tarde: (a) => ['pedido', a?.p_pedido],
+  solicitar_anticipo: (a, r) => ['anticipo', r?.id],
+  responder_anticipo: (a) => ['anticipo', a?.p_anticipo],
+  confirmar_anticipo: (a) => ['anticipo', a?.p_anticipo],
+  marcar_anticipo_devuelto: (a) => ['anticipo', a?.p_anticipo],
+  reclamar_anticipo: (a) => ['anticipo', a?.p_anticipo],
+  admin_resolver_anticipo: (a) => ['anticipo', a?.p_anticipo],
 }
 
 /** Llama una función RPC. */

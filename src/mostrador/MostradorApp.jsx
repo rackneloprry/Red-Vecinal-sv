@@ -239,7 +239,7 @@ export default function MostradorApp() {
         {!inmueble && <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
         {!inmueble && <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
         {seccion === 'dias' && esOficio && !empleo && <AgendaOficio key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
-        {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} />}
+        {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} esDueno={!empleo} />}
         {seccion === 'productos' && (!empleo || empleo.inventario) && <Inventario comercio={comercio} />}
         {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} esDueno={!empleo} />}
         {empleo && <SalirDelEquipo empleo={empleo} comercio={comercio} onListo={() => { setComercioId(null); mios.recargar() }} />}

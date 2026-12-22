@@ -15,6 +15,8 @@ import EditarPedidoComercio from './EditarPedidoComercio.jsx'
 import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
 import { useSearchParams } from 'react-router-dom'
 import { MultasPorCobrar, HistorialVecino } from './Cancelaciones.jsx'
+import { AnticipoNegocio, AnticiposPorDevolver, HojaPedirAnticipo, useAnticipos, aCobrar } from '../components/Anticipo.jsx'
+import { HandCoins } from 'lucide-react'
 import ChatPedido, { BotonChat, useChatsSinLeer } from '../components/ChatPedido.jsx'
 
 function textoVoz(p, items) {
@@ -62,7 +64,7 @@ export function ControlesEnVivo({ comercio, onActualizar }) {
   )
 }
 
-function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEditar, onChat, sinLeer, destacado }) {
+function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEditar, onChat, sinLeer, destacado, anticipo, onPedirAnticipo }) {
   const [verComprobante, setVerComprobante] = useState(false)
   const domicilio = p.tipo_entrega === 'domicilio'
   const minProg = p.momento === 'programado' ? minutosHasta(p.hora_programada) : null
@@ -106,6 +108,10 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
         </div>
       )}
       {p.estado === 'recibido' && <HistorialVecino pedidoId={p.id} />}
+      <AnticipoNegocio a={anticipo} />
+      {p.estado === 'recibido' && onPedirAnticipo && p.cliente_id && (!anticipo || ['rechazado', 'cancelado'].includes(anticipo.estado)) && (
+        <button type="button" onClick={() => onPedirAnticipo(p)} className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-violet-800 underline"><HandCoins className="h-3.5 w-3.5" /> Pedir un anticipo (encargos a la medida)</button>
+      )}
       {p.propuesta_comercio && (
         <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-900 ring-1 ring-sky-200">
           <Clock className="mt-px h-3.5 w-3.5 shrink-0" />Esperando que el vecino acepte: {p.propuesta_comercio.detalle}. Mientras tanto el pedido sigue igual.
@@ -129,8 +135,9 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
         </div>
         <div className="text-right">
           <p className="text-lg font-black text-stone-900">{usd(p.total)}</p>
+          {Number(p.anticipo_pagado) > 0 && <p className="font-bold text-violet-800">Anticipo {usd(p.anticipo_pagado)} · cobrar {usd(aCobrar(p))}</p>}
           {p.metodo_pago === 'efectivo' ? (
-            <p className="flex items-center justify-end gap-1"><Banknote className="h-3.5 w-3.5" />{p.paga_con ? `Paga con ${usd(p.paga_con)} · vuelto ${usd(p.vuelto)}` : 'Efectivo exacto'}</p>
+            <p className="flex items-center justify-end gap-1"><Banknote className="h-3.5 w-3.5" />{p.paga_con ? `Paga con ${usd(p.paga_con)} · vuelto ${usd(Number(p.paga_con) - aCobrar(p))}` : 'Efectivo exacto'}</p>
           ) : p.metodo_pago === 'fiado' ? (
             <p className="font-bold text-amber-800">📒 Al fiado (ya cargado a su libreta)</p>
           ) : (
@@ -168,7 +175,7 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
   )
 }
 
-export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
+export default function Tablero({ comercio, turnoAbierto, voz, onActualizar, esDueno = true }) {
   const { avisar } = useApp()
   useReloj(30000)
   const [pestana, setPestana] = useState('nuevos')
@@ -178,6 +185,8 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
   const [editar, setEditar] = useState(null)
   const [params] = useSearchParams()
   const [chat, setChat] = useState(() => params.get('chat'))
+  const [pedirAnticipo, setPedirAnticipo] = useState(null)
+  const anticipos = useAnticipos({ comercioId: comercio.id })
   const sinLeer = useChatsSinLeer({ abierto: chat })
   const [recientes, setRecientes] = useState([])
   const turnoRef = useRef(turnoAbierto)
@@ -264,6 +273,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
       <ControlesEnVivo comercio={comercio} onActualizar={onActualizar} />
       <AvisoActivarAvisos para="comercio" />
       <MultasPorCobrar comercio={comercio} />
+      <AnticiposPorDevolver comercio={comercio} />
       <p className="text-center text-xs text-stone-500">ETA que ven los vecinos ahora: <b>~{comercio.tiempo_base_min + Math.ceil(comercio.pedidos_activos * comercio.min_por_pedido) + ({ fila: 10, lleno: 20 }[comercio.nivel_fila] ?? 0)} min</b> para retirar · {comercio.pedidos_activos} en cola</p>
       <div className="grid grid-cols-4 gap-1 rounded-2xl bg-stone-200 p-1">
         {PESTANAS.map((t) => {
@@ -282,7 +292,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
       {pedidos.cargando && !pedidos.data ? <Cargando /> : lista.length === 0 ? (
         <Vacio icono={ChefHat} titulo={pestana === 'nuevos' ? 'Sin pedidos nuevos' : 'Nada por aquí'} texto={turnoAbierto ? 'Te avisamos con sonido cuando entre uno.' : 'Abrí turno para recibir alertas con sonido.'} />
       ) : (
-        <div className="space-y-3">{lista.map((p) => <Ticket key={p.id} p={p} destacado={recientes.includes(p.id)} onAccion={accion} onPago={pago} onCancelar={setCancelar} onRegresar={setRegresar} onSolicitud={solicitud} onEditar={setEditar} onChat={(x) => setChat(x.id)} sinLeer={sinLeer[p.id]} />)}</div>
+        <div className="space-y-3">{lista.map((p) => <Ticket key={p.id} p={p} destacado={recientes.includes(p.id)} onAccion={accion} onPago={pago} onCancelar={setCancelar} onRegresar={setRegresar} onSolicitud={solicitud} onEditar={setEditar} onChat={(x) => setChat(x.id)} sinLeer={sinLeer[p.id]} anticipo={anticipos.porPedido[p.id]} onPedirAnticipo={esDueno ? setPedirAnticipo : null} />)}</div>
       )}
       {cancelar && (
         <HojaMotivo titulo="¿Por qué cancelás?" opciones={MOTIVOS_COMERCIO} textoOk="Cancelar pedido" peligro
@@ -304,6 +314,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
       {chat && (pedidos.data ?? []).some((x) => x.id === chat) && (
         <ChatPedido rol="comercio" pedido={pedidos.data.find((x) => x.id === chat)} titulo={`Chat con ${pedidos.data.find((x) => x.id === chat).cliente_nombre || 'el vecino'}`} onCerrar={() => setChat(null)} />
       )}
+      {pedirAnticipo && <HojaPedirAnticipo pedido={pedirAnticipo} onCerrar={() => setPedirAnticipo(null)} onListo={() => { setPedirAnticipo(null); anticipos.recargar() }} />}
       {editar && <EditarPedidoComercio pedido={editar} onCerrar={() => setEditar(null)} onListo={() => { setEditar(null); pedidos.recargar() }} />}
       {regresar && (
         <HojaMotivo titulo={`Regresar a “${regresar.estado === 'listo' ? 'En preparación' : 'Nuevos'}”`} opciones={MOTIVOS_REGRESAR} obligatorio={false} textoOk="Regresar"

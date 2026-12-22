@@ -12,6 +12,8 @@ export function useConfigRed() {
   return {
     anunciantesActivos: valor('anunciantes_activos') === true, soporteWhatsapp: typeof wa === 'string' && wa ? wa : null,
     resenasActivas: valor('resenas_activas') === true, resenasPublicas: valor('resenas_publicas') === true, resenasParaComercios: valor('resenas_para_comercios') === true,
+    anticipoMaxPct: typeof valor('anticipo_max_pct') === 'number' ? valor('anticipo_max_pct') : 30,
+    anticipoMaxMonto: typeof valor('anticipo_max_monto') === 'number' ? valor('anticipo_max_monto') : 50,
     minutosCambio: typeof valor('minutos_cambio_cliente') === 'number' ? valor('minutos_cambio_cliente') : 10,
     cargando: r.cargando, recargar: r.recargar,
   }

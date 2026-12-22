@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power, IdCard, ClipboardList as Censar, LifeBuoy } from 'lucide-react'
+import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power, IdCard, ClipboardList as Censar, LifeBuoy, HandCoins } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
@@ -14,6 +14,7 @@ import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
 import DatosDemo, { AvisoDemo } from './DatosDemo.jsx'
 import Reportes from './Reportes.jsx'
 import Resenas from './Resenas.jsx'
+import Anticipos from './Anticipos.jsx'
 import { Star } from 'lucide-react'
 import { FlaskConical } from 'lucide-react'
 import { ESTADO_PEDIDO, CATEGORIAS_PROVEEDOR, TIPOS_AVISO, ESTADO_AVISO, diasTexto } from '../lib/negocio.js'
@@ -318,7 +319,7 @@ export default function AdminApp() {
     { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },
     { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },
-    { id: 'reportes', n: 'Reportes', i: LifeBuoy }, { id: 'resenas', n: 'Reseñas', i: Star }, { id: 'demo', n: 'Datos demo', i: FlaskConical },
+    { id: 'reportes', n: 'Reportes', i: LifeBuoy }, { id: 'resenas', n: 'Reseñas', i: Star }, { id: 'anticipos', n: 'Anticipos', i: HandCoins }, { id: 'demo', n: 'Datos demo', i: FlaskConical },
   ]
   return (
     <div className="mx-auto min-h-dvh max-w-2xl bg-stone-100">
@@ -340,6 +341,7 @@ export default function AdminApp() {
         {vista === 'demo' && <DatosDemo />}
         {vista === 'reportes' && <Reportes />}
         {vista === 'resenas' && <Resenas />}
+        {vista === 'anticipos' && <Anticipos />}
         {vista === 'personas' && <Personas />}
         {vista === 'rutas' && <Rutas />}
         {vista === 'pedidos' && <Pedidos />}

@@ -12,6 +12,7 @@ import { usd, hora, haceCuanto, hoyLocal, localAIso, minutosHasta, direccionText
 import { ESTADO_PEDIDO, envioLiquidable } from '../lib/negocio.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, cx } from '../components/ui.jsx'
 import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
+import { aCobrar } from '../components/Anticipo.jsx'
 import ChatPedido, { BotonChat, useChatsSinLeer } from '../components/ChatPedido.jsx'
 
 function Tarjeta({ p, mio, coloniaPorId, onAccion, onChat, sinLeer }) {
@@ -40,8 +41,9 @@ function Tarjeta({ p, mio, coloniaPorId, onAccion, onChat, sinLeer }) {
       <div className="mt-3 rounded-xl p-3 ring-1 ring-stone-200">
         {cobrar ? (
           <>
-            <p className="flex items-center gap-1.5 text-sm font-bold"><Banknote className="h-4 w-4 text-vecinal-700" />Cobrar {usd(p.total)} en efectivo</p>
-            <p className="text-sm text-stone-600">{p.paga_con ? <>Paga con <b>{usd(p.paga_con)}</b> → llevá <b className="text-comal-600">{usd(p.vuelto)}</b> de vuelto</> : 'Paga exacto'}</p>
+            <p className="flex items-center gap-1.5 text-sm font-bold"><Banknote className="h-4 w-4 text-vecinal-700" />Cobrar {usd(aCobrar(p))} en efectivo</p>
+            {Number(p.anticipo_pagado) > 0 && <p className="text-xs font-semibold text-violet-800">Ya dio {usd(p.anticipo_pagado)} de anticipo al negocio (total {usd(p.total)})</p>}
+            <p className="text-sm text-stone-600">{p.paga_con ? <>Paga con <b>{usd(p.paga_con)}</b> → llevá <b className="text-comal-600">{usd(Number(p.paga_con) - aCobrar(p))}</b> de vuelto</> : 'Paga exacto'}</p>
           </>
         ) : fiado ? (
           <p className="rounded-lg bg-amber-100 px-2 py-2 text-sm font-black text-amber-900">📒 PEDIDO FIADO — No cobrar al cliente (Envío liquidado por el comercio)</p>

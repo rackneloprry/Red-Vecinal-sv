@@ -149,6 +149,35 @@ Deno.serve(async (req) => {
       }
       return json({ enviados: n })
     }
+    if (cuerpo.tipo === 'anticipo') {
+      const { data: a } = await db.from('anticipos').select('*').eq('id', cuerpo.id).single()
+      if (!a) return json({ enviados: 0 })
+      const eq = await equipoDe(a.comercio_id)
+      const { data: yoPerfil } = await db.from('perfiles').select('rol').eq('id', uid).single()
+      const esAdmin = yoPerfil?.rol === 'admin'
+      const esCliente = a.cliente_id === uid
+      if (!esCliente && !eq.ids.includes(uid) && !esAdmin) return json({ error: 'No es tuyo' }, 403)
+      if (!(await primeraVez(`a:${a.id}:${a.estado}:${a.actualizado_at}`))) return json({ enviados: 0 })
+      const { data: p } = await db.from('pedidos').select('cliente_nombre').eq('id', a.pedido_id).single()
+      const vecino = p?.cliente_nombre || 'El vecino'
+      const mio = `/mis-pedidos?nuevo=${a.pedido_id}`
+      const alVecino = (titulo: string, txt: string) => mandar([a.cliente_id], { titulo, cuerpo: txt, url: mio, etiqueta: `anticipo-${a.id}` })
+      const alNegocio = (titulo: string, txt: string) => mandar(eq.ids.filter((x) => x !== uid), { titulo, cuerpo: txt, url: '/mostrador', etiqueta: `anticipo-${a.id}` })
+      let n = 0
+      switch (a.estado) {
+        case 'solicitado': n = await alVecino(`💵 ${eq.nombre} te pide un anticipo`, `${usd(a.monto)}${a.nota ? ` · ${a.nota}` : ''}. Tocá para responder.`); break
+        case 'pagado': n = await alNegocio(`💵 ${vecino} pagó el anticipo`, `${usd(a.monto)} por ${a.metodo}. Confirmá si te llegó.`); break
+        case 'rechazado': n = await alNegocio(`💵 ${vecino} no quiere dar anticipo`, 'Podés hacer el pedido igual o cancelarlo.'); break
+        case 'confirmado': n = await alVecino(`💵 ${eq.nombre} recibió tu anticipo`, `${usd(a.monto)} confirmados ✓`); break
+        case 'devuelto': n = await alVecino(`💵 ${eq.nombre} dice que te devolvió el anticipo`, `Si no te llegó, reclamalo en la app.`); break
+        case 'por_devolver': n = esAdmin
+          ? (await alNegocio('⚖️ Red Vecinal resolvió un reclamo', `Tenés que devolver ${usd(a.monto_devolver)} en 48 h.`)) + (await alVecino('⚖️ Red Vecinal resolvió tu reclamo', a.resolucion || 'El negocio te tiene que devolver el anticipo.'))
+          : 0; break
+        case 'en_reclamo': n = esCliente ? await alNegocio(`⚠️ ${vecino} abrió un reclamo del anticipo`, a.reclamo || '') : await alVecino(`⚠️ ${eq.nombre} abrió un reclamo del anticipo`, a.reclamo || ''); break
+        case 'resuelto': n = (await alVecino('⚖️ Red Vecinal resolvió el reclamo', a.resolucion || '')) + (await alNegocio('⚖️ Red Vecinal resolvió el reclamo', a.resolucion || '')); break
+      }
+      return json({ enviados: n })
+    }
     return json({ error: 'Tipo no válido' }, 400)
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500)

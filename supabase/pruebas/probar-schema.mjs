@@ -926,3 +926,57 @@ await como(U.dueno, `select resolver_penalizacion((select id from penalizaciones
 console.log('✔ el negocio perdona la multa')
 await como(U.cli, `select cancelar_cita_cliente($1, 0)`, [ctLejosM])
 console.log('✔ turno lejano se cancela gratis')
+
+// ── 029 · Anticipos protegidos sin custodia ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update productos_servicios set stock = 50 where comercio_id = '${com}'; update penalizaciones set estado = 'perdonada' where estado = 'pendiente'; update comercios set politica_cancelacion = null, estado_aprobacion = 'activo' where id = '${com}'`)
+const pA = (await pedir(U.cli, { items: [{ producto_id: p2, cantidad: 5 }], paga_con: 50 })).rows[0]   // $20 + envío
+await falla('anticipo por encima del 30 %', U.dueno, `select solicitar_anticipo($1, 15)`, [pA.id])
+await falla('un extraño pide anticipo', U.otro, `select solicitar_anticipo($1, 5)`, [pA.id])
+const aA = (await como(U.dueno, `select * from solicitar_anticipo($1, 6, 'Para comprar la tela')`, [pA.id])).rows[0]
+console.log(aA.estado === 'solicitado' && Number(aA.monto) === 6 ? '✔' : '✘', 'el negocio verificado pide un anticipo de $6 (30 % máx.)')
+await falla('otro marca el anticipo ajeno como pagado', U.otro, `select responder_anticipo($1, true, 'efectivo')`, [aA.id])
+await falla('el negocio confirma antes de que el vecino pague', U.dueno, `select confirmar_anticipo($1, true)`, [aA.id])
+await como(U.cli, `select responder_anticipo($1, true, 'transferencia')`, [aA.id])
+await como(U.dueno, `select confirmar_anticipo($1, true)`, [aA.id])
+console.log(Number((await db.query(`select anticipo_pagado from pedidos where id = $1`, [pA.id])).rows[0].anticipo_pagado) === 6 ? '✔' : '✘', 'confirmado: el pedido registra $6 ya pagados (se cobran $6 menos al entregar)')
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pA.id])
+// El vecino cancela tarde: la multa se cobra del anticipo y el resto se le devuelve
+const cA = (await como(U.cli, `select * from costo_cancelar_pedido($1)`, [pA.id])).rows[0]
+await como(U.cli, `select cancelar_pedido_tarde($1, 'Ya no lo necesito', $2)`, [pA.id, cA.monto])
+const aA2 = (await db.query(`select estado, monto_devolver, devolver_antes from anticipos where id = $1`, [aA.id])).rows[0]
+const mA = (await db.query(`select estado, detalle from penalizaciones where pedido_id = $1`, [pA.id])).rows[0]
+console.log(aA2.estado === 'por_devolver' && Number(aA2.monto_devolver) === +(6 - Number(cA.monto)).toFixed(2) && mA?.estado === 'pagada' ? '✔' : '✘',
+  `cancela tarde: multa $${cA.monto} cobrada del anticipo, el negocio debe devolver $${aA2.monto_devolver} en 48 h`)
+await db.exec(`reset role; update anticipos set devolver_antes = now() - interval '1 hour' where id = '${aA.id}'`)
+const pA3 = (await pedir(U.cli, { items: [{ producto_id: p2, cantidad: 2 }], paga_con: 50 })).rows[0]
+await falla('con un anticipo vencido sin devolver no se pide otro', U.dueno, `select solicitar_anticipo($1, 2)`, [pA3.id])
+await como(U.dueno, `select marcar_anticipo_devuelto($1)`, [aA.id])
+await como(U.cli, `select reclamar_anticipo($1, 'Nunca me devolvieron el dinero')`, [aA.id])
+console.log((await db.query(`select estado, reclamo_por from anticipos where id = $1`, [aA.id])).rows[0].estado === 'en_reclamo' ? '✔' : '✘', 'el vecino reclama que no le devolvieron')
+await falla('con un reclamo abierto no se pide otro anticipo', U.dueno, `select solicitar_anticipo($1, 2)`, [pA3.id])
+await falla('el dueño no resuelve reclamos', U.dueno, `select admin_resolver_anticipo($1, 'a_favor_comercio', 'yo digo')`, [aA.id])
+await como(U.admin, `select admin_resolver_anticipo($1, 'devolver', 'El negocio no mostró comprobante', true)`, [aA.id])
+const resA = (await db.query(`select a.estado, c.estado_aprobacion from anticipos a join comercios c on c.id = a.comercio_id where a.id = $1`, [aA.id])).rows[0]
+console.log(resA.estado === 'por_devolver' && resA.estado_aprobacion === 'pausado' ? '✔' : '✘', 'el coordinador ordena devolver y pausa el negocio')
+await db.exec(`reset role; update comercios set estado_aprobacion = 'activo' where id = '${com}'`)
+await como(U.admin, `select admin_resolver_anticipo($1, 'devuelto', 'El vecino confirmó la devolución')`, [aA.id])
+// Pedido entregado: el anticipo queda aplicado
+const aB = (await como(U.dueno, `select * from solicitar_anticipo($1, 2)`, [pA3.id])).rows[0]
+await como(U.cli, `select responder_anticipo($1, true, 'efectivo')`, [aB.id])
+await como(U.dueno, `select confirmar_anticipo($1, true)`, [aB.id])
+await db.exec(`reset role; update pedidos set estado = 'entregado', entregado_at = now() where id = '${pA3.id}'`)
+console.log((await db.query(`select estado from anticipos where id = $1`, [aB.id])).rows[0].estado === 'aplicado' ? '✔' : '✘', 'entregado: el anticipo queda aplicado al pago')
+// Sin verificación con DUI no se pide
+const pA4 = (await pedir(U.cli, { items: [{ producto_id: p2, cantidad: 1 }], paga_con: 50 })).rows[0]
+await db.exec(`reset role; update verificaciones_identidad set estado = 'rechazada' where perfil_id = '${U.dueno}'`)
+await falla('sin identidad verificada no se piden anticipos', U.dueno, `select solicitar_anticipo($1, 1)`, [pA4.id])
+await db.exec(`reset role; update verificaciones_identidad set estado = 'aprobada' where perfil_id = '${U.dueno}'`)
+// El vecino puede decir que no
+const aC = (await como(U.dueno, `select * from solicitar_anticipo($1, 1)`, [pA4.id])).rows[0]
+await como(U.cli, `select responder_anticipo($1, false)`, [aC.id])
+console.log((await db.query(`select estado from anticipos where id = $1`, [aC.id])).rows[0].estado === 'rechazado' ? '✔' : '✘', 'el vecino puede no aceptar el anticipo')
+await falla('nadie escribe directo en anticipos', U.dueno, `update anticipos set estado = 'aplicado' where id = $1`, [aC.id])
+await como(U.admin, `select admin_config('anticipo_max_pct', '20')`)
+await falla('tope mayor al permitido', U.admin, `select admin_config('anticipo_max_pct', '80')`)
+console.log('✔ el coordinador ajusta el tope de anticipos')

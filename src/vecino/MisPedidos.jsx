@@ -17,6 +17,7 @@ import { MiLibreta } from './Fiado.jsx'
 import EditarPedido from './EditarPedido.jsx'
 import { HojaMotivo, MOTIVOS_CLIENTE } from '../components/Motivo.jsx'
 import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
+import { AnticipoVecino, useAnticipos, aCobrar } from '../components/Anticipo.jsx'
 import ChatPedido, { BotonChat, useChatsSinLeer, chatAbierto } from '../components/ChatPedido.jsx'
 
 function pasosPedido(p) {
@@ -103,7 +104,7 @@ function Propuesta({ p, onResponder }) {
   )
 }
 
-function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onChat, sinLeer, minutosCambio = 10, onPropuesta }) {
+function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onChat, sinLeer, minutosCambio = 10, onPropuesta, anticipo }) {
   useReloj(30000)
   const ref = useRef(null)
   useEffect(() => { if (destacado) ref.current?.scrollIntoView({ block: 'center' }) }, [destacado])
@@ -173,6 +174,8 @@ function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onCha
         {p.tipo_entrega === 'domicilio' && <li className="flex justify-between"><span>Envío</span><span>{Number(p.costo_envio_cliente) === 0 ? 'Gratis' : usd(p.costo_envio_cliente)}</span></li>}
         <li className="flex justify-between font-bold text-stone-900"><span>Total ({p.metodo_pago === 'efectivo' ? `efectivo${p.vuelto != null ? `, vuelto ${usd(p.vuelto)}` : ''}` : p.metodo_pago === 'fiado' ? '📒 a tu libreta de fiado' : 'transferencia'})</span><span>{usd(p.total)}</span></li>
       </ul>
+      <AnticipoVecino a={anticipo} nombreNegocio={p.comercios?.nombre ?? 'El negocio'} />
+      {Number(p.anticipo_pagado) > 0 && abierto && <p className="mt-2 text-right text-sm font-bold text-violet-900">Ya diste {usd(p.anticipo_pagado)} · al recibir pagás {usd(aCobrar(p))}</p>}
       {abierto && p.propuesta_comercio && onPropuesta && <Propuesta p={p} onResponder={onPropuesta} />}
       {p.estado === 'recibido' && !p.propuesta_comercio && (
         <>
@@ -183,7 +186,7 @@ function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onCha
             <Boton variante="contorno" tamano="sm" className="text-red-600" onClick={() => onCancelar(p)}><XCircle className="h-4 w-4" /> Cancelar</Boton>
           </div>
           <p className="mt-1.5 text-center text-xs text-stone-500">
-            {puedeCambiar ? <>Podés cambiarlo vos hasta las <b>{hora(new Date(hasta).toISOString())}</b>. Después, el negocio tiene que autorizarlo.</> : 'Ya pasó el tiempo para cambiarlo vos: el negocio tiene que autorizar el cambio.'}
+            {puedeCambiar ? <>Podés cambiarlo vos hasta las <b>{hora(new Date(hasta).toISOString())}</b>; después, el negocio tiene que autorizarlo.</> : 'Ya pasó el tiempo para cambiarlo vos: el negocio tiene que autorizar el cambio.'}
           </p>
         </>
       )}
@@ -231,6 +234,7 @@ export default function MisPedidos() {
   const [chatId, setChatId] = useState(params.get('chat'))
   const sinLeer = useChatsSinLeer({ abierto: chatId })
   const { minutosCambio } = useConfigRed()
+  const anticiposV = useAnticipos({ clienteId: uid })
   const responderPropuesta = async (p, r) => {
     try {
       await rpc('responder_propuesta_pedido', { p_pedido: p.id, p_respuesta: r })
@@ -339,9 +343,9 @@ export default function MisPedidos() {
               ? <Vacio icono={Receipt} titulo="Todavía no has pedido nada" accion={<Link to="/" className="font-semibold text-vecinal-700 underline">Ver negocios de mi vecindario</Link>} />
               : (
                 <>
-                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: x._tipo ?? null })} minutosCambio={minutosCambio} onPropuesta={responderPropuesta} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
+                  {activosP.map((p) => <TarjetaPedido key={p.id} p={p} destacado={params.get('nuevo') === p.id} onCancelar={(item) => setCancelar({ tipo: 'pedido', item })} onCambiar={setEditar} onSolicitar={(x) => setSolicitar({ p: x, tipo: x._tipo ?? null })} minutosCambio={minutosCambio} onPropuesta={responderPropuesta} anticipo={anticiposV.porPedido[p.id]} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
                   {pasadosP.length > 0 && <h2 className="pt-2 text-sm font-bold uppercase tracking-wide text-stone-500">Anteriores</h2>}
-                  {pasadosP.map((p) => <TarjetaPedido key={p.id} p={p} onCancelar={() => {}} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
+                  {pasadosP.map((p) => <TarjetaPedido key={p.id} p={p} onCancelar={() => {}} anticipo={anticiposV.porPedido[p.id]} onChat={(x) => setChatId(x.id)} sinLeer={sinLeer[p.id]} />)}
                 </>
               )}
           </>
