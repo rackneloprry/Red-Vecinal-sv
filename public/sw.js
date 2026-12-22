@@ -2,8 +2,8 @@
  * Estrategia: network-first para navegación (siempre datos frescos si hay señal),
  * cache-first para assets estáticos (JS/CSS/íconos) para que la app abra rápido
  * aunque la señal del barrio esté débil. */
-const CACHE = 'red-vecinal-sv-v1'
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png']
+const CACHE = 'red-vecinal-sv-v2' // v2: ícono nuevo
+const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon-48.png', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
