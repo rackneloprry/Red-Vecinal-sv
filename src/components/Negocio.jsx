@@ -86,10 +86,11 @@ export function SinPublicar({ comercio }) {
 
 /** "★ 4.5 (12) · Horario, reseñas y contacto ›": abre el perfil del negocio. */
 export function BotonPerfil({ comercio, className }) {
-  const { abrirPerfil } = useApp()
+  const { abrirPerfil, resenasActivas } = useApp()
+  const conResenas = resenasActivas && comercio.num_resenas > 0
   return (
     <button type="button" onClick={() => abrirPerfil(comercio.id)} className={cx('mt-1 inline-flex min-h-[36px] items-center gap-1.5 text-sm font-bold text-vecinal-700', className)}>
-      <Valoracion comercio={comercio} /> <span className="underline underline-offset-2">{comercio.num_resenas ? 'Reseñas, horario y contacto' : 'Ver perfil, horario y contacto'}</span><ChevronRight className="h-4 w-4" />
+      <Valoracion comercio={comercio} /> <span className="underline underline-offset-2">{conResenas ? 'Reseñas, horario y contacto' : 'Ver perfil, horario y contacto'}</span><ChevronRight className="h-4 w-4" />
     </button>
   )
 }

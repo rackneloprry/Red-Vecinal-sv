@@ -34,7 +34,7 @@ import { flujoDe, esInmueble } from '../lib/negocio.js'
 import MisAlquileres from './MisAlquileres.jsx'
 
 export default function MostradorApp() {
-  const { sesion, avisar, taxonomia } = useApp()
+  const { sesion, avisar, taxonomia, resenasActivas } = useApp()
   const uid = sesion.user.id
   const [comercioId, setComercioId] = useState(() => leerPref('mostrador:comercio', null))
   const [seccion, setSeccion] = useState('pedidos')
@@ -244,7 +244,7 @@ export default function MostradorApp() {
         {empleo && <SalirDelEquipo empleo={empleo} comercio={comercio} onListo={() => { setComercioId(null); mios.recargar() }} />}
         {!empleo && seccion === 'fiado' && <LibretaFiado comercio={comercio} onActualizar={actualizar} />}
         {!empleo && seccion === 'surtir' && <Surtir comercio={comercio} />}
-        {!empleo && seccion === 'numeros' && <ResenasDueno key={`r-${comercio.id}`} comercio={comercio} />}
+        {!empleo && seccion === 'numeros' && resenasActivas && <ResenasDueno key={`r-${comercio.id}`} comercio={comercio} />}
         {!empleo && seccion === 'numeros' && <Numeros comercio={comercio} />}
         {!empleo && seccion === 'invitar' && <Invitar key={comercio.id} comercio={comercio} />}
         {!empleo && seccion === 'ajustes' && <Equipo key={`e-${comercio.id}`} comercio={comercio} />}

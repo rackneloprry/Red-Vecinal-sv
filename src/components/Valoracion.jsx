@@ -1,9 +1,11 @@
 import { Star } from 'lucide-react'
 import { cx } from './ui.jsx'
+import { useApp } from '../context/AppContext.jsx'
 
 /** "★ 4.5 (12)" — solo si el negocio ya tiene reseñas. */
 export function Valoracion({ comercio, className, grande = false }) {
-  if (!comercio?.num_resenas) return null
+  const { resenasActivas } = useApp()
+  if (!resenasActivas || !comercio?.num_resenas) return null
   return (
     <span className={cx('inline-flex items-center gap-1 font-bold text-amber-700', grande ? 'text-lg' : 'text-sm', className)} aria-label={`${comercio.valoracion} de 5 estrellas, ${comercio.num_resenas} reseñas`}>
       <Star className={cx('fill-amber-400 text-amber-400', grande ? 'h-5 w-5' : 'h-4 w-4')} />{Number(comercio.valoracion).toFixed(1)}

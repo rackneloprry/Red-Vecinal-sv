@@ -15,12 +15,18 @@ import { EstrellasFijas } from '../components/Valoracion.jsx'
 
 function Visibilidad() {
   const { avisar } = useApp()
-  const { resenasPublicas, resenasParaComercios, recargar } = useConfigRed()
+  const { resenasActivas, resenasPublicas, resenasParaComercios, recargar } = useConfigRed()
   const cambiar = async (clave, v) => {
     try { await rpc('admin_config', { p_clave: clave, p_valor: v }); avisar('Guardado'); recargar() } catch (e) { avisar(e.message, 'error') }
   }
   return (
-    <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+    <>
+    <div className={cx('space-y-2 rounded-2xl p-4 ring-2', resenasActivas ? 'bg-vecinal-50 ring-vecinal-300' : 'bg-stone-200 ring-stone-400')}>
+      <Interruptor id="res-act" activo={resenasActivas} onChange={(v) => cambiar('resenas_activas', v)}
+        etiqueta={<span><span className="block text-base font-black">Reseñas y estrellas {resenasActivas ? 'encendidas' : 'apagadas'}</span>
+          <span className="block text-sm text-stone-600">{resenasActivas ? 'Los vecinos ven estrellas y pueden calificar.' : 'Nadie ve estrellas ni puede calificar. Las reseñas que ya existen se guardan.'}</span></span>} />
+    </div>
+    <div className={cx('space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200', !resenasActivas && 'opacity-60')}>
       <p className="font-bold">¿Quién ve los comentarios?</p>
       <p className="text-sm text-stone-600">Las <b>estrellas</b> (promedio y cuántas) siempre se ven. Los <b>comentarios escritos</b> solo los ven los coordinadores, salvo que los habilités.</p>
       <Interruptor id="res-com" activo={resenasParaComercios} onChange={(v) => cambiar('resenas_para_comercios', v)}
@@ -28,6 +34,7 @@ function Visibilidad() {
       <Interruptor id="res-pub" activo={resenasPublicas} onChange={(v) => cambiar('resenas_publicas', v)}
         etiqueta={<span><span className="block font-semibold">Todos los vecinos ven los comentarios</span><span className="block text-xs text-stone-500">En el perfil de cada negocio.</span></span>} />
     </div>
+    </>
   )
 }
 

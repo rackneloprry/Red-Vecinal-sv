@@ -129,7 +129,7 @@ function Resenas({ comercio }) {
 }
 
 export default function PerfilNegocio({ comercio, productos = [], onPedir, onCerrar }) {
-  const { coloniaPorId, taxonomia, avisar } = useApp()
+  const { coloniaPorId, taxonomia, avisar, resenasActivas } = useApp()
   const col = coloniaPorId[comercio.colonia_id]
   const tel = comercio.telefono_contacto || comercio.telefono || ''
   const mapa = enlaceMapa(comercio)
@@ -152,7 +152,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
             <BotonFavorito comercio={comercio} />
           </div>
           <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
-          {comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>}
+          {resenasActivas && (comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
         </div>
         <Horario comercio={comercio} />
         {comercio.lo_especial && (
@@ -183,7 +183,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
           </div>
         )}
         <button type="button" onClick={compartir} className="flex w-full items-center justify-center gap-2 py-2 text-base font-bold text-vecinal-700"><Share2 className="h-5 w-5" /> Compartir este negocio</button>
-        <Resenas comercio={comercio} />
+        {resenasActivas && <Resenas comercio={comercio} />}
       </div>
     </Hoja>
   )

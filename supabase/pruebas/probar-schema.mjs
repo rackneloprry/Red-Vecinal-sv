@@ -672,7 +672,7 @@ await falla('sin permiso de inventario no cambia el stock', UE, `select ajustar_
 
 // ── 022 · Perfil del negocio y reseñas ──
 await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
-await db.exec(`update config_red set valor = 'true' where clave = 'resenas_publicas'`) // en 022 los comentarios eran públicos; la 023 los vuelve privados
+await db.exec(`update config_red set valor = 'true' where clave in ('resenas_publicas', 'resenas_activas')`) // en 022 los comentarios eran públicos; la 023 los vuelve privados
 await falla('sin cuenta no se reseña', U.cli, `select escribir_resena($1, 5, 'Muy rico')`, [com])
 await falla('el dueño no reseña su propio negocio', U.dueno, `select escribir_resena($1, 5, 'El mejor')`, [com])
 await falla('estrellas fuera de 1 a 5 no', UV1, `select escribir_resena($1, 6)`, [com])
@@ -733,3 +733,12 @@ await como(U.admin, `select admin_config('resenas_publicas', 'false')`)
 await falla('solo el coordinador ve el panel de reseñas', U.dueno, `select * from admin_resenas()`)
 const panelP = (await como(U.admin, `select * from admin_resenas('con_texto')`)).rows
 console.log(panelP.length >= 1 && panelP.every((x) => x.texto) && panelP[0].comercio ? '✔' : '✘', 'el coordinador ve todas las reseñas con su negocio y autor')
+
+// ── 024 · Interruptor general de reseñas ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await como(U.admin, `select admin_config('resenas_activas', 'false')`)
+await falla('con las reseñas apagadas nadie puede escribir una', UV2, `select escribir_resena($1, 5)`, [com])
+await falla('solo el coordinador enciende o apaga las reseñas', U.dueno, `select admin_config('resenas_activas', 'true')`)
+await como(U.admin, `select admin_config('resenas_activas', 'true')`)
+await como(UV2, `select escribir_resena($1, 5)`, [com])
+console.log('✔ al encenderlas de nuevo, se puede volver a reseñar')

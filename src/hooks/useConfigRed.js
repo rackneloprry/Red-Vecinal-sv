@@ -11,7 +11,7 @@ export function useConfigRed() {
   const wa = valor('soporte_whatsapp')
   return {
     anunciantesActivos: valor('anunciantes_activos') === true, soporteWhatsapp: typeof wa === 'string' && wa ? wa : null,
-    resenasPublicas: valor('resenas_publicas') === true, resenasParaComercios: valor('resenas_para_comercios') === true,
+    resenasActivas: valor('resenas_activas') === true, resenasPublicas: valor('resenas_publicas') === true, resenasParaComercios: valor('resenas_para_comercios') === true,
     cargando: r.cargando, recargar: r.recargar,
   }
 }

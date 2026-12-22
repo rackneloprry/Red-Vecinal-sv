@@ -8,6 +8,7 @@ import { supabase, q } from '../lib/supabase.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { anilloEntre } from '../lib/negocio.js'
 import { registrarError } from '../lib/diagnostico.js'
+import { useConfigRed } from '../hooks/useConfigRed.js'
 
 const SELECT_COLONIA = '*, distrito:distritos(nombre, municipio, departamento)'
 const Ctx = createContext(null)
@@ -227,12 +228,14 @@ export function AppProvider({ children }) {
   }, [taxo])
 
   const misNegocios = useMisNegociosEstado({ uid, perfil, ubicacion: zona })
+  // Interruptor general de reseñas (Admin → Reseñas): apagado = sin estrellas ni reseñas
+  const { resenasActivas } = useConfigRed()
 
   const valor = {
     listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
     colonias, coloniaPorId, cargarColonias, taxonomia, ubicacion, setUbicacion, visita, setVisita, zona, verVecinas, setVerVecinas, anillo, anilloDesde,
     carrito, setCarrito, vaciarCarrito, agregar, agregarVarios, cambiarCantidad,
-    toast, avisar, perfilNegocio, abrirPerfil,
+    toast, avisar, perfilNegocio, abrirPerfil, resenasActivas,
     ...misNegocios,
   }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>

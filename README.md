@@ -95,6 +95,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `022_perfil_resenas.sql`: perfil del negocio como en Google (foto grande, horario por día con “Abierto · cierra a las…”, lo especial, contacto para pedidos grandes, enlace `/negocio/ID`) y reseñas de 1 a 5 estrellas: solo con cuenta, una por persona, nunca del dueño ni sus empleados, marca “Compró por la app”, el dueño responde, se pueden reportar y el coordinador las oculta. También: buscar negocios lejanos por nombre, aviso claro cuando un negocio aún no publica nada y fotos que se agrandan.
   - Sin migración: modo oscuro (sigue al teléfono o se elige en Mi cuenta; colores en `src/index.css` bajo `.oscuro`) y panel grande de “Te escucho…” al usar el micrófono.
   - `023_resenas_privadas.sql`: las estrellas siempre son públicas, pero los comentarios solo los ven los coordinadores hasta que se habiliten desde Admin → Reseñas (para todos, para cada negocio o para un negocio en particular).
+  - `024_resenas_interruptor.sql`: interruptor general “Reseñas y estrellas” (empieza apagado). Apagado: nadie ve estrellas ni reseñas ni puede calificar; las existentes se guardan.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
