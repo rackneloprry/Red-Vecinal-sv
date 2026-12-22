@@ -17,6 +17,8 @@ import { useEffect, useRef } from 'react'
 const pila = [] // [{ id, cerrar: ref }]
 let siguiente = 1
 let ignorar = 0 // pasos que quitamos nosotros con history.back()
+const porQuitar = new Set() // capas cerradas con su botón en este mismo momento
+let estadoAlCerrar = null
 let escuchando = false
 
 // Pantalla principal: "atrás" dos veces para salir (como Facebook o TikTok)
@@ -81,7 +83,8 @@ export function useDobleAtrasParaSalir(activo, alPrimerAtras) {
   }, [activo])
 }
 
-export function useBotonAtras(abierta, cerrar) {
+/** clave: si cambia (ej. el paso de un formulario), cuenta como una capa nueva: "atrás" regresa un paso a la vez. */
+export function useBotonAtras(abierta, cerrar, clave = null) {
   const ref = useRef(cerrar)
   ref.current = cerrar
 
@@ -95,12 +98,23 @@ export function useBotonAtras(abierta, cerrar) {
       if (capa.cerradaConAtras) return
       const i = pila.indexOf(capa)
       if (i >= 0) pila.splice(i, 1)
-      // Se cerró con su botón: quitar su paso, pero solo si sigue siendo el último
-      // (si la persona se fue a otra página con un enlace, no se toca el historial).
-      if (window.history.state?.rvCapa === capa.id) {
-        ignorar += 1
-        window.history.back()
+      // Se cerró con su botón: quitar su paso. Si se cierran varias capas juntas (ej. una hoja
+      // con pasos), se juntan y se quitan todos sus pasos de una vez. Si la persona se fue a
+      // otra página con un enlace, su paso ya no es el último y no se toca el historial.
+      if (porQuitar.size === 0) estadoAlCerrar = window.history.state?.rvCapa
+      porQuitar.add(capa.id)
+      if (porQuitar.size === 1) {
+        queueMicrotask(() => {
+          const actual = estadoAlCerrar
+          const n = porQuitar.size
+          const tocaQuitar = actual != null && porQuitar.has(actual)
+          porQuitar.clear()
+          if (tocaQuitar) {
+            ignorar += 1
+            window.history.go(-n)
+          }
+        })
       }
     }
-  }, [abierta])
+  }, [abierta, clave])
 }
