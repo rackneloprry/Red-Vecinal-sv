@@ -6,10 +6,11 @@
  * También exporta useMiVerificacion() y EstadoIdentidad para mostrar el estado.
  */
 import { useRef, useState } from 'react'
-import { ShieldCheck, Camera, Loader2, CheckCircle2, IdCard, User } from 'lucide-react'
+import { ShieldCheck, Camera, CheckCircle2, IdCard, User, Clock, Eye, Trash2, Lock, Ban, RotateCcw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
+import { useBotonAtras } from '../hooks/useBotonAtras.js'
 import { subirFotoPrivada } from '../lib/imagen.js'
 import { duiValido, formatoDui } from '../lib/negocio.js'
 import { Hoja, Boton, Campo, ErrorCaja, inputClase, cx } from './ui.jsx'
@@ -36,83 +37,162 @@ export function EstadoIdentidad({ v, onVerificar }) {
   if (v.pendiente) return <p className="flex items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"><ShieldCheck className="h-5 w-5" /> Tu DUI está en revisión. Te avisamos al aprobarlo.</p>
   return (
     <div className="rounded-2xl bg-white p-3 ring-2 ring-amber-400">
-      <p className="flex items-center gap-2 text-sm font-bold text-stone-900"><ShieldCheck className="h-5 w-5 text-amber-600" /> Falta verificar tu identidad</p>
+      <p className="flex items-center gap-2 text-base font-bold text-stone-900"><ShieldCheck className="h-5 w-5 text-amber-600" /> Te falta un paso: confirmar que sos vos</p>
       {v.ultima?.estado === 'rechazada' && <p className="mt-1 text-xs text-red-700">La anterior fue rechazada{v.ultima.motivo_rechazo ? `: ${v.ultima.motivo_rechazo}` : ''}.</p>}
-      <p className="mt-1 text-xs text-stone-600">Para aprobar negocios, proveedores y repartidores pedimos el DUI. Así nadie se hace pasar por otra persona.</p>
-      <Boton className="mt-2 w-full" onClick={onVerificar}><IdCard className="h-4 w-4" /> Verificar con mi DUI</Boton>
+      <p className="mt-1 text-sm text-stone-600">Lo que llenaste ya está guardado. Para aprobarlo solo falta tu DUI (3 fotos, unos 3 minutos).</p>
+      <Boton className="mt-2 w-full" onClick={onVerificar}><IdCard className="h-4 w-4" /> Terminar con mi DUI</Boton>
     </div>
   )
 }
 
-function FotoDui({ etiqueta, ayuda, icono: Icono, valor, onChange, camara }) {
+/**
+ * Una foto del DUI. Después de tomarla se muestra COMPLETA y grande para que la persona
+ * confirme que se lee bien ("Sí, se ve bien" / "Tomar otra"); recién entonces se sube.
+ * La miniatura no recorta la foto (antes parecía mal tomada aunque estaba bien).
+ */
+function FotoDui({ etiqueta, ayuda, icono: Icono, valor, onChange, camara, numero }) {
   const { avisar } = useApp()
   const ref = useRef(null)
+  const [revisar, setRevisar] = useState(null) // { archivo, vista }
   const [subiendo, setSubiendo] = useState(false)
-  const elegir = async (e) => {
+  useBotonAtras(Boolean(revisar), () => setRevisar(null)) // "atrás" cierra la vista de la foto, no todo
+  const elegir = (e) => {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (!f) return
+    if (f) setRevisar({ archivo: f, vista: URL.createObjectURL(f) })
+  }
+  const usar = async () => {
     setSubiendo(true)
-    try { onChange({ ruta: await subirFotoPrivada(f), vista: URL.createObjectURL(f) }) } catch (err) { avisar(err.message, 'error') } finally { setSubiendo(false) }
+    try { onChange({ ruta: await subirFotoPrivada(revisar.archivo), vista: revisar.vista }); setRevisar(null) } catch (err) { avisar(err.message, 'error') } finally { setSubiendo(false) }
   }
   return (
-    <button type="button" onClick={() => ref.current?.click()} disabled={subiendo}
-      className={cx('flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left', valor ? 'border-vecinal-500 bg-vecinal-50' : 'border-dashed border-stone-300 bg-stone-50')}>
-      <input ref={ref} type="file" accept="image/*" capture={camara} className="hidden" onChange={elegir} />
-      {valor ? <img src={valor.vista} alt="" className="h-14 w-20 rounded-lg object-cover" /> : <span className="flex h-14 w-20 items-center justify-center rounded-lg bg-white ring-1 ring-stone-200"><Icono className="h-7 w-7 text-stone-400" /></span>}
-      <span className="flex-1">
-        <span className="block text-sm font-bold text-stone-800">{etiqueta}</span>
-        <span className="block text-xs text-stone-500">{subiendo ? 'Subiendo…' : valor ? 'Lista. Tocá para cambiarla.' : ayuda}</span>
-      </span>
-      {subiendo ? <Loader2 className="h-5 w-5 animate-spin text-stone-400" /> : valor ? <CheckCircle2 className="h-5 w-5 text-vecinal-600" /> : <Camera className="h-5 w-5 text-stone-400" />}
-    </button>
+    <>
+      <button type="button" onClick={() => ref.current?.click()}
+        className={cx('flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left', valor ? 'border-vecinal-500 bg-vecinal-50' : 'border-dashed border-stone-300 bg-white')}>
+        <input ref={ref} type="file" accept="image/*" capture={camara} className="hidden" onChange={elegir} />
+        {valor
+          ? <img src={valor.vista} alt="" className="h-20 w-28 shrink-0 rounded-lg bg-stone-800 object-contain" />
+          : <span className="flex h-20 w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-stone-50 ring-1 ring-stone-200"><Icono className="h-7 w-7 text-stone-400" /><span className="text-xs font-bold text-stone-500">Foto {numero}</span></span>}
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-extrabold text-stone-900">{etiqueta}</span>
+          <span className="block text-sm leading-snug text-stone-600">{valor ? 'Lista ✓ Tocá si la querés cambiar.' : ayuda}</span>
+        </span>
+        {valor ? <CheckCircle2 className="h-6 w-6 shrink-0 text-vecinal-600" /> : <Camera className="h-6 w-6 shrink-0 text-vecinal-700" />}
+      </button>
+      {revisar && (
+        <div className="fixed inset-0 z-[70] flex flex-col bg-stone-950 text-white" role="dialog" aria-modal="true" aria-label={`Revisar ${etiqueta}`}>
+          <p className="px-5 pb-2 pt-[calc(env(safe-area-inset-top)+1rem)] text-center text-lg font-black">{etiqueta}</p>
+          <div className="flex min-h-0 flex-1 items-center justify-center px-3">
+            <img src={revisar.vista} alt="Foto tomada" className="max-h-full max-w-full rounded-xl object-contain" />
+          </div>
+          <div className="space-y-2.5 px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3">
+            <p className="text-center text-base leading-snug text-stone-200">¿Se leen bien los datos? Está bien si se ve un poco de mesa alrededor.</p>
+            <Boton tamano="lg" className="w-full" cargando={subiendo} onClick={usar}><CheckCircle2 className="h-5 w-5" /> Sí, se ve bien</Boton>
+            <button type="button" disabled={subiendo} onClick={() => { setRevisar(null); setTimeout(() => ref.current?.click(), 50) }}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white/10 text-lg font-extrabold"><RotateCcw className="h-5 w-5" /> Tomar otra</button>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 
-export default function VerificarIdentidad({ motivo, referencia = null, onCerrar, onListo }) {
+/** Lo que se le explica ANTES de pedirle nada: qué va a necesitar, para qué y qué pasa con sus datos. */
+function Antes({ paso, onEmpezar, onDespues }) {
+  return (
+    <div className="space-y-4">
+      {paso && <p className="text-sm font-bold uppercase tracking-wide text-vecinal-700">{paso}</p>}
+      <div>
+        <h3 className="text-2xl font-black leading-tight text-stone-900">Confirmá que sos vos</h3>
+        <p className="mt-1 text-base leading-snug text-stone-700">Lo pedimos una sola vez, para que nadie pueda registrar un negocio a nombre de otra persona.</p>
+      </div>
+      <div className="rounded-2xl bg-maiz-50 p-4 ring-1 ring-maiz-200">
+        <p className="text-base font-black text-amber-950">Vas a necesitar</p>
+        <ul className="mt-2 space-y-2 text-base text-amber-950">
+          <li className="flex gap-2.5"><IdCard className="mt-0.5 h-5 w-5 shrink-0" /> Tu DUI en la mano</li>
+          <li className="flex gap-2.5"><Camera className="mt-0.5 h-5 w-5 shrink-0" /> 3 fotos: el frente, el reverso y una tuya sosteniéndolo</li>
+          <li className="flex gap-2.5"><Clock className="mt-0.5 h-5 w-5 shrink-0" /> Unos 3 minutos, en un lugar con buena luz</li>
+        </ul>
+      </div>
+      <div className="rounded-2xl bg-sky-50 p-4 ring-1 ring-sky-200">
+        <p className="text-base font-black text-sky-950">Qué hacemos con tu DUI</p>
+        <ul className="mt-2 space-y-2 text-base leading-snug text-sky-950">
+          <li className="flex gap-2.5"><Eye className="mt-0.5 h-5 w-5 shrink-0" /> Solo lo ve una persona del equipo de Red Vecinal, para comparar tu cara con el DUI.</li>
+          <li className="flex gap-2.5"><Trash2 className="mt-0.5 h-5 w-5 shrink-0" /> Las fotos y el número completo se borran apenas termina la revisión.</li>
+          <li className="flex gap-2.5"><Lock className="mt-0.5 h-5 w-5 shrink-0" /> Solo guardamos el número tapado (por ejemplo 0123••••-5) y que ya te verificamos.</li>
+          <li className="flex gap-2.5"><Ban className="mt-0.5 h-5 w-5 shrink-0" /> No lo ven los vecinos ni otros negocios, y no lo usamos para nada más.</li>
+        </ul>
+      </div>
+      <div className="space-y-2.5 pt-1">
+        <Boton tamano="lg" className="w-full" onClick={onEmpezar}><IdCard className="h-5 w-5" /> Tengo mi DUI, empezar</Boton>
+        <button type="button" onClick={onDespues} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-stone-300 text-lg font-extrabold text-stone-800"><Clock className="h-5 w-5" /> Lo hago más tarde</button>
+        <p className="text-center text-sm leading-snug text-stone-500">Si lo dejás para después, lo que ya llenaste queda guardado. Lo terminás cuando quieras en <b>Mi cuenta</b>.</p>
+      </div>
+    </div>
+  )
+}
+
+export default function VerificarIdentidad({ motivo, referencia = null, onCerrar, onListo, paso = null }) {
   const { perfil, avisar } = useApp()
+  const [empezo, setEmpezo] = useState(false)
   const [nombre, setNombre] = useState(perfil?.nombre ?? '')
   const [dui, setDui] = useState('')
   const [frente, setFrente] = useState(null)
   const [reverso, setReverso] = useState(null)
   const [selfie, setSelfie] = useState(null)
-  const [acepto, setAcepto] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
   const duiCompleto = dui.replace(/\D/g, '').length === 9
   const duiOk = duiValido(dui)
-  const valido = nombre.trim().length >= 3 && duiOk && frente && reverso && selfie && acepto
+  const faltan = [nombre.trim().length < 3 && 'tu nombre', !duiOk && 'el número de DUI', !frente && 'la foto del frente', !reverso && 'la del reverso', !selfie && 'la tuya con el DUI'].filter(Boolean)
+  const valido = faltan.length === 0
 
+  const despues = () => {
+    avisar('Listo, queda pendiente. Lo terminás en Mi cuenta cuando tengas tu DUI.')
+    onCerrar?.()
+  }
   const enviar = async () => {
     setEnviando(true); setError(null)
     try {
+      // Aceptó al tocar "Tengo mi DUI, empezar", después de leer qué hacemos con sus datos
       await rpc('enviar_verificacion', { p_motivo: motivo, p_referencia: referencia, p_nombre: nombre.trim(), p_dui: dui, p_frente: frente.ruta, p_reverso: reverso.ruta, p_selfie: selfie.ruta })
-      avisar('Listo. El coordinador revisará tu DUI.')
+      avisar('¡Gracias! Te avisamos cuando lo revisemos.')
       onListo?.()
     } catch (e) { setError(e.message) } finally { setEnviando(false) }
   }
 
+  if (!empezo) {
+    return (
+      <Hoja abierta onCerrar={despues} titulo="Confirmar que sos vos">
+        <Antes paso={paso} onEmpezar={() => setEmpezo(true)} onDespues={despues} />
+      </Hoja>
+    )
+  }
+
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo="Verificar mi identidad"
-      pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={enviando} onClick={enviar}><ShieldCheck className="h-5 w-5" /> Enviar para verificar</Boton>}>
+    <Hoja abierta onCerrar={despues} titulo="Confirmar que sos vos"
+      pie={(
+        <div className="space-y-2">
+          {!valido && <p className="text-center text-sm text-stone-600">Falta: {faltan.join(', ')}</p>}
+          <Boton tamano="lg" className="w-full" disabled={!valido} cargando={enviando} onClick={enviar}><ShieldCheck className="h-5 w-5" /> Enviar</Boton>
+          <button type="button" onClick={despues} className="w-full py-1 text-center text-base font-bold text-stone-600 underline underline-offset-2">Lo termino más tarde</button>
+        </div>
+      )}>
       <div className="space-y-4">
-        <p className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">Para evitar que alguien se haga pasar por otra persona, pedimos tu DUI. <b>Las fotos solo las ve el coordinador y se borran apenas te aprueba o rechaza.</b></p>
-        <Campo etiqueta="Nombre completo (como aparece en el DUI)"><input className={inputClase} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} autoComplete="name" /></Campo>
+        <Campo etiqueta="Tu nombre completo, como dice el DUI"><input className={cx(inputClase, 'text-lg')} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} autoComplete="name" /></Campo>
         <Campo etiqueta="Número de DUI">
           <input className={cx(inputClase, 'text-lg tracking-wider', duiCompleto && !duiOk && 'border-red-400 focus:border-red-500 focus:ring-red-200')} inputMode="numeric" placeholder="00000000-0"
             value={formatoDui(dui)} onChange={(e) => setDui(e.target.value)} autoComplete="off" />
-          {duiCompleto && !duiOk && <span className="mt-1 block text-xs font-semibold text-red-700">Ese número no es válido. Revisá cada dígito.</span>}
-          {duiOk && <span className="mt-1 block text-xs font-semibold text-vecinal-700">✓ Número válido</span>}
+          {duiCompleto && !duiOk && <span className="mt-1 block text-sm font-semibold text-red-700">Ese número no cuadra. Revisá cada dígito.</span>}
+          {duiOk && <span className="mt-1 block text-sm font-semibold text-vecinal-700">✓ Número correcto</span>}
         </Campo>
-        <div className="space-y-2">
-          <FotoDui etiqueta="Frente del DUI" ayuda="Que se lea tu nombre y tu foto" icono={IdCard} valor={frente} onChange={setFrente} camara="environment" />
-          <FotoDui etiqueta="Reverso del DUI" ayuda="El lado de atrás, completo" icono={IdCard} valor={reverso} onChange={setReverso} camara="environment" />
-          <FotoDui etiqueta="Selfie sosteniendo tu DUI" ayuda="Tu cara y el DUI junto a ella" icono={User} valor={selfie} onChange={setSelfie} camara="user" />
+        <div className="space-y-2.5">
+          <p className="text-base font-bold text-stone-800">Las 3 fotos</p>
+          <p className="-mt-1.5 text-sm leading-snug text-stone-600">Poné el DUI sobre una mesa, con buena luz y sin reflejos. No tiene que salir perfecto: basta con que se lean los datos.</p>
+          <FotoDui numero={1} etiqueta="Frente del DUI" ayuda="El lado de tu foto. Tocá para tomarla." icono={IdCard} valor={frente} onChange={setFrente} camara="environment" />
+          <FotoDui numero={2} etiqueta="Reverso del DUI" ayuda="El lado de atrás. Tocá para tomarla." icono={IdCard} valor={reverso} onChange={setReverso} camara="environment" />
+          <FotoDui numero={3} etiqueta="Vos sosteniendo tu DUI" ayuda="Tu cara y el DUI al lado. Tocá para tomarla." icono={User} valor={selfie} onChange={setSelfie} camara="user" />
         </div>
-        <label className="flex items-start gap-2 text-sm text-stone-700">
-          <input type="checkbox" className="mt-1 h-4 w-4" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} />
-          <span>Acepto que Red Vecinal use mi DUI <b>solo para verificar mi identidad</b>. Se guarda únicamente el número enmascarado (por ejemplo 0123••••-5); el número completo y las fotos se borran al terminar la revisión.</span>
-        </label>
         <ErrorCaja error={error} />
       </div>
     </Hoja>

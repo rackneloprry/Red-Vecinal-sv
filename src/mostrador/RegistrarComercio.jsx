@@ -29,7 +29,8 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   // Borrador con un vecindario que no está cargado: se trae
   useEffect(() => { if (f.colonia_id && !coloniaPorId[f.colonia_id]) cargarColonias([f.colonia_id]) }, [f.colonia_id, coloniaPorId, cargarColonias])
-  const valido = f.nombre.trim().length >= 3 && rubro.principal && f.colonia_id && f.pasaje.trim() && f.telefono.trim().length >= 8
+  const faltan = [f.nombre.trim().length < 3 && 'el nombre', !rubro.principal && 'qué vendés', !f.colonia_id && 'el vecindario', !f.pasaje.trim() && 'la dirección', f.telefono.trim().length < 8 && 'el teléfono'].filter(Boolean)
+  const valido = faltan.length === 0
 
   const guardar = async () => {
     setGuardando(true); setError(null)
@@ -43,7 +44,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
       }).select('id').single())
       await guardarExtras(supabase, taxonomia, nuevo.id, rubro.extras)
       borrador.borrar()
-      avisar('¡Negocio registrado! El coordinador lo revisará pronto.')
+      avisar(identidad.verificada || identidad.pendiente ? '¡Listo! Revisamos tu negocio y te avisamos.' : 'Paso 1 listo: tu negocio quedó guardado.')
       if (identidad.verificada || identidad.pendiente) onListo()
       else setVerificar(nuevo.id)
     } catch (e) { setError(e.message) } finally { setGuardando(false) }
@@ -51,9 +52,15 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
 
   return (
     <Hoja abierta onCerrar={onCerrar} titulo="Registrar mi negocio"
-      pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Store className="h-5 w-5" /> Enviar a revisión</Boton>}>
+      pie={(
+        <div className="space-y-1.5">
+          {!valido && <p className="text-center text-sm text-stone-600">Falta: {faltan.join(', ')}</p>}
+          <Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Store className="h-5 w-5" /> {identidad.verificada || identidad.pendiente ? 'Enviar a revisión' : 'Guardar y seguir'}</Boton>
+        </div>
+      )}>
       <div className="space-y-4">
         <AvisoBorrador estado={borrador} />
+        {!identidad.verificada && !identidad.pendiente && !borrador.restaurado && <ComoFunciona />}
         <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería Doña Toña" /></Campo>
         <SelectorRubro principal={rubro.principal} extras={rubro.extras} texto={rubro.texto} onCambio={setRubro} />
         <Campo etiqueta="Vecindario del negocio">
@@ -72,9 +79,31 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
         <Campo etiqueta="Descripción (opcional)"><textarea className={cx(inputClase, 'min-h-[70px]')} value={f.descripcion} onChange={set('descripcion')} maxLength={300} /></Campo>
         <div><span className="mb-1 block text-sm font-semibold text-stone-700">Logo o foto del negocio (opcional)</span><SubirFoto compacto valor={logo} onChange={setLogo} carpeta="logos" /></div>
         <ErrorCaja error={error} />
-        {!identidad.verificada && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">Al enviar te vamos a pedir tu DUI (número, fotos y una selfie) para confirmar que sos el dueño.</p>}
       </div>
-      {verificar && <VerificarIdentidad motivo="comercio" referencia={verificar} onCerrar={() => { setVerificar(null); onListo() }} onListo={() => { setVerificar(null); onListo() }} />}
+      {verificar && <VerificarIdentidad paso="Paso 2 de 3" motivo="comercio" referencia={verificar} onCerrar={() => { setVerificar(null); onListo() }} onListo={() => { setVerificar(null); onListo() }} />}
     </Hoja>
+  )
+}
+
+/** Los pasos, dichos desde el principio, para que nadie se sorprenda a la mitad. */
+function ComoFunciona() {
+  const pasos = [
+    ['Los datos de tu negocio', 'Nombre, qué vendés y dónde queda. Unos 3 minutos.'],
+    ['Confirmar que sos vos', 'Con tu DUI: 3 fotos. Si no lo tenés a mano, lo podés hacer después.'],
+    ['Lo revisamos y te avisamos', 'Cuando esté aprobado, tu negocio aparece para los vecinos.'],
+  ]
+  return (
+    <div className="rounded-2xl bg-vecinal-50 p-4 ring-1 ring-vecinal-200">
+      <p className="text-base font-black text-vecinal-900">Así funciona</p>
+      <ol className="mt-2 space-y-2.5">
+        {pasos.map(([t, d], i) => (
+          <li key={t} className="flex gap-3">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-vecinal-700 text-sm font-black text-white">{i + 1}</span>
+            <span><span className="block text-base font-bold leading-tight text-stone-900">{t}</span><span className="block text-sm leading-snug text-stone-600">{d}</span></span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-sm text-stone-600">Lo que vas llenando queda guardado en este teléfono, por si te salís.</p>
+    </div>
   )
 }
