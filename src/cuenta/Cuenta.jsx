@@ -152,7 +152,7 @@ function Accesos() {
   const resaltarRepartidor = params.get('registrar') === 'repartidor'
   const mis = useConsulta(async () => {
     const [comercios, rutas, proveedores, anunciantes] = await Promise.all([
-      q(supabase.from('comercios').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
+      q(supabase.from('comercios').select('id, nombre, estado_aprobacion, proveedor_id').eq('owner_id', uid)),
       q(supabase.from('rutas_ambulantes').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
       q(supabase.from('proveedores').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
       q(supabase.from('anunciantes').select('id, marca, estado_aprobacion').eq('owner_id', uid)),
@@ -205,8 +205,11 @@ function Accesos() {
       {comercios.filter((c) => c.estado_aprobacion === 'reclamo_revision').map((c) => <Pendiente key={c.id} texto={`Reclamaste “${c.nombre}”. El coordinador está verificando tus datos.`} />)}
       {['repartidor', 'admin'].includes(perfil?.rol) && perfil?.estado === 'activo' && <Fila to="/repartidor" icono={Bike} titulo="Modo Repartidor" texto="Entregas por pasaje en tiempo real" color="bg-violet-600 text-white" />}
       {perfil?.solicitud_rol === 'repartidor' && <Pendiente texto="Tu solicitud de repartidor está en revisión." />}
-      {rutas.some((r) => r.estado_aprobacion === 'activo') && <Fila to="/ambulante" icono={Route} titulo="Modo Vendedor ambulante" texto="Avisá que vas pasando y recibí solicitudes de parada" color="bg-sky-600 text-white" />}
-      {rutas.filter((r) => r.estado_aprobacion !== 'activo').map((r) => <Pendiente key={r.id} texto={`Vendedor ambulante “${r.nombre}”: ${r.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausada'}.`} />)}
+      {rutas.some((r) => r.estado_aprobacion === 'activo') && (rutas.some((r) => r.estado_aprobacion === 'activo' && !r.proveedor_id)
+        ? <Fila to="/ambulante" icono={Route} titulo="Modo Vendedor ambulante" texto="Avisá que vas pasando y recibí solicitudes de parada" color="bg-sky-600 text-white" />
+        : <Fila to="/ambulante" icono={Route} titulo="Voy pasando · venta a las casas" texto="Avisá a los vecinos que vas pasando por su pasaje" color="bg-amber-600 text-white" />)}
+      {/* La venta a las casas de un proveedor se aprueba con el proveedor: no se repite como pendiente */}
+      {rutas.filter((r) => r.estado_aprobacion !== 'activo' && !r.proveedor_id).map((r) => <Pendiente key={r.id} texto={`Vendedor ambulante “${r.nombre}”: ${r.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausada'}.`} />)}
       {proveedores.some((p) => p.estado_aprobacion === 'activo') && <Fila to="/proveedor" icono={Truck} titulo="Modo Proveedor" texto="Solicitudes de tiendas, demanda de tu zona y ofertas" color="bg-sky-900 text-white" />}
       {proveedores.filter((p) => p.estado_aprobacion !== 'activo').map((p) => <Pendiente key={p.id} texto={`Proveedor “${p.nombre}”: ${p.estado_aprobacion === 'pendiente' ? 'en revisión' : 'pausado'}.`} />)}
       {anunciantes.some((a) => a.estado_aprobacion === 'activo') && <Fila to="/anunciante" icono={Megaphone} titulo="Mis avisos" texto={anunciantesActivos ? 'Publicá avisos para los vecindarios' : 'Avisos en pausa en la Red'} color="bg-fuchsia-700 text-white" />}

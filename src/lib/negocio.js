@@ -185,6 +185,7 @@ export const envioLiquidable = (p) =>
 // ---------------------------------------------------------------------------
 export const CATEGORIAS_PROVEEDOR = {
   bebidas: { nombre: 'Bebidas', emoji: '🥤' },
+  agua: { nombre: 'Agua purificada', emoji: '💧' },
   abarrotes: { nombre: 'Abarrotes', emoji: '🛒' },
   boquitas: { nombre: 'Boquitas y dulces', emoji: '🍬' },
   lacteos: { nombre: 'Lácteos', emoji: '🥛' },

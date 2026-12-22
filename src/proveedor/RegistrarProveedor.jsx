@@ -12,6 +12,7 @@ import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../com
 import AvisoBorrador from '../components/AvisoBorrador.jsx'
 import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 import VerificarIdentidad, { useMiVerificacion } from '../components/VerificarIdentidad.jsx'
+import { PreguntaVentaCasas, casasInicial, casasValido, guardarCasas } from './VentaCasas.jsx'
 
 export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
   const { sesion, perfil, colonias, avisar } = useApp()
@@ -25,13 +26,20 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
   const [cols, setCols] = useBorrador('proveedor', 'cols', inicial?.colonias ?? [], { activo: !editando })
   const [dias, setDias] = useBorrador('proveedor', 'dias', inicial?.dias_visita ?? [], { activo: !editando })
   const [logo, setLogo] = useBorrador('proveedor', 'logo', inicial?.logo_url ?? null, { activo: !editando })
+  // ¿También vende de casa en casa? (agua, gas, pan…) — solo al registrarse; después se cambia en su panel
+  const [casas, setCasas] = useBorrador('proveedor', 'casas', casasInicial(inicial?.categoria ?? 'bebidas'), { activo: !editando })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
   const [verificar, setVerificar] = useState(null)
   const identidad = useMiVerificacion()
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const set = (k) => (e) => {
+    const v = e.target.value
+    setF((x) => ({ ...x, [k]: v }))
+    // Al elegir la categoría, se sugiere qué le vendería a las casas (si no lo cambió)
+    if (k === 'categoria' && !casas.oficio.trim()) setCasas((c) => ({ ...c, oficio: casasInicial(v).oficio }))
+  }
   const alternar = (lista, setLista, v) => setLista(lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v])
-  const valido = f.nombre.trim().length >= 2 && f.telefono.trim().length >= 7 && cols.length > 0
+  const valido = f.nombre.trim().length >= 2 && f.telefono.trim().length >= 7 && cols.length > 0 && (editando || casasValido(casas))
 
   const guardar = async () => {
     setGuardando(true); setError(null)
@@ -46,6 +54,7 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
         avisar('Datos actualizados')
       } else {
         const nuevo = await q(supabase.from('proveedores').insert({ ...datos, owner_id: sesion.user.id }).select('id').single())
+        if (casas.si) await guardarCasas(nuevo.id, casas)
         avisar('Enviado. El coordinador revisará tu registro.')
         borrador.borrar()
         if (!identidad.verificada && !identidad.pendiente) { setVerificar(nuevo.id); return }
@@ -89,6 +98,7 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
           <span className="mb-1 block text-sm font-semibold text-stone-700">Días que pasás por la zona</span>
           <div className="flex gap-1">{DIAS_CORTOS.map((d, i) => <button key={d} type="button" onClick={() => alternar(dias, setDias, i)} className={cx('h-10 flex-1 rounded-lg text-xs font-bold', dias.includes(i) ? 'bg-vecinal-600 text-white' : 'bg-stone-100 text-stone-600')}>{d}</button>)}</div>
         </div>
+        {!editando && <PreguntaVentaCasas valor={casas} onCambio={setCasas} />}
         <div className="grid grid-cols-2 gap-2">
           <Campo etiqueta="Pedido mínimo"><input className={inputClase} value={f.pedido_minimo} onChange={set('pedido_minimo')} maxLength={80} placeholder="Ej. $25 o 5 fardos" /></Campo>
           <Campo etiqueta="Condiciones"><input className={inputClase} value={f.condiciones} onChange={set('condiciones')} maxLength={200} placeholder="Crédito 8 días, entrega gratis" /></Campo>

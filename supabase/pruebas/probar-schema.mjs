@@ -556,3 +556,25 @@ await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, p
 await como(U9, `select aceptar_invitacion($1, 'comercio')`, [comInv.codigo_invitacion])
 const r2 = (await como(U.dueno, `select tipo, total from mis_invitados($1)`, [comInv.id])).rows.find((r) => r.tipo === 'comercio')
 console.log(r2.total === 1 ? '✔' : '✘', 'quien ya tenía su negocio desde antes no cuenta como invitado')
+
+// ── 018 · Proveedor que también vende de casa en casa ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const UA = '00000000-0000-0000-0000-0000000000a9'
+await db.exec(`insert into auth.users(id, email, is_anonymous) values ('${UA}', 'agua@x.sv', false)`)
+const provAgua = (await db.query(`insert into proveedores (owner_id, nombre, telefono, categoria, colonias, dias_visita, estado_aprobacion) values ('${UA}', 'Agua Cristal', '7000-0020', 'agua', '{c10-1,c10-2}', '{1,3,5}', 'pendiente') returning id`)).rows[0]
+console.log('✔ categoría de proveedor "agua" aceptada')
+const rutaAgua = (await como(UA, `select * from ruta_de_proveedor($1, true, 'Garrafones de agua', '07:00', '11:00', '{Pasaje 1,Cancha}')`, [provAgua.id])).rows[0]
+console.log(rutaAgua.estado_aprobacion === 'pendiente' && rutaAgua.nombre === 'Agua Cristal' && rutaAgua.colonias.length === 2 && String(rutaAgua.dias) === '1,3,5' ? '✔' : '✘', 'venta a las casas: toma nombre, vecindarios y días del proveedor; pendiente mientras el proveedor lo esté')
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update proveedores set estado_aprobacion = 'activo' where id = '${provAgua.id}'`)
+console.log((await db.query(`select estado_aprobacion from rutas_ambulantes where proveedor_id = $1`, [provAgua.id])).rows[0].estado_aprobacion === 'activo' ? '✔' : '✘', 'al aprobar al proveedor, su venta a las casas queda aprobada también')
+await como(UA, `select ruta_de_proveedor($1, true, 'Agua y hielo', '06:30', '12:00')`, [provAgua.id])
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const r3 = (await db.query(`select oficio, estado_aprobacion, count(*) over () n from rutas_ambulantes where proveedor_id = $1`, [provAgua.id])).rows[0]
+console.log(r3.oficio === 'Agua y hielo' && r3.estado_aprobacion === 'activo' && +r3.n === 1 ? '✔' : '✘', 'cambiar horas o lo que vende no duplica ni pierde la aprobación')
+await falla('otra persona no activa la venta a las casas de un proveedor ajeno', U.dueno, `select ruta_de_proveedor($1, true, 'Agua', '07:00', '09:00')`, [provAgua.id])
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update proveedores set estado_aprobacion = 'pausado' where id = '${provAgua.id}'`)
+console.log((await db.query(`select estado_aprobacion from rutas_ambulantes where proveedor_id = $1`, [provAgua.id])).rows[0].estado_aprobacion === 'pausado' ? '✔' : '✘', 'si se pausa el proveedor, se pausa su venta a las casas')
+await como(UA, `select ruta_de_proveedor($1, false)`, [provAgua.id])
+console.log((await db.query(`select count(*)::int n from rutas_ambulantes where proveedor_id = $1`, [provAgua.id])).rows[0].n === 0 ? '✔' : '✘', 'el proveedor puede quitar su venta a las casas')

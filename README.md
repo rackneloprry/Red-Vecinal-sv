@@ -88,6 +88,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `015_nombre_al_conectar.sql`: quien empezó sin cuenta y después entró con Google ya no queda “Sin nombre”; en el panel, si falta, se muestra el nombre del DUI (sin copiarlo al perfil).
   - `016_invitaciones.sql`: los negocios invitan a clientes, proveedores y repartidores con su enlace (`comercios.codigo_invitacion`); quién llegó queda en `invitaciones_aceptadas` y el cliente invitado tiene el negocio en sus favoritos.
   - `017_invitar_negocios.sql`: invitar a otros a registrar su negocio (cuenta cuando lo registran), cada negocio recibe el crédito de su propio enlace y se separan los nuevos de quienes ya usaban la app.
+  - `018_proveedor_vende_a_casas.sql`: proveedores que además venden de casa en casa (agua, gas, pan…). Se activa con una pregunta en su registro o desde su panel, reusa sus datos, no pide aval y se aprueba junto con el proveedor. Nueva categoría “Agua purificada”.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

@@ -12,6 +12,7 @@ import { usd, haceCuanto, DIAS_CORTOS, direccionTexto } from '../lib/formato.js'
 import { CATEGORIAS_PROVEEDOR, ESTADO_SOLICITUD_PROVEEDOR, diasTexto } from '../lib/negocio.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Hoja, Campo, Interruptor, Confirmar, inputClase, cx } from '../components/ui.jsx'
 import RegistrarProveedor from './RegistrarProveedor.jsx'
+import { TarjetaVentaCasas } from './VentaCasas.jsx'
 
 function Solicitudes({ proveedor }) {
   const { coloniaPorId, avisar } = useApp()
@@ -223,7 +224,7 @@ export default function ProveedorApp() {
             texto={mios.data?.length ? (mios.data[0].estado_aprobacion === 'pausado' ? 'Tu perfil está pausado. Contactá al coordinador.' : 'Cuando el coordinador lo apruebe, esta pantalla se activa sola.') : 'Registrate desde Mi cuenta → “Vendo al por mayor a tiendas”.'} />
         ) : (
           <>
-            {vista === 'solicitudes' && <Solicitudes proveedor={proveedor} />}
+            {vista === 'solicitudes' && <><TarjetaVentaCasas proveedor={proveedor} /><Solicitudes proveedor={proveedor} /></>}
             {vista === 'demanda' && <Demanda onOfertar={(o) => setOferta(o)} />}
             {vista === 'ofertas' && <Ofertas proveedor={proveedor} onEditar={(o) => setOferta(o)} />}
             {vista === 'perfil' && <Perfil proveedor={proveedor} onEditar={() => setEditar(true)} />}
