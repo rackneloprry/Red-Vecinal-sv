@@ -65,8 +65,8 @@ insert into public.distritos (id, nombre, municipio, departamento, lat, lng)
 values ('sv062412', 'San Marcos', 'San Salvador Sur', 'San Salvador', 13.662620, -89.205380)
 on conflict (id) do nothing;
 update public.colonias set distrito_id = 'sv062412', servicio = true, fuente = 'red', tipo = 'colonia',
-  lat = coalesce(lat, case id when 'c10-1' then 13.659500 when 'c10-2' then 13.657500 when 'cenizal' then 13.662000 when 'urb10' then 13.656000 end),
-  lng = coalesce(lng, case id when 'c10-1' then -89.182900 when 'c10-2' then -89.183200 when 'cenizal' then -89.185000 when 'urb10' then -89.181200 end)
+  lat = coalesce(lat, case id when 'c10-1' then 13.654200 when 'c10-2' then 13.652200 when 'cenizal' then 13.656700 when 'urb10' then 13.650700 end),
+  lng = coalesce(lng, case id when 'c10-1' then -89.168000 when 'c10-2' then -89.168300 when 'cenizal' then -89.170100 when 'urb10' then -89.166300 end)
  where id in ('c10-1','c10-2','cenizal','urb10');
 
 -- Distancia aproximada en metros (suficiente para colonias)

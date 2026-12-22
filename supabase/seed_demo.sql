@@ -29,7 +29,7 @@ begin
     acepta_efectivo, acepta_transferencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Tortillería y Molino Doña Rosita', 'Tortillas a mano y masa del molino de nixtamal, mañana y tarde.', '7101-0001',
     'c10-1', 'Calle Principal', '12', 'comida', 'tortilleria-molino', 'activo', 'abierto', '5am-11am y 3pm-7pm', 5, 1,
-    true, true, true, false, true, false, 13.6595, -89.1829) returning id into c;
+    true, true, true, false, true, false, 13.6542, -89.168) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, stock, orden, es_demo) values
     (c, 'Tortillas (10 por $0.50)', 0.50, 'producto', 120, 1, true),
     (c, 'Tortillas grandes (5 por $0.50)', 0.50, 'producto', 60, 2, true),
@@ -43,7 +43,7 @@ begin
     envio_gratis_minimo, envio_gratis_solo_local, acepta_efectivo, acepta_transferencia, datos_transferencia, acepta_fiado, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Tienda y Variedades La Bendición', 'Abarrotes, bebidas, agua purificada y recargas. Fiamos a clientes de confianza.', '7101-0002',
     'c10-1', 'Pasaje 3 (Calle Principal)', '7', 'comida', 'tienda', 'activo', 'abierto', '6am-9pm', 5, 1, true, true, true,
-    4.00, true, true, true, 'Banco Agrícola · cuenta DEMO 000-000000-0', true, true, false, 13.6599, -89.1835) returning id into c;
+    4.00, true, true, true, 'Banco Agrícola · cuenta DEMO 000-000000-0', true, true, false, 13.6546, -89.1686) returning id into c;
   insert into public.comercio_subcategorias (comercio_id, subcategoria_id)
     select c, id from public.subcategorias where slug in ('agua-purificada','recargas-pagos');
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, stock, orden, es_demo) values
@@ -58,7 +58,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, preventa_horario, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Panadería El Buen Aroma', 'Pan francés y pan dulce de horno de leña. Apartalo antes de que salga.', '7101-0003',
-    'c10-1', 'Calle B Oriente', '4', 'comida', 'pan-de-la-tarde', 'activo', 'preventa', 'Sale a las 4:00 p.m.', '3pm-8pm', 0, true, true, true, true, false, 13.6588, -89.1838) returning id into c;
+    'c10-1', 'Calle B Oriente', '4', 'comida', 'pan-de-la-tarde', 'activo', 'preventa', 'Sale a las 4:00 p.m.', '3pm-8pm', 0, true, true, true, true, false, 13.6535, -89.1689) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, stock, orden, es_demo) values
     (c, 'Pan francés (4 por $0.50)', 0.50, 'producto', 150, 1, true),
     (c, 'Semita alta', 1.00, 'producto', 20, 2, true),
@@ -70,7 +70,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, acepta_transferencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Librería e Impresiones El Estudiante', 'Útiles escolares, impresiones, anillados y trámites en línea.', '7101-0004',
-    'c10-1', 'Pasaje 1 (Calle Principal)', '3', 'servicios', 'libreria-escolar', 'activo', 'abierto', '7am-6pm', 5, true, true, true, true, true, false, 13.6597, -89.1825) returning id into c;
+    'c10-1', 'Pasaje 1 (Calle Principal)', '3', 'servicios', 'libreria-escolar', 'activo', 'abierto', '7am-6pm', 5, true, true, true, true, true, false, 13.6544, -89.1676) returning id into c;
   insert into public.comercio_subcategorias (comercio_id, subcategoria_id)
     select c, id from public.subcategorias where slug in ('impresiones','tramites-digitales');
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, stock, orden, es_demo) values
@@ -84,7 +84,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, agenda_activa, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Barbería Estilo Urbano', 'Cortes clásicos, fade y barba. Reservá tu turno.', '7101-0005',
-    'c10-1', 'Pasaje 2 (Calle B Oriente)', '9', 'servicios', 'barberia', 'activo', 'abierto', '9am-7pm', 0, false, true, true, true, true, false, 13.6585, -89.1842) returning id into c;
+    'c10-1', 'Pasaje 2 (Calle B Oriente)', '9', 'servicios', 'barberia', 'activo', 'abierto', '9am-7pm', 0, false, true, true, true, true, false, 13.6532, -89.1693) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, duracion_min, orden, es_demo) values
     (c, 'Corte de cabello', 3.00, 'servicio', 30, 1, true),
     (c, 'Corte y barba', 4.50, 'servicio', 45, 2, true),
@@ -98,7 +98,7 @@ begin
     estado_aprobacion, estado_tienda, horario, acepta_domicilio, acepta_retiro, acepta_efectivo, dias_laborales, tarifa_referencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Don Roberto — Albañilería y Remodelaciones', 'Pisos, repellos, muros, baños y techos. 20 años de experiencia.', '7101-0006', '7101-0006',
     'c10-1', 'Pasaje 5 (Calle Principal)', '15', 'servicios', 'albanileria', 'activo', 'abierto', '7am-4pm', false, true, true,
-    '{1,2,3,4,5,6}', '$25 / día', true, false, 13.6601, -89.1822) returning id into c;
+    '{1,2,3,4,5,6}', '$25 / día', true, false, 13.6548, -89.1673) returning id into c;
   insert into public.agenda_oficios (comercio_id, fecha, estado, nota_privada, es_demo) values
     (c, hoy + 1, 'ocupado', 'Repello donde Doña Ana, Pasaje 4', true),
     (c, hoy + 2, 'ocupado', 'Repello donde Doña Ana (2º día)', true),
@@ -108,7 +108,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Ropa Americana La Esquina', 'Paca seleccionada, ropa de niño y calzado usado en buen estado.', '7101-0007',
-    'c10-1', 'Calle Principal', '28', 'servicios', 'ropa-americana', 'activo', 'abierto', '8am-6pm', 0, true, true, true, true, false, 13.6592, -89.1832) returning id into c;
+    'c10-1', 'Calle Principal', '28', 'servicios', 'ropa-americana', 'activo', 'abierto', '8am-6pm', 0, true, true, true, true, false, 13.6539, -89.1683) returning id into c;
   insert into public.comercio_subcategorias (comercio_id, subcategoria_id) select c, id from public.subcategorias where slug = 'calzado';
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, stock, orden, es_demo) values
     (c, 'Camisa americana de adulto', 2.00, 'producto', 40, 1, true),
@@ -124,7 +124,7 @@ begin
     acepta_efectivo, acepta_transferencia, acepta_fiado, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Pupusería El Túnel', 'Pupusas de maíz y arroz en comal de barro. A la entrada del túnel.', '7102-0008',
     'c10-2', 'Túnel / Entrada Calle Principal', '', 'comida', 'pupuseria', 'activo', 'abierto', '4pm-10pm', 10, 3, 'fila',
-    true, true, true, true, true, false, true, false, 13.6578, -89.1836) returning id into c;
+    true, true, true, true, true, false, true, false, 13.6525, -89.1687) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, descripcion, precio, tipo, es_combo, incluye_envio_gratis, orden, es_demo) values
     (c, 'Pupusa revuelta', null, 0.60, 'producto', false, false, 1, true),
     (c, 'Pupusa de queso con loroco', null, 0.75, 'producto', false, false, 2, true),
@@ -137,7 +137,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, min_por_pedido, acepta_domicilio, acepta_retiro, acepta_efectivo, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Comedor Casero Doña Marta', 'Almuerzos de lunes a sábado y tamales por encargo para el fin de semana.', '7102-0009',
-    'c10-2', 'Calle C', '21', 'comida', 'comida-casera', 'activo', 'abierto', '11am-2pm', 15, 3, true, true, true, true, false, 13.6572, -89.1828) returning id into c;
+    'c10-2', 'Calle C', '21', 'comida', 'comida-casera', 'activo', 'abierto', '11am-2pm', 15, 3, true, true, true, true, false, 13.6519, -89.1679) returning id into c;
   insert into public.comercio_subcategorias (comercio_id, subcategoria_id) select c, id from public.subcategorias where slug = 'tamales';
   insert into public.productos_servicios (comercio_id, nombre, descripcion, precio, tipo, stock, orden, es_demo) values
     (c, 'Almuerzo de pollo guisado', 'Arroz, ensalada, tortillas y fresco', 3.00, 'producto', 25, 1, true),
@@ -150,7 +150,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, acepta_fiado, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Tienda Mi Esquina 2ª Etapa', 'Abarrotes, frutas y verduras frescas. Libreta de fiado.', '7102-0010',
-    'c10-2', 'Zona Redondel', '2', 'comida', 'tienda', 'activo', 'abierto', '6am-9pm', 5, true, true, true, true, true, false, 13.6569, -89.1840) returning id into c;
+    'c10-2', 'Zona Redondel', '2', 'comida', 'tienda', 'activo', 'abierto', '6am-9pm', 5, true, true, true, true, true, false, 13.6516, -89.1691) returning id into c;
   insert into public.comercio_subcategorias (comercio_id, subcategoria_id) select c, id from public.subcategorias where slug = 'frutas-verduras';
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, stock, orden, es_demo) values
     (c, 'Tomate (libra)', 0.60, 'producto', 30, 1, true),
@@ -164,7 +164,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, agenda_activa, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Uñas y Pestañas Glamour', 'Acrílicas, gel, pedicure, pestañas y cejas. También voy a tu casa.', '7102-0011',
-    'c10-2', 'Calle C', '33', 'servicios', 'unas', 'activo', 'abierto', '10am-7pm', 0, false, true, true, true, true, false, 13.6574, -89.1825) returning id into c;
+    'c10-2', 'Calle C', '33', 'servicios', 'unas', 'activo', 'abierto', '10am-7pm', 0, false, true, true, true, true, false, 13.6521, -89.1676) returning id into c;
   insert into public.comercio_subcategorias (comercio_id, subcategoria_id) select c, id from public.subcategorias where slug = 'pestanas-cejas';
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, duracion_min, orden, es_demo) values
     (c, 'Manicure', 5.00, 'servicio', 45, 1, true),
@@ -179,7 +179,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, acepta_transferencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Pasteles Dulce Detalle', 'Pasteles de cumpleaños, tres leches y cupcakes. Pedilos con 24 a 48 horas.', '7102-0012',
-    'c10-2', 'Avenida Central', '8', 'comida', 'reposteria', 'activo', 'abierto', '8am-6pm', 0, true, true, true, true, true, false, 13.6576, -89.1832) returning id into c;
+    'c10-2', 'Avenida Central', '8', 'comida', 'reposteria', 'activo', 'abierto', '8am-6pm', 0, true, true, true, true, true, false, 13.6523, -89.1683) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, descripcion, precio, tipo, orden, es_demo) values
     (c, 'Pastel tres leches (20 porciones)', 'Encargo con 24 h', 18.00, 'producto', 1, true),
     (c, 'Pastel de chocolate decorado (15 porciones)', 'Encargo con 48 h', 20.00, 'producto', 2, true),
@@ -191,7 +191,7 @@ begin
     estado_aprobacion, estado_tienda, horario, acepta_domicilio, acepta_retiro, acepta_efectivo, dias_laborales, tarifa_referencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Fontanería y Electricidad Don Carlos', 'Fugas, instalación de lavamanos, tomas eléctricas, breakers y lámparas.', '7102-0013', '7102-0013',
     'c10-2', 'Avenida Central', '19', 'servicios', 'fontaneria', 'activo', 'abierto', '7am-5pm', false, true, true,
-    '{1,2,3,4,5,6}', null, true, false, 13.6580, -89.1826) returning id into c;
+    '{1,2,3,4,5,6}', null, true, false, 13.6527, -89.1677) returning id into c;
   insert into public.comercio_subcategorias (comercio_id, subcategoria_id) select c, id from public.subcategorias where slug = 'electricidad';
   insert into public.agenda_oficios (comercio_id, fecha, estado, nota_privada, es_demo) values
     (c, hoy + 2, 'ocupado', 'Instalación eléctrica, Urb. 10 de Octubre', true),
@@ -204,7 +204,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, agenda_activa, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Carwash Express El Cenizal', 'Lavado de carros y motos, aspirado y encerado.', '7103-0014',
-    'cenizal', 'Avenida Cenizal', '40', 'servicios', 'carwash-local', 'activo', 'abierto', '7am-5pm', 0, false, true, true, true, true, false, 13.6620, -89.1850) returning id into c;
+    'cenizal', 'Avenida Cenizal', '40', 'servicios', 'carwash-local', 'activo', 'abierto', '7am-5pm', 0, false, true, true, true, true, false, 13.6567, -89.1701) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, duracion_min, orden, es_demo) values
     (c, 'Lavado sencillo de carro', 5.00, 'servicio', 30, 1, true),
     (c, 'Lavado completo con aspirado', 8.00, 'servicio', 60, 2, true),
@@ -217,7 +217,7 @@ begin
     estado_aprobacion, estado_tienda, horario, acepta_domicilio, acepta_retiro, acepta_efectivo, dias_laborales, tarifa_referencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Alquiler de Sillas y Toldos San Marcos', 'Sillas plásticas, mesas, manteles y toldos para fiestas. Llevamos y armamos.', '7103-0015', '7103-0015',
     'cenizal', 'Pasaje 2 (Av. Cenizal)', '6', 'servicios', 'alquiler-mobiliario', 'activo', 'abierto', '8am-6pm', false, true, true,
-    '{0,1,2,3,4,5,6}', 'Silla $0.50 · Toldo desde $25', true, false, 13.6625, -89.1846) returning id into c;
+    '{0,1,2,3,4,5,6}', 'Silla $0.50 · Toldo desde $25', true, false, 13.6572, -89.1697) returning id into c;
   insert into public.agenda_oficios (comercio_id, fecha, estado, nota_privada, es_demo)
   select c, d::date, 'ocupado', 'Fiesta (50 sillas + toldo)', true
     from generate_series(hoy, hoy + 13, interval '1 day') d where extract(dow from d) in (0, 6);
@@ -227,7 +227,7 @@ begin
     estado_aprobacion, estado_tienda, horario, acepta_domicilio, acepta_retiro, acepta_efectivo, dias_laborales, tarifa_referencia, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Fletes en Pick-Up El Rápido', 'Mudanzas, acarreos de materiales y muebles dentro y fuera de San Marcos.', '7103-0016', '7103-0016',
     'cenizal', 'Avenida Cenizal', '55', 'servicios', 'fletes-mudanzas', 'activo', 'abierto', '6am-6pm', false, true, true,
-    '{1,2,3,4,5,6}', 'Desde $5 local', true, false, 13.6618, -89.1855) returning id into c;
+    '{1,2,3,4,5,6}', 'Desde $5 local', true, false, 13.6565, -89.1706) returning id into c;
   insert into public.agenda_oficios (comercio_id, fecha, estado, nota_privada, es_demo) values
     (c, hoy, 'ocupado', 'Mudanza a Soyapango', true),
     (c, hoy + 3, 'ocupado', 'Acarreo de bloques', true),
@@ -237,7 +237,7 @@ begin
   insert into public.comercios (owner_id, nombre, descripcion, telefono, colonia_id, pasaje, casa, categoria, subcategoria,
     estado_aprobacion, estado_tienda, horario, tiempo_base_min, acepta_domicilio, acepta_retiro, acepta_efectivo, agenda_activa, es_demo, requiere_verificacion, lat, lng)
   values (dueno, 'Estética Canina Patitas', 'Baño, corte y corte de uñas para perros y gatos.', '7104-0017',
-    'urb10', 'Calle principal de la urbanización', '11', 'servicios', 'bano-corte', 'activo', 'abierto', '8am-5pm', 0, false, true, true, true, true, false, 13.6560, -89.1812) returning id into c;
+    'urb10', 'Calle principal de la urbanización', '11', 'servicios', 'bano-corte', 'activo', 'abierto', '8am-5pm', 0, false, true, true, true, true, false, 13.6507, -89.1663) returning id into c;
   insert into public.productos_servicios (comercio_id, nombre, precio, tipo, duracion_min, orden, es_demo) values
     (c, 'Baño de perro pequeño', 6.00, 'servicio', 45, 1, true),
     (c, 'Baño y corte de perro mediano', 10.00, 'servicio', 75, 2, true),

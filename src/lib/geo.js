@@ -10,7 +10,7 @@ import { normalizar } from './formato.js'
 
 // Centro de San Marcos (San Salvador) y recuadro de búsqueda.
 // Deja fuera Soyapango, que también tiene una "Col. 10 de Octubre".
-export const CENTRO_ZONA = { lat: 13.6589, lng: -89.1831 }
+export const CENTRO_ZONA = { lat: 13.6535, lng: -89.1682 } // 10 de Octubre, San Marcos
 const CAJA = { oeste: -89.225, norte: 13.695, este: -89.150, sur: 13.620 }
 
 export const dentroDeZona = (lat, lng) => lat <= CAJA.norte && lat >= CAJA.sur && lng >= CAJA.oeste && lng <= CAJA.este

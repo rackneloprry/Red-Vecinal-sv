@@ -454,8 +454,10 @@ const pais = (await db.query(`select (select count(*)::int from distritos) d, (s
 console.log(pais.d === 262 && pais.m === 44 && pais.dep === 14 && pais.c > 5000 && pais.s === 4 && pais.sinb === 0 ? '✔' : '✘', 'país cargado (2 veces):', JSON.stringify(pais))
 const b1 = (await db.query(`select id, servicio from buscar_colonias('10 de octubre')`)).rows
 console.log(b1.length >= 2 && b1[0].servicio && b1[1].servicio ? '✔' : '✘', 'buscar "10 de octubre": primero las de la Red', b1.length, 'resultados')
-const b2 = (await db.query(`select nombre, distrito from buscar_colonias('cima san marcos', 13.6589, -89.1831)`)).rows
-console.log(b2.length > 0 && b2.every((r) => r.distrito === 'San Marcos') ? '✔' : '✘', 'buscar "cima san marcos": solo de San Marcos (' + b2.length + ')')
+const b2 = (await db.query(`select nombre, distrito from buscar_colonias('jardines san marcos', 13.6535, -89.1682)`)).rows
+console.log(b2.length > 0 && b2.every((r) => r.distrito === 'San Marcos') ? '✔' : '✘', 'buscar "jardines san marcos": solo de San Marcos (' + b2.length + ')')
+const osm10 = (await db.query(`select d.nombre from colonias c join distritos d on d.id = c.distrito_id where c.id = 'osm-n3783885457'`)).rows[0]?.nombre
+console.log(osm10 === 'San Marcos' ? '✔' : '✘', 'límites oficiales: "Colonia 10 de Octubre" del mapa queda en San Marcos (' + osm10 + ')')
 const b3 = (await db.query(`select count(*)::int n from buscar_colonias('soyapango')`)).rows[0].n
 console.log(b3 > 0 ? '✔' : '✘', 'buscar por distrito "soyapango":', b3)
 const cerca = (await db.query(`select id, metros from colonias_cerca(13.6589, -89.1831, 5)`)).rows
@@ -464,7 +466,7 @@ const dc = (await db.query(`select nombre from distritos_cerca(13.70, -89.15, 3)
 console.log(dc.includes('Soyapango') ? '✔' : '✘', 'distritos cerca de Soyapango:', dc.join(', '))
 const deD = (await db.query(`select count(*)::int n from colonias_de_distrito('sv062412')`)).rows[0].n
 console.log(deD > 4 ? '✔' : '✘', 'colonias del distrito San Marcos:', deD)
-const cercanaOsm = (await db.query(`select id from colonias where fuente='osm' order by metros_entre(lat,lng,13.6595,-89.1829) limit 1`)).rows[0].id
+const cercanaOsm = (await db.query(`select id from colonias where fuente='osm' order by metros_entre(lat,lng,13.6542,-89.1680) limit 1`)).rows[0].id
 const lejana = (await db.query(`select id from buscar_colonias('santa ana') where distrito = 'Santa Ana' limit 1`)).rows[0].id
 const an = (await db.query(`select anillo_entre($1,'c10-1') a, anillo_entre($2,'c10-1') b, metros_entre_colonias($2,'c10-1') m, anillo_entre('cenizal','c10-1') r`, [cercanaOsm, lejana])).rows[0]
 console.log(an.a === 'local' && an.b === 'inter' && +an.m > 5000 && an.r === 'inter' ? '✔' : '✘', 'envío por distancia: vecina a <1.5 km = local; Santa Ana = otra colonia; las 4 originales sin cambio')
