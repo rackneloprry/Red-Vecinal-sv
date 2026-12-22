@@ -34,6 +34,7 @@ const AVISAN = {
   solicitar_cambio_pedido: (a) => ['cambio', a?.p_pedido],
   responder_solicitud_pedido: (a) => ['cambio', a?.p_pedido],
   modificar_pedido: (a) => ['cambio', a?.p_pedido],
+  cancelar_pedido_tarde: (a) => ['pedido', a?.p_pedido],
 }
 
 /** Llama una función RPC. */

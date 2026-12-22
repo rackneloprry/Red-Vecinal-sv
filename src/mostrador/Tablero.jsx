@@ -14,6 +14,7 @@ import { HojaMotivo, MOTIVOS_COMERCIO, MOTIVOS_REGRESAR } from '../components/Mo
 import EditarPedidoComercio from './EditarPedidoComercio.jsx'
 import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
 import { useSearchParams } from 'react-router-dom'
+import { MultasPorCobrar, HistorialVecino } from './Cancelaciones.jsx'
 import ChatPedido, { BotonChat, useChatsSinLeer } from '../components/ChatPedido.jsx'
 
 function textoVoz(p, items) {
@@ -104,6 +105,7 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
           </div>
         </div>
       )}
+      {p.estado === 'recibido' && <HistorialVecino pedidoId={p.id} />}
       {p.propuesta_comercio && (
         <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-900 ring-1 ring-sky-200">
           <Clock className="mt-px h-3.5 w-3.5 shrink-0" />Esperando que el vecino acepte: {p.propuesta_comercio.detalle}. Mientras tanto el pedido sigue igual.
@@ -261,6 +263,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar }) {
     <div className="space-y-3">
       <ControlesEnVivo comercio={comercio} onActualizar={onActualizar} />
       <AvisoActivarAvisos para="comercio" />
+      <MultasPorCobrar comercio={comercio} />
       <p className="text-center text-xs text-stone-500">ETA que ven los vecinos ahora: <b>~{comercio.tiempo_base_min + Math.ceil(comercio.pedidos_activos * comercio.min_por_pedido) + ({ fila: 10, lleno: 20 }[comercio.nivel_fila] ?? 0)} min</b> para retirar · {comercio.pedidos_activos} en cola</p>
       <div className="grid grid-cols-4 gap-1 rounded-2xl bg-stone-200 p-1">
         {PESTANAS.map((t) => {

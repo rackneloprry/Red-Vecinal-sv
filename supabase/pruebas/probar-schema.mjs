@@ -856,3 +856,73 @@ const m1 = (await como(U.dueno, `select rol from enviar_mensaje_pedido($1, 'hola
 const m2 = (await como(U.dueno, `select rol from enviar_mensaje_pedido($1, 'hola como negocio', null, null, 'comercio')`, [ps.id])).rows[0].rol
 console.log(m1 === 'cliente' && m2 === 'comercio' ? '✔' : '✘', `la misma cuenta escribe como vecino o como negocio (${m1}, ${m2})`)
 await falla('no se puede escribir como un rol que no tenés', U.cli, `select enviar_mensaje_pedido($1, 'x', null, null, 'repartidor')`, [ps.id])
+
+// ── 028 · Multas por cancelar tarde ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update productos_servicios set stock = 50 where comercio_id = '${com}'; update penalizaciones set estado = 'perdonada'`)
+const subComM = (await db.query(`select subcategoria from comercios where id = $1`, [com])).rows[0].subcategoria
+console.log('  (rubro del negocio de prueba:', subComM, '→ se prepara por defecto:', (await db.query(`select prepara_por_defecto($1) x`, [subComM])).rows[0].x, ')')
+// Pedido con un producto "de estante" y otro que se prepara
+await db.exec(`update productos_servicios set requiere_preparacion = false where id = '${p1}'; update productos_servicios set requiere_preparacion = true where id = '${p2}'`)
+const pmM = (await pedir(U.cli, { items: [{ producto_id: p1, cantidad: 1 }, { producto_id: p2, cantidad: 1 }], paga_con: 10 })).rows[0]
+const c0M = (await como(U.cli, `select * from costo_cancelar_pedido($1)`, [pmM.id])).rows[0]
+console.log(Number(c0M.monto) === 0 ? '✔' : '✘', 'recibido: cancelar no cuesta nada')
+await falla('cancelar tarde algo que no empezó', U.cli, `select cancelar_pedido_tarde($1, 'ya no', 0)`, [pmM.id])
+await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pmM.id])
+const c1M = (await como(U.cli, `select * from costo_cancelar_pedido($1)`, [pmM.id])).rows[0]
+console.log(Number(c1M.base) === 4 && c1M.porcentaje === 20 && Number(c1M.monto) === 0.8 ? '✔' : '✘', `en preparación: 20 % solo de lo que se prepara ($${c1M.monto} de $${c1M.base}) — ${c1M.detalle}`)
+await falla('el vecino confirma con un monto viejo', U.cli, `select cancelar_pedido_tarde($1, 'ya no lo quiero', 0.5)`, [pmM.id])
+await falla('cancelar tarde sin motivo', U.cli, `select cancelar_pedido_tarde($1, '', 0.8)`, [pmM.id])
+await falla('otro cancela el pedido ajeno', U.otro, `select cancelar_pedido_tarde($1, 'ya no lo quiero', 0.8)`, [pmM.id])
+await como(U.cli, `select cancelar_pedido_tarde($1, 'Ya no lo voy a ocupar', 0.8)`, [pmM.id])
+const mulM = (await como(U.cli, `select monto, estado from penalizaciones where pedido_id = $1`, [pmM.id])).rows[0]
+console.log(mulM && Number(mulM.monto) === 0.8 && mulM.estado === 'pendiente' ? '✔' : '✘', 'queda una multa pendiente de $0.80 con ese negocio')
+await falla('con multa pendiente no puede volver a pedirle', U.cli, `select crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P2', casa: '1', metodo_pago: 'efectivo', items: [{ producto_id: p1, cantidad: 1 }] })])
+const histM = (await como(U.dueno, `select * from historial_cancelaciones($1)`, [pmM.id])).rows[0]
+console.log(histM.tardias >= 1 && histM.multas_pendientes === 1 ? '✔' : '✘', `el negocio ve su historial: ${histM.tardias} cancelación(es) tardía(s), ${histM.multas_pendientes} multa pendiente`)
+await falla('otro marca la multa como pagada', U.otro, `select resolver_penalizacion((select id from penalizaciones where pedido_id = $1), 'pagada')`, [pmM.id])
+await como(U.dueno, `select resolver_penalizacion((select id from penalizaciones where pedido_id = $1), 'pagada')`, [pmM.id])
+await pedir(U.cli, { items: [{ producto_id: p1, cantidad: 1 }], paga_con: 10 })
+console.log('✔ pagada la multa, puede volver a pedir')
+// En camino: % de en camino + envío; solo estante => solo envío
+await db.exec(`reset role; update comercios set politica_cancelacion = null where id = '${com}'`)
+const pe2M = (await pedir(U.cli, { items: [{ producto_id: p1, cantidad: 2 }], paga_con: 10 })).rows[0]
+await db.exec(`reset role; update pedidos set estado = 'en_camino' where id = '${pe2M.id}'`)
+const c2M = (await como(U.cli, `select * from costo_cancelar_pedido($1)`, [pe2M.id])).rows[0]
+console.log(Number(c2M.base) === 0 && Number(c2M.monto) === Number(c2M.envio) && Number(c2M.envio) > 0 ? '✔' : '✘', `en camino con productos de estante: solo el envío ($${c2M.monto}) — ${c2M.detalle}`)
+// Política del negocio con topes
+await falla('el negocio no pasa el tope de 25 %', U.dueno, `select guardar_politica_cancelacion($1, '{"preparando":30,"en_camino":40,"turno_24h":30,"turno_mismo_dia":50}')`, [com])
+await falla('un empleado o extraño no cambia la política', U.otro, `select guardar_politica_cancelacion($1, '{"preparando":10,"en_camino":20,"turno_24h":10,"turno_mismo_dia":20}')`, [com])
+await como(U.dueno, `select guardar_politica_cancelacion($1, '{"preparando":10,"en_camino":20,"turno_24h":10,"turno_mismo_dia":20}')`, [com])
+console.log((await como(U.cli, `select * from politica_cancelacion($1)`, [com])).rows[0].preparando === 10 ? '✔' : '✘', 'el negocio baja su política (10 %)')
+// Fiado: la multa va a la libreta y no bloquea
+await db.exec(`reset role; update cuentas_fiado set estado = 'activo', limite_credito = 100, saldo_actual = 0 where comercio_id = '${com}' and cliente_id = '${U.rep}'; insert into cuentas_fiado (comercio_id, cliente_id, cliente_nombre, limite_credito, saldo_actual, estado) values ('${com}', '${U.rep}', 'Vecino fiado', 100, 0, 'activo') on conflict do nothing`)
+const cuentaFM = (await db.query(`select id, saldo_actual from cuentas_fiado where comercio_id = $1 and cliente_id = $2`, [com, U.rep])).rows[0]
+if (cuentaFM) {
+  const clienteFM = (await db.query(`select cliente_id from cuentas_fiado where id = $1`, [cuentaFM.id])).rows[0].cliente_id
+  await db.exec(`reset role; update cuentas_fiado set limite_credito = 100 where id = '${cuentaFM.id}'`)
+  const pfM = (await como(clienteFM, `select * from crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P4', casa: '9', metodo_pago: 'fiado', items: [{ producto_id: p2, cantidad: 1 }] })])).rows[0]
+  const antesFM = Number((await db.query(`select saldo_actual from cuentas_fiado where id = $1`, [cuentaFM.id])).rows[0].saldo_actual)
+  await como(U.dueno, `select actualizar_estado_pedido($1,'preparando')`, [pfM.id])
+  const cfM = (await como(clienteFM, `select * from costo_cancelar_pedido($1)`, [pfM.id])).rows[0]
+  await como(clienteFM, `select cancelar_pedido_tarde($1, 'Me equivoqué de día', $2)`, [pfM.id, cfM.monto])
+  const despuesFM = Number((await db.query(`select saldo_actual from cuentas_fiado where id = $1`, [cuentaFM.id])).rows[0].saldo_actual)
+  const estFM = (await db.query(`select estado from penalizaciones where pedido_id = $1`, [pfM.id])).rows[0]?.estado
+  console.log(Math.abs(despuesFM - (antesFM - 4 + Number(cfM.monto))) < 0.001 && estFM === 'en_libreta' ? '✔' : '✘', `al fiado: se anula el pedido y la multa ($${cfM.monto}) queda en la libreta (${antesFM} → ${despuesFM})`)
+} else console.log('  (sin cuenta de fiado aprobada para probar)')
+// Turnos confirmados
+await db.exec(`reset role; insert into citas (comercio_id, servicio_id, servicio_nombre, cliente_id, fecha, hora_inicio, hora_fin, modalidad, precio, estado)
+  values ('${com}', '${serv}', 'Corte', '${U.cli}', (now() at time zone 'America/El_Salvador')::date + 3, '10:00', '10:30', 'en_local', 3, 'confirmada'),
+         ('${com}', '${serv}', 'Corte', '${U.cli}', (now() at time zone 'America/El_Salvador')::date, '23:30', '23:59', 'en_local', 3, 'confirmada')`)
+const ctLejosM = (await db.query(`select id from citas where cliente_id = $1 and fecha = (now() at time zone 'America/El_Salvador')::date + 3 and hora_inicio = '10:00' and estado = 'confirmada'`, [U.cli])).rows[0].id
+const ctHoyM = (await db.query(`select id from citas where cliente_id = $1 and hora_inicio = '23:30'`, [U.cli])).rows[0].id
+console.log(Number((await como(U.cli, `select monto from costo_cancelar_cita($1)`, [ctLejosM])).rows[0].monto) === 0 ? '✔' : '✘', 'turno con más de 24 h: sin costo')
+const chM = (await como(U.cli, `select * from costo_cancelar_cita($1)`, [ctHoyM])).rows[0]
+console.log(chM.porcentaje === 20 && Number(chM.monto) === 0.6 ? '✔' : '✘', `turno del mismo día: ${chM.porcentaje} % = $${chM.monto}`)
+await falla('cancelar el turno de hoy sin ver la multa', U.cli, `select actualizar_estado_cita($1, 'cancelada')`, [ctHoyM])
+await como(U.cli, `select cancelar_cita_cliente($1, 0.6)`, [ctHoyM])
+console.log((await db.query(`select count(*)::int n from penalizaciones where cita_id = $1 and estado = 'pendiente'`, [ctHoyM])).rows[0].n === 1 ? '✔' : '✘', 'cancelar el turno deja la multa')
+await como(U.dueno, `select resolver_penalizacion((select id from penalizaciones where cita_id = $1), 'perdonada')`, [ctHoyM])
+console.log('✔ el negocio perdona la multa')
+await como(U.cli, `select cancelar_cita_cliente($1, 0)`, [ctLejosM])
+console.log('✔ turno lejano se cancela gratis')

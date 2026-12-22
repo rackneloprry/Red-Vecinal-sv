@@ -4,6 +4,7 @@
  * El turno queda abierto (aunque se recargue la página o se salga del mostrador)
  * hasta "Cerrar turno" o hasta el fin del horario del negocio; se puede extender.
  */
+import { PoliticaCancelacion } from './Cancelaciones.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { KeyRound, ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus } from 'lucide-react'
@@ -249,6 +250,7 @@ export default function MostradorApp() {
         {!empleo && seccion === 'invitar' && <Invitar key={comercio.id} comercio={comercio} />}
         {!empleo && seccion === 'ajustes' && <Equipo key={`e-${comercio.id}`} comercio={comercio} />}
         {!empleo && seccion === 'ajustes' && <Ajustes key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
+        {!empleo && seccion === 'ajustes' && !inmueble && <PoliticaCancelacion key={`pc-${comercio.id}`} comercio={comercio} />}
         {!empleo && seccion === 'ajustes' && (
           <button type="button" onClick={() => setRegistrar(true)} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left ring-1 ring-stone-200">
             <Store className="h-6 w-6 text-vecinal-700" /><span className="flex-1"><span className="block font-bold">Agregar otro negocio</span><span className="text-sm text-stone-600">Con la misma cuenta: cada uno con su horario y sus pedidos</span></span>

@@ -187,8 +187,13 @@ function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onCha
           </p>
         </>
       )}
-      {['preparando', 'listo'].includes(p.estado) && !p.solicitud_cliente && !p.propuesta_comercio && (
-        <Boton variante="contorno" tamano="sm" className="mt-3 w-full" onClick={() => onSolicitar(p)}><MessageSquareWarning className="h-4 w-4" /> Pedir un cambio o cancelar</Boton>
+      {['preparando', 'listo', 'en_camino'].includes(p.estado) && !p.propuesta_comercio && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {p.estado !== 'en_camino'
+            ? <Boton variante="contorno" tamano="sm" disabled={Boolean(p.solicitud_cliente)} onClick={() => onSolicitar({ ...p, _tipo: 'cambiar' })}><MessageSquareWarning className="h-4 w-4" /> Pedir un cambio</Boton>
+            : <span />}
+          <Boton variante="contorno" tamano="sm" className="text-red-600" onClick={() => onCancelar(p)}><XCircle className="h-4 w-4" /> Cancelar</Boton>
+        </div>
       )}
     </article>
   )
@@ -269,9 +274,24 @@ export default function MisPedidos() {
     return { activosP: l.filter(vivo), pasadosP: l.filter((p) => !vivo(p)) }
   }, [pedidos.data])
 
+  const [costo, setCosto] = useState(null)
+  useEffect(() => {
+    setCosto(null)
+    if (!cancelar) return
+    const tarde = cancelar.tipo === 'pedido' ? cancelar.item.estado !== 'recibido' : cancelar.item.estado === 'confirmada'
+    if (!tarde) { setCosto({ monto: 0 }); return }
+    const f = cancelar.tipo === 'pedido' ? rpc('costo_cancelar_pedido', { p_pedido: cancelar.item.id }) : rpc('costo_cancelar_cita', { p_cita: cancelar.item.id })
+    f.then((r) => setCosto({ ...(r?.[0] ?? { monto: 0 }), tarde: true })).catch((e) => { avisar(e.message, 'error'); setCancelar(null) })
+  }, [cancelar, avisar])
+  const multas = useConsulta(
+    () => q(supabase.from('penalizaciones').select('id, monto, detalle, created_at, comercios(nombre)').eq('cliente_id', uid).eq('estado', 'pendiente').order('created_at', { ascending: false })),
+    [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'penalizaciones', filtro: `cliente_id=eq.${uid}` }] : [] },
+  )
+
   const cancelarPedido = async (motivo) => {
     try {
-      await rpc('actualizar_estado_pedido', { p_pedido: cancelar.item.id, p_estado: 'cancelado', p_motivo: motivo })
+      if (costo?.tarde) await rpc('cancelar_pedido_tarde', { p_pedido: cancelar.item.id, p_motivo: motivo, p_monto_visto: Number(costo.monto) })
+      else await rpc('actualizar_estado_pedido', { p_pedido: cancelar.item.id, p_estado: 'cancelado', p_motivo: motivo })
       avisar('Pedido cancelado')
       setCancelar(null)
       pedidos.recargar()
@@ -288,7 +308,7 @@ export default function MisPedidos() {
   const confirmarCancelacion = async () => {
     setCancelando(true)
     try {
-      await rpc('actualizar_estado_cita', { p_cita: cancelar.item.id, p_estado: 'cancelada' })
+      await rpc('cancelar_cita_cliente', { p_cita: cancelar.item.id, p_monto_visto: Number(costo?.monto ?? 0) })
       avisar('Cancelado')
       setCancelar(null)
     } catch (e) { avisar(e.message, 'error') } finally { setCancelando(false) }
@@ -302,6 +322,15 @@ export default function MisPedidos() {
       </header>
       <main className="space-y-3 px-4 py-4 pb-12">
         <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Turnos', cuenta: (citas.data ?? []).filter((c) => ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)).length }, { id: 'libreta', nombre: '📒 Libreta' }]} />
+        {(multas.data ?? []).length > 0 && (
+          <div className="rounded-2xl bg-red-50 p-3 ring-1 ring-red-200">
+            <p className="text-sm font-black text-red-900">Tenés multas por cancelar tarde</p>
+            <ul className="mt-1 space-y-1 text-sm text-red-900">
+              {multas.data.map((m) => <li key={m.id}><b>{usd(m.monto)}</b> con {m.comercios?.nombre ?? 'un negocio'} · <span className="text-xs">{m.detalle}</span></li>)}
+            </ul>
+            <p className="mt-1 text-xs text-red-800">Pagásela al negocio (en efectivo o transferencia) y ellos la marcan como pagada. Hasta entonces no podés pedirles de nuevo.</p>
+          </div>
+        )}
         {vista === 'pedidos' && (
           <>
             {activosP.length > 0 && <AvisoActivarAvisos para="vecino" />}
@@ -329,11 +358,17 @@ export default function MisPedidos() {
       {chatId && (pedidos.data ?? []).some((x) => x.id === chatId) && (
         <ChatPedido rol="cliente" pedido={pedidos.data.find((x) => x.id === chatId)} titulo={`Chat con ${pedidos.data.find((x) => x.id === chatId).comercios?.nombre ?? 'el negocio'}`} onCerrar={() => setChatId(null)} />
       )}
-      <Confirmar abierta={cancelar?.tipo === 'cita'} titulo="¿Cancelar el turno?" texto="El horario quedará libre para otro vecino."
-        textoOk="Sí, cancelar" peligro cargando={cancelando} onOk={confirmarCancelacion} onCancelar={() => setCancelar(null)} />
-      {cancelar?.tipo === 'pedido' && (
-        <HojaMotivo titulo="¿Por qué cancelás?" opciones={MOTIVOS_CLIENTE} textoOk="Cancelar pedido" peligro
-          explicacion={`Pedido en ${cancelar.item.comercios?.nombre ?? 'el negocio'}. El negocio ve el motivo. Si te faltó algo, mejor usá “Cambiar pedido”.`}
+      <Confirmar abierta={cancelar?.tipo === 'cita' && costo != null} titulo="¿Cancelar el turno?"
+        texto={Number(costo?.monto) > 0 ? `Cancelar ahora cuesta ${usd(costo.monto)} (${costo.detalle}). Queda como deuda con el negocio y no podrás reservar con ellos hasta pagarla.` : 'El horario quedará libre para otro vecino. No tiene costo.'}
+        textoOk={Number(costo?.monto) > 0 ? `Cancelar y pagar ${usd(costo.monto)}` : 'Sí, cancelar'} peligro cargando={cancelando} onOk={confirmarCancelacion} onCancelar={() => setCancelar(null)} />
+      {cancelar?.tipo === 'pedido' && costo != null && (
+        <HojaMotivo titulo={Number(costo.monto) > 0 ? `Cancelar cuesta ${usd(costo.monto)}` : '¿Por qué cancelás?'} opciones={MOTIVOS_CLIENTE}
+          textoOk={Number(costo.monto) > 0 ? `Cancelar y pagar ${usd(costo.monto)}` : 'Cancelar pedido'} peligro
+          explicacion={!costo.tarde
+            ? `Pedido en ${cancelar.item.comercios?.nombre ?? 'el negocio'}. El negocio ve el motivo. Si te faltó algo, mejor usá “Cambiar pedido”.`
+            : Number(costo.monto) > 0
+              ? `${cancelar.item.comercios?.nombre ?? 'El negocio'} ya invirtió en tu pedido: ${costo.detalle}. ${cancelar.item.metodo_pago === 'fiado' ? 'La multa se carga a tu libreta de fiado.' : 'Queda como deuda con ese negocio y no podrás pedirle de nuevo hasta pagarla.'} ¿Mejor recibirlo? Si lo recibís, no hay multa.`
+              : `${costo.detalle}. El negocio ve el motivo y queda en tu historial que cancelaste tarde.`}
           onCerrar={() => setCancelar(null)} onConfirmar={cancelarPedido} />
       )}
       {editar && <EditarPedido pedido={editar} onCerrar={() => setEditar(null)} onListo={() => { setEditar(null); pedidos.recargar() }} />}

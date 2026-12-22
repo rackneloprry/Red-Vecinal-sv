@@ -8,6 +8,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { usd } from '../lib/formato.js'
+import { SUBS_PREPARA } from '../lib/negocio.js'
 import { Boton, Hoja, Campo, inputClase, SubirFoto, ErrorCaja, Cargando, Vacio, Interruptor, Segmentado, Confirmar, cx } from '../components/ui.jsx'
 
 function FormProducto({ comercio, producto, onCerrar }) {
@@ -19,6 +20,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
     duracion_min: producto?.duracion_min ?? 30, ilimitado: producto ? producto.stock == null : true, stock: producto?.stock ?? 20,
     es_combo: producto?.es_combo ?? false, incluye_envio_gratis: producto?.incluye_envio_gratis ?? false, activo: producto?.activo ?? true,
     orden: producto?.orden ?? 0,
+    requiere_preparacion: producto?.requiere_preparacion ?? SUBS_PREPARA.includes(comercio.subcategoria),
   })
   const [imagen, setImagen] = useState(producto?.imagen_url ?? null)
   const [guardando, setGuardando] = useState(false)
@@ -36,6 +38,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
       stock: f.tipo === 'servicio' || f.ilimitado ? null : Math.max(0, parseInt(f.stock, 10) || 0),
       es_combo: f.tipo === 'producto' && f.es_combo, incluye_envio_gratis: f.tipo === 'producto' && f.incluye_envio_gratis,
       activo: f.activo, imagen_url: imagen, orden: Number(f.orden) || 0,
+      requiere_preparacion: f.tipo === 'producto' ? f.requiere_preparacion : null,
     }
     try {
       if (nuevo) await q(supabase.from('productos_servicios').insert(fila))
@@ -77,6 +80,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
             </div>
             <Interruptor id="combo" activo={f.es_combo} onChange={set('es_combo')} etiqueta="Es un combo" />
             <Interruptor id="envgratis" activo={f.incluye_envio_gratis} onChange={set('incluye_envio_gratis')} etiqueta="Incluye envío gratis (vos lo asumís)" />
+            <Interruptor id="prepara" activo={f.requiere_preparacion} onChange={set('requiere_preparacion')} etiqueta="Se prepara al momento o a la medida (si cancelan tarde, cobra multa)" />
           </>
         )}
         <Interruptor id="activo" activo={f.activo} onChange={set('activo')} etiqueta="Visible para los vecinos" />

@@ -274,3 +274,9 @@ export const SUBS_INMUEBLE = ['alquiler-casas', 'alquiler-cuartos', 'alquiler-lo
 export const esInmueble = (comercio) => SUBS_INMUEBLE.includes(comercio?.subcategoria)
 export const esAlquiler = (taxonomia, comercio) => subDe(taxonomia, comercio)?.categoria?.slug === 'alquileres'
 export const PERIODOS = { mes: 'al mes', semana: 'a la semana', dia: 'al día', noche: 'la noche' }
+
+// Rubros donde, por defecto, lo que se vende se prepara para cada pedido (igual que prepara_por_defecto en la base)
+export const SUBS_PREPARA = ['tortilleria-molino', 'pupuseria', 'comida-casera', 'antojitos', 'tamales', 'reposteria', 'tortas-licuados',
+  'confeccion', 'bordado-sublimado', 'arreglos-ropa', 'pinatas', 'decoracion', 'regalos-detalles', 'manualidades-artesanias', 'impresiones', 'diseno-eventos']
+export const TOPES_CANCELACION = { preparando: 25, en_camino: 50, turno_24h: 30, turno_mismo_dia: 50 }
+export const POLITICA_INICIAL = { preparando: 20, en_camino: 40, turno_24h: 30, turno_mismo_dia: 50 }
