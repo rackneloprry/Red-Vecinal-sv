@@ -35,11 +35,13 @@ export default function ReportarProblema({ onCerrar, tipoInicial = null }) {
   const [listo, setListo] = useState(null) // id corto del reporte
   const [error, setError] = useState(null)
 
+  // Hace falta elegir qué pasó y contarlo (aunque sea en pocas palabras)
+  const faltan = [!tipo && 'elegir qué pasó', mensaje.trim().length < 5 && 'contarnos qué pasó'].filter(Boolean)
   const enviar = async () => {
     setEnviando(true); setError(null)
     try {
       const ruta = captura ? await subirFotoPrivada(captura.archivo, 'reportes') : null
-      const r = await q(supabase.from('reportes').insert({ tipo, mensaje: mensaje.trim() || null, captura: ruta, contexto: contextoTecnico() }).select('id').single())
+      const r = await q(supabase.from('reportes').insert({ tipo, mensaje: mensaje.trim(), captura: ruta, contexto: contextoTecnico() }).select('id').single())
       setListo(r.id.slice(0, 6).toUpperCase())
     } catch (e) { setError(e.message) } finally { setEnviando(false) }
   }
@@ -66,7 +68,12 @@ export default function ReportarProblema({ onCerrar, tipoInicial = null }) {
 
   return (
     <Hoja encima abierta onCerrar={onCerrar} titulo="Reportar un problema"
-      pie={<Boton tamano="lg" className="w-full" disabled={!tipo} cargando={enviando} onClick={enviar}>Enviar reporte</Boton>}>
+      pie={(
+        <div className="space-y-1.5">
+          {faltan.length > 0 && <p className="text-center text-sm text-stone-600">Falta: {faltan.join(' y ')}</p>}
+          <Boton tamano="lg" className="w-full" disabled={faltan.length > 0} cargando={enviando} onClick={enviar}>Enviar reporte</Boton>
+        </div>
+      )}>
       <div className="space-y-4">
         <p className="text-base leading-snug text-stone-700">Contanos qué pasó y lo arreglamos. Lo que llevabas hecho no se pierde.</p>
         <div>
@@ -82,9 +89,9 @@ export default function ReportarProblema({ onCerrar, tipoInicial = null }) {
           </div>
         </div>
         <label className="block">
-          <span className="mb-1 block text-base font-bold text-stone-800">Contanos con tus palabras <span className="font-normal text-stone-500">(opcional)</span></span>
+          <span className="mb-1 block text-base font-bold text-stone-800">Contanos con tus palabras</span>
           <textarea className={cx(inputClase, 'min-h-[90px] text-base')} maxLength={1000} value={mensaje} onChange={(e) => setMensaje(e.target.value)}
-            placeholder="Qué estabas haciendo y qué salió en la pantalla" />
+            placeholder="Qué estabas haciendo y qué salió en la pantalla" required aria-required="true" />
         </label>
         <div>
           <span className="mb-1 block text-base font-bold text-stone-800">Captura de pantalla <span className="font-normal text-stone-500">(opcional)</span></span>
