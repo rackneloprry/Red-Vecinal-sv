@@ -4,6 +4,7 @@ import { AppProvider } from './context/AppContext.jsx'
 import App, { PantallaConfiguracion } from './App.jsx'
 import { supabaseConfigurado } from './lib/supabase.js'
 import './index.css'
+import { iniciarDiagnostico } from './lib/diagnostico.js'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -12,6 +13,8 @@ createRoot(document.getElementById('root')).render(
 )
 
 // Service Worker solo en producción (instalable como app y carga rápida con mala señal)
+iniciarDiagnostico()
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {})

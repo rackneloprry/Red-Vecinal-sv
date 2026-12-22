@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus, X, RefreshCw, Loader2 } from 'lucide-react'
 import { useBotonAtras } from '../hooks/useBotonAtras.js'
+import { BotonAyuda } from './ReportarProblema.jsx'
 
 export const camaraEnPaginaDisponible = () => typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
 
@@ -73,6 +74,7 @@ export default function CamaraEnPagina({ titulo, ayuda, frontal = false, marco =
             <Camera className="h-10 w-10 text-stone-400" />
             <p className="text-lg font-bold">No pudimos abrir la cámara aquí.</p>
             <p className="text-base text-stone-300">Si el teléfono preguntó por la cámara, tocá <b>Permitir</b>. También podés elegir una foto que ya tengas.</p>
+            <BotonAyuda tipo="camara" className="text-stone-200" />
           </div>
         )}
       </div>

@@ -3,6 +3,7 @@
  */
 import { useBotonAtras } from '../hooks/useBotonAtras.js'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { metrosEntre, textoDistancia } from '../lib/distancia.js'
 import { X, MapPin, Flame, Loader2, AlertTriangle, CheckCircle2, Camera, ImagePlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
@@ -80,7 +81,7 @@ export function Interruptor({ activo, onChange, etiqueta, id, claro = false, dis
 }
 
 /** Hoja inferior estilo app nativa (modal centrado en escritorio). */
-export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-md' }) {
+export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-md', encima = false }) {
   useBotonAtras(abierta, onCerrar) // "atrás" del teléfono cierra la hoja en vez de salir de la app
   useEffect(() => {
     if (!abierta) return undefined
@@ -91,8 +92,9 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [abierta, onCerrar])
   if (!abierta) return null
-  return (
-    <div className="fixed inset-0 z-[55] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={titulo}>
+  // Se dibuja directo en <body>: así una hoja abierta desde otra (o desde la cámara) queda encima
+  return createPortal(
+    <div className={cx('fixed inset-0 flex items-end justify-center sm:items-center', encima ? 'z-[80]' : 'z-[55]')} role="dialog" aria-modal="true" aria-label={titulo}>
       <div className="absolute inset-0 animate-fade-in bg-stone-900/50 backdrop-blur-[2px]" onClick={onCerrar} />
       <div className={cx('relative flex max-h-[94dvh] w-full animate-slide-up flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl', ancho)}>
         <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-5 pb-3 pt-4">
@@ -105,7 +107,8 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         {pie && <div className="border-t border-stone-100 px-5 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{pie}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

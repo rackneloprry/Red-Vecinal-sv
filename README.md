@@ -84,6 +84,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `011_vecindario.sql`: los mensajes que ve la gente dicen “vecindario” en lugar de “colonia” (mucha gente vive en una residencial o un barrio). Las tablas no cambian.
   - `012_rubros_faciles.sql`: categoría “Regalos, juguetes y variedades” (peluches, regalos, manualidades, bazar) y “Otro tipo de negocio”, donde el dueño escribe con sus palabras qué vende (`comercios.rubro_texto`).
   - `013_limites_oficiales.sql` (solo datos): cada colonia en su distrito según los límites municipales oficiales (CNR, publicados en github.com/eaguilarjz/elsalvador), centro de cada distrito en su cabecera, nombres completos, y 10 de Octubre / El Cenizal en su ubicación real (los negocios demo se mueven con ellas).
+  - `014_reportes.sql`: “Reportar un problema” (tabla `reportes` con datos técnicos y captura opcional en el bucket privado `identidad`) y el número de WhatsApp de ayuda (`config_red.soporte_whatsapp`, lo cambia el coordinador).
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

@@ -15,6 +15,7 @@ import CamaraEnPagina, { camaraEnPaginaDisponible } from './CamaraEnPagina.jsx'
 import { subirFotoPrivada } from '../lib/imagen.js'
 import { duiValido, formatoDui } from '../lib/negocio.js'
 import { Hoja, Boton, Campo, ErrorCaja, inputClase, cx } from './ui.jsx'
+import { BotonAyuda } from './ReportarProblema.jsx'
 
 // Progreso del paso del DUI en esta pestaña: si el teléfono recarga la página (poca memoria),
 // no se pierden las fotos ya subidas. Solo las rutas privadas y el nombre; el número de DUI
@@ -209,7 +210,12 @@ export default function VerificarIdentidad({ motivo, referencia = null, onCerrar
         </div>
       )}>
       <div className="space-y-4">
-        {recuperado && <p className="rounded-2xl bg-sky-50 p-3 text-sm leading-snug text-sky-950 ring-1 ring-sky-200"><b>Seguimos donde te quedaste.</b> Las fotos que ya habías tomado están guardadas. Solo volvé a escribir el número de DUI.</p>}
+        {recuperado && (
+          <div className="rounded-2xl bg-sky-50 p-3 text-sm leading-snug text-sky-950 ring-1 ring-sky-200">
+            <p><b>Seguimos donde te quedaste.</b> Las fotos que ya habías tomado están guardadas. Solo volvé a escribir el número de DUI.</p>
+            <BotonAyuda tipo="se_cerro" texto="¿Se te cerró la página? Avisanos" className="!min-h-[36px] text-sm text-sky-900" />
+          </div>
+        )}
         <Campo etiqueta="Tu nombre completo, como dice el DUI"><input className={cx(inputClase, 'text-lg')} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} autoComplete="name" /></Campo>
         <Campo etiqueta="Número de DUI">
           <input className={cx(inputClase, 'text-lg tracking-wider', duiCompleto && !duiOk && 'border-red-400 focus:border-red-500 focus:ring-red-200')} inputMode="numeric" placeholder="00000000-0"
@@ -225,6 +231,7 @@ export default function VerificarIdentidad({ motivo, referencia = null, onCerrar
           <FotoDui numero={3} etiqueta="Vos sosteniendo tu DUI" ayuda="Tu cara y el DUI al lado. Tocá para tomarla." icono={User} valor={selfie} onChange={setSelfie} camara="user" />
         </div>
         <ErrorCaja error={error} />
+        <div className="flex justify-center"><BotonAyuda tipo="camara" /></div>
       </div>
     </Hoja>
   )

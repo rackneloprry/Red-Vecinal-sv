@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { supabase, q } from '../lib/supabase.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { anilloEntre } from '../lib/negocio.js'
+import { registrarError } from '../lib/diagnostico.js'
 
 const SELECT_COLONIA = '*, distrito:distritos(nombre, municipio, departamento)'
 const Ctx = createContext(null)
@@ -39,7 +40,10 @@ export function AppProvider({ children }) {
   const [carrito, setCarritoState] = useState(() => leerPref('carrito', CARRITO_VACIO))
   const [toast, setToast] = useState(null)
 
-  const avisar = useCallback((mensaje, tipo = 'ok') => setToast({ mensaje, tipo, id: Date.now() }), [])
+  const avisar = useCallback((mensaje, tipo = 'ok') => {
+    if (tipo === 'error') registrarError('aviso', mensaje) // queda para "Reportar un problema"
+    setToast({ mensaje, tipo, id: Date.now() })
+  }, [])
   useEffect(() => {
     if (!toast) return undefined
     const t = setTimeout(() => setToast(null), toast.tipo === 'error' ? 4500 : 2800)

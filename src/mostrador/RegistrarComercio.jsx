@@ -20,6 +20,7 @@ import AvisoBorrador from '../components/AvisoBorrador.jsx'
 import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 import { useBotonAtras } from '../hooks/useBotonAtras.js'
 import { capitalizar } from '../lib/rubros.js'
+import { BotonAyuda } from '../components/ReportarProblema.jsx'
 
 const PASOS = ['Tu negocio', 'Dónde queda', 'Contacto', 'Revisá tus datos']
 
@@ -159,6 +160,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
           </>
         )}
       </div>
+      <div className="mt-6 flex justify-center"><BotonAyuda /></div>
       {verificar && <VerificarIdentidad paso="Paso 2 de 3" motivo="comercio" referencia={verificar} onCerrar={() => { setVerificar(null); onListo() }} onListo={() => { setVerificar(null); onListo() }} />}
     </Hoja>
   )

@@ -490,3 +490,15 @@ let mal = false; try { await db.query(`insert into comercios (owner_id, nombre, 
 console.log(mal ? '✔' : '✘', 'rubro_texto muy corto se rechaza')
 await db.exec(schema)
 console.log((await db.query(`select count(*)::int n from subcategorias where slug in ('peluches-juguetes','otros-productos','otros-servicios')`)).rows[0].n === 3 ? '✔' : '✘', 'schema re-ejecutado: rubros nuevos intactos')
+
+// ── 014 · Reportar un problema ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await como(U.cli, `insert into reportes (tipo, mensaje, contexto) values ('se_cerro', 'Se cerró al tomar la foto', '{"ruta":"/cuenta"}')`)
+console.log((await como(U.cli, `select count(*)::int n from reportes`)).rows[0].n === 1 ? '✔' : '✘', 'el vecino manda un reporte y lo ve')
+console.log((await como(U.dueno, `select count(*)::int n from reportes`)).rows[0].n === 0 ? '✔' : '✘', 'otra persona no ve reportes ajenos')
+console.log((await como(U.dueno, `update reportes set estado = 'resuelto' returning id`)).rows.length === 0 ? '✔' : '✘', 'nadie más cambia el estado de un reporte')
+await falla('captura de otra persona se rechaza', U.cli, `insert into reportes (tipo, captura) values ('otro', 'otro-usuario/reportes/x.jpg')`)
+console.log((await como(U.admin, `update reportes set estado = 'resuelto' returning estado`)).rows[0]?.estado === 'resuelto' ? '✔' : '✘', 'el coordinador lo marca resuelto')
+await como(U.admin, `select admin_config('soporte_whatsapp', '"50370000000"'::jsonb)`)
+await falla('número de WhatsApp inválido se rechaza', U.admin, `select admin_config('soporte_whatsapp', '"hola"'::jsonb)`)
+await falla('solo el coordinador cambia el número', U.cli, `select admin_config('soporte_whatsapp', '"50370000001"'::jsonb)`)
