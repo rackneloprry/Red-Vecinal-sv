@@ -529,8 +529,30 @@ console.log(fav ? '✔' : '✘', 'el cliente invitado tiene el negocio en sus fa
 await como(U.cli, `select aceptar_invitacion($1, 'proveedor')`, [comInv.codigo_invitacion])
 await como(U.rep, `select aceptar_invitacion($1, 'repartidor')`, [comInv.codigo_invitacion])
 const invitados = Object.fromEntries((await como(U.dueno, `select tipo, total from mis_invitados($1)`, [comInv.id])).rows.map((r) => [r.tipo, r.total]))
-console.log(invitados.cliente === 1 && invitados.proveedor === 0 && invitados.repartidor === 1 ? '✔' : '✘', 'el dueño ve cuántos llegaron (proveedor sin cuenta no cuenta):', JSON.stringify(invitados))
+console.log(invitados.cliente === 1 && invitados.proveedor === 0 && invitados.repartidor === 1 && invitados.comercio === 0 ? '✔' : '✘', 'el dueño ve cuántos llegaron (proveedor sin cuenta no cuenta):', JSON.stringify(invitados))
 await falla('otro no ve los invitados de un negocio ajeno', U.rep, `select * from mis_invitados($1)`, [comInv.id])
 await falla('nadie inserta invitaciones a mano', U.rep, `insert into invitaciones_aceptadas (comercio_id, perfil_id, tipo) values ($1, $2, 'cliente')`, [comInv.id, U.rep])
 await db.exec(schema)
 console.log((await db.query(`select codigo_invitacion from comercios where id = $1`, [comInv.id])).rows[0].codigo_invitacion === comInv.codigo_invitacion ? '✔' : '✘', 'schema re-ejecutado: el código no cambia')
+
+// ── 017 · Invitar a registrar su negocio; crédito por negocio; nuevos vs ya usuarios ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const comInv2 = (await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria, estado_aprobacion) values ($1, 'Otra Invita', '7000-0010', 'c10-1', 'P2', 'tienda', 'activo') returning id, codigo_invitacion`, [U.admin])).rows[0]
+await como(U.cli, `select aceptar_invitacion($1, 'cliente')`, [comInv2.codigo_invitacion])
+const cred = (await como(U.admin, `select tipo, total from mis_invitados($1)`, [comInv2.id])).rows.find((r) => r.tipo === 'cliente').total
+console.log(cred === 1 ? '✔' : '✘', 'cada negocio recibe el crédito de su propio enlace (aunque otro ya lo invitó)')
+await db.exec(`update auth.users set created_at = now() - interval '30 days' where id = '${U.otro}'`)
+console.log((await db.query(`select count(*)::int n from comercios where owner_id = '${U.otro}'`)).rows[0].n === 0 ? '✔' : '✘', '(sin negocio propio antes de la prueba)')
+await como(U.otro, `select aceptar_invitacion($1, 'comercio')`, [comInv.codigo_invitacion])
+let c1 = (await como(U.dueno, `select tipo, total from mis_invitados($1)`, [comInv.id])).rows.find((r) => r.tipo === 'comercio').total
+console.log(c1 === 0 ? '✔' : '✘', 'invitación a negocio: no cuenta hasta que registra su negocio')
+await db.exec(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria) values ('${U.otro}', 'Costura de Mari', '7000-0011', 'c10-1', 'P3', 'arreglos-ropa')`)
+await como(U.otro, `select aceptar_invitacion($1, 'comercio')`, [comInv.codigo_invitacion])
+const r1 = (await como(U.dueno, `select tipo, total, nuevos from mis_invitados($1)`, [comInv.id])).rows.find((r) => r.tipo === 'comercio')
+console.log(r1.total === 1 && r1.nuevos === 0 ? '✔' : '✘', 'ya registró su negocio: cuenta, y aparece como que ya usaba la app', JSON.stringify(r1))
+const U9 = '00000000-0000-0000-0000-000000000099'
+await db.exec(`insert into auth.users(id, email, is_anonymous, created_at) values ('${U9}', 'vieja@x.sv', false, now() - interval '90 days')`)
+await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria, created_at) values ('${U9}', 'Negocio Viejo', '7000-0012', 'c10-1', 'P4', 'tienda', now() - interval '60 days')`)
+await como(U9, `select aceptar_invitacion($1, 'comercio')`, [comInv.codigo_invitacion])
+const r2 = (await como(U.dueno, `select tipo, total from mis_invitados($1)`, [comInv.id])).rows.find((r) => r.tipo === 'comercio')
+console.log(r2.total === 1 ? '✔' : '✘', 'quien ya tenía su negocio desde antes no cuenta como invitado')

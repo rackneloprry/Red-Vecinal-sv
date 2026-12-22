@@ -4,7 +4,7 @@
  *  - Proveedor / repartidor: se registra la llegada cuando ya tiene cuenta (en Mi cuenta).
  */
 import { useEffect, useState } from 'react'
-import { X, Heart, Truck, Bike } from 'lucide-react'
+import { X, Heart, Truck, Bike, Store } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { leerInvitacion, olvidarInvitacion } from '../lib/invitacion.js'
@@ -74,9 +74,22 @@ export function AvisoInvitacionCuenta() {
   const inv = leerInvitacion()
   const proveedor = useInvitacion('proveedor')
   const repartidor = useInvitacion('repartidor')
-  const x = inv?.para === 'proveedor' ? proveedor : inv?.para === 'repartidor' ? repartidor : null
+  const comercio = useInvitacion('comercio')
+  const { cuentaReal } = useApp()
+  const x = { proveedor, repartidor, comercio }[inv?.para] ?? null
   if (!x?.inv || !x.negocio) return null
-  const Icono = x.inv.para === 'proveedor' ? Truck : Bike
+  const Icono = { proveedor: Truck, repartidor: Bike, comercio: Store }[x.inv.para]
+  if (x.inv.para === 'comercio') {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl bg-sky-50 p-3.5 text-sky-950 ring-1 ring-sky-200">
+        <Icono className="mt-0.5 h-6 w-6 shrink-0" />
+        <p className="text-base leading-snug">
+          <b>{x.negocio.nombre}</b> te invitó a <b>ofrecer tu negocio o servicio</b> en Red Vecinal. Es gratis.
+          {cuentaReal ? '' : ' Primero entrá con tu cuenta (o creá una) y te abrimos el registro.'}
+        </p>
+      </div>
+    )
+  }
   return (
     <div className="flex items-start gap-3 rounded-2xl bg-sky-50 p-3.5 text-sky-950 ring-1 ring-sky-200">
       <Icono className="mt-0.5 h-6 w-6 shrink-0" />

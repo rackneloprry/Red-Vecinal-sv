@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
-import { Users, Truck, Bike, MessageCircle, Copy, Share2, Download, UserPlus } from 'lucide-react'
+import { Users, Truck, Bike, Store, MessageCircle, Copy, Share2, Download, UserPlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -17,6 +17,7 @@ const PARA = [
   { id: 'cliente', n: 'Clientes', i: Users, txt: 'Que te pidan desde el teléfono. Tu negocio les queda en sus tiendas favoritas.' },
   { id: 'proveedor', n: 'Proveedores', i: Truck, txt: 'Que tus proveedores estén en la Red para pedirles mercadería desde aquí.' },
   { id: 'repartidor', n: 'Repartidores', i: Bike, txt: 'Alguien de confianza que reparta tus pedidos en el barrio.' },
+  { id: 'comercio', n: 'Negocios', i: Store, txt: '¿Conocés a alguien que vende algo o hace un trabajo? Invitalo a ofrecerlo en la Red, aunque ya use la app para comprar. Cuenta cuando registra su negocio.' },
 ]
 
 /** Cartel para imprimir o mandar: nombre del negocio, QR y cómo usarlo. */
@@ -77,18 +78,19 @@ export default function Invitar({ comercio }) {
       <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
         <p className="flex items-center gap-2 text-lg font-black"><UserPlus className="h-5 w-5 text-vecinal-700" /> Invitá a tu gente</p>
         <p className="mt-1 text-sm text-stone-600">Mientras más vecinos, proveedores y repartidores estén en la Red, más fácil vender.</p>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        <div className="mt-3 grid grid-cols-2 gap-2 text-center">
           {PARA.map((p) => (
             <div key={p.id} className="rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200">
               <p className="text-2xl font-black text-stone-900">{n(p.id).total}</p>
               <p className="text-xs font-semibold text-stone-600">{p.n.toLowerCase()}</p>
+              {n(p.id).total > 0 && <p className="text-[11px] text-stone-500">{n(p.id).nuevos ?? n(p.id).total} nuevos · {n(p.id).total - (n(p.id).nuevos ?? n(p.id).total)} ya usaban la app</p>}
               {n(p.id).semana > 0 && <p className="text-[11px] font-bold text-vecinal-700">+{n(p.id).semana} esta semana</p>}
             </div>
           ))}
         </div>
       </div>
 
-      <Segmentado className="w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:py-2.5 [&>button]:text-sm" valor={para} onChange={setPara} opciones={PARA.map((p) => ({ id: p.id, nombre: p.n, icono: p.i }))} />
+      <Segmentado className="w-full flex-wrap [&>button]:flex-1 [&>button]:justify-center [&>button]:py-2.5 [&>button]:text-sm" valor={para} onChange={setPara} opciones={PARA.map((p) => ({ id: p.id, nombre: p.n, icono: p.i }))} />
 
       <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
         <p className="flex items-center gap-2 font-bold"><actual.i className="h-5 w-5 text-vecinal-700" /> Invitar {actual.n.toLowerCase()}</p>
