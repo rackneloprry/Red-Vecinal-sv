@@ -515,3 +515,22 @@ await db.exec(`insert into verificaciones_identidad (perfil_id, motivo, nombre_c
 const ap = (await como(U.admin, `select nombre from admin_perfiles() where id = $1`, [U.otro])).rows[0]
 console.log(ap?.nombre === 'Nombre Del DUI' ? '✔' : '✘', 'panel: si falta el nombre, muestra el del DUI (' + ap?.nombre + ')')
 console.log((await db.query(`select nombre from perfiles where id = '${U.otro}'`)).rows[0].nombre === null ? '✔' : '✘', 'el nombre del DUI no se copia al perfil')
+
+// ── 016 · Invitaciones de los negocios ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const comInv = (await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria, estado_aprobacion) values ($1, 'Tienda Invita', '7000-0009', 'c10-1', 'P1', 'tienda', 'activo') returning id, codigo_invitacion`, [U.dueno])).rows[0]
+console.log(/^[2-9A-HJ-KM-NP-Z]{6}$/.test(comInv.codigo_invitacion) ? '✔' : '✘', 'cada negocio tiene código de invitación:', comInv.codigo_invitacion)
+const info = (await como(U.cli, `select * from info_invitacion($1)`, [comInv.codigo_invitacion.toLowerCase()])).rows[0]
+console.log(info?.nombre === 'Tienda Invita' ? '✔' : '✘', 'el enlace muestra quién invita (sin importar mayúsculas)')
+await como(U.cli, `select aceptar_invitacion($1, 'cliente')`, [comInv.codigo_invitacion])
+await como(U.cli, `select aceptar_invitacion($1, 'cliente')`, [comInv.codigo_invitacion])
+const fav = (await db.query(`select $1 = any(favoritos) f from perfiles where id = '${U.cli}'`, [comInv.id])).rows[0].f
+console.log(fav ? '✔' : '✘', 'el cliente invitado tiene el negocio en sus favoritos (una sola vez)')
+await como(U.cli, `select aceptar_invitacion($1, 'proveedor')`, [comInv.codigo_invitacion])
+await como(U.rep, `select aceptar_invitacion($1, 'repartidor')`, [comInv.codigo_invitacion])
+const invitados = Object.fromEntries((await como(U.dueno, `select tipo, total from mis_invitados($1)`, [comInv.id])).rows.map((r) => [r.tipo, r.total]))
+console.log(invitados.cliente === 1 && invitados.proveedor === 0 && invitados.repartidor === 1 ? '✔' : '✘', 'el dueño ve cuántos llegaron (proveedor sin cuenta no cuenta):', JSON.stringify(invitados))
+await falla('otro no ve los invitados de un negocio ajeno', U.rep, `select * from mis_invitados($1)`, [comInv.id])
+await falla('nadie inserta invitaciones a mano', U.rep, `insert into invitaciones_aceptadas (comercio_id, perfil_id, tipo) values ($1, $2, 'cliente')`, [comInv.id, U.rep])
+await db.exec(schema)
+console.log((await db.query(`select codigo_invitacion from comercios where id = $1`, [comInv.id])).rows[0].codigo_invitacion === comInv.codigo_invitacion ? '✔' : '✘', 'schema re-ejecutado: el código no cambia')

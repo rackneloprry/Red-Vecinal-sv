@@ -18,6 +18,7 @@ import { useConfigRed } from '../hooks/useConfigRed.js'
 import VerificarIdentidad, { useMiVerificacion, EstadoIdentidad } from '../components/VerificarIdentidad.jsx'
 import ReclamarNegocio from './ReclamarNegocio.jsx'
 import { BotonAyuda } from '../components/ReportarProblema.jsx'
+import { AvisoInvitacionCuenta } from '../components/Invitacion.jsx'
 
 function IconoGoogle() {
   return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z" /><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.5 7.7 23 12 23z" /><path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z" /><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.5 2.1 7l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z" /></svg>
@@ -143,7 +144,9 @@ function Accesos() {
   const uid = sesion.user.id
   // /cuenta?registrar=comercio abre directo el registro del negocio (enlace de la bienvenida)
   const [params] = useSearchParams()
-  const [form, setForm] = useState(() => (params.get('registrar') === 'comercio' ? 'comercio' : null))
+  // ?registrar=proveedor viene de la invitación de un negocio
+  const [form, setForm] = useState(() => (['comercio', 'proveedor'].includes(params.get('registrar')) ? params.get('registrar') : null))
+  const resaltarRepartidor = params.get('registrar') === 'repartidor'
   const mis = useConsulta(async () => {
     const [comercios, rutas, proveedores, anunciantes] = await Promise.all([
       q(supabase.from('comercios').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
@@ -201,7 +204,7 @@ function Accesos() {
       <div className="grid gap-2">
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('comercio')}><Store className="h-5 w-5 text-vecinal-700" /> Registrar mi negocio</Boton>
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('reclamar')}><KeyRound className="h-5 w-5 text-amber-600" /> Tengo un código de mi negocio</Boton>
-        {perfil?.rol === 'cliente' && !perfil?.solicitud_rol && <Boton variante="contorno" className="justify-start" onClick={pedirRepartidor}><Bike className="h-5 w-5 text-violet-600" /> Quiero ser repartidor del barrio</Boton>}
+        {perfil?.rol === 'cliente' && !perfil?.solicitud_rol && <Boton variante="contorno" className={cx('justify-start', resaltarRepartidor && 'ring-2 ring-violet-500')} onClick={pedirRepartidor}><Bike className="h-5 w-5 text-violet-600" /> Quiero ser repartidor del barrio</Boton>}
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('ruta')}><Route className="h-5 w-5 text-sky-600" /> Soy vendedor ambulante</Boton>
         {proveedores.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('proveedor')}><Truck className="h-5 w-5 text-sky-900" /> Vendo al por mayor a tiendas</Boton>}
         {anunciantesActivos && anunciantes.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('anunciante')}><Megaphone className="h-5 w-5 text-fuchsia-700" /> Quiero anunciar en los vecindarios</Boton>}
@@ -231,6 +234,7 @@ export default function Cuenta() {
         <h1 className="flex-1 font-bold">Mi cuenta</h1>
       </header>
       <main className="space-y-4 px-4 py-4 pb-12">
+        <AvisoInvitacionCuenta />
         {cuentaReal && definir && <DefinirClave onListo={() => { setDefinir(false); setParams({}) }} />}
         {cuentaReal ? (
           <>

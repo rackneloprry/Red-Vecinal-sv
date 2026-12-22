@@ -5,6 +5,7 @@ import App, { PantallaConfiguracion } from './App.jsx'
 import { supabaseConfigurado } from './lib/supabase.js'
 import './index.css'
 import { iniciarDiagnostico } from './lib/diagnostico.js'
+import { capturarInvitacion } from './lib/invitacion.js'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -14,6 +15,7 @@ createRoot(document.getElementById('root')).render(
 
 // Service Worker solo en producción (instalable como app y carga rápida con mala señal)
 iniciarDiagnostico()
+capturarInvitacion() // ?inv=CODIGO: lo invitó un negocio
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

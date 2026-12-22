@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing } from 'lucide-react'
+import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
@@ -19,6 +19,7 @@ import Tablero from './Tablero.jsx'
 import Inventario from './Inventario.jsx'
 import Agenda from './Agenda.jsx'
 import Ajustes from './Ajustes.jsx'
+import Invitar from './Invitar.jsx'
 import Numeros from './Numeros.jsx'
 import RegistrarComercio from './RegistrarComercio.jsx'
 import LibretaFiado from './LibretaFiado.jsx'
@@ -150,6 +151,7 @@ export default function MostradorApp() {
     { id: 'fiado', n: 'Fiado', i: BookOpen, badge: solicitudesFiado.data },
     { id: 'surtir', n: 'Comprar', i: Truck, badge: respuestasProv.data },
     { id: 'numeros', n: 'Números', i: BarChart3 },
+    { id: 'invitar', n: 'Invitar', i: UserPlus },
     { id: 'ajustes', n: 'Ajustes', i: Settings },
   ]
 
@@ -210,6 +212,7 @@ export default function MostradorApp() {
         {seccion === 'fiado' && <LibretaFiado comercio={comercio} onActualizar={actualizar} />}
         {seccion === 'surtir' && <Surtir comercio={comercio} />}
         {seccion === 'numeros' && <Numeros comercio={comercio} />}
+        {seccion === 'invitar' && <Invitar key={comercio.id} comercio={comercio} />}
         {seccion === 'ajustes' && <Ajustes key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">

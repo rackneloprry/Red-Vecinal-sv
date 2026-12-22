@@ -15,6 +15,7 @@ import { buscarDireccion, miUbicacion, dentroDeElSalvador } from '../lib/geo.js'
 import { supabase } from '../lib/supabase.js'
 import { direccionTexto } from '../lib/formato.js'
 import { Boton, Campo, inputClase, cx } from '../components/ui.jsx'
+import { AvisoInvitacion } from '../components/Invitacion.jsx'
 
 const Mapa = lazy(() => import('../components/Mapa.jsx'))
 const r6 = (n) => Math.round(n * 1e6) / 1e6
@@ -208,6 +209,7 @@ export default function Bienvenida() {
           <p className="mt-2 text-lg leading-snug text-stone-700">Tortillas, pupusas, pan y lo de la tienda. Te lo llevan por <b className="text-stone-900">35 centavos</b> o pasás a traerlo.</p>
         </section>
 
+        <AvisoInvitacion enBienvenida className="mx-4 mt-5" />
         <section className="mx-4 mt-5 rounded-3xl bg-white p-4 pt-5 shadow-[0_2px_4px_rgba(6,78,59,.06),0_10px_28px_rgba(6,78,59,.10)]">
           {soloMirar ? (
             <>
