@@ -8,13 +8,16 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { DIAS_CORTOS } from '../lib/formato.js'
 import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../components/ui.jsx'
+import AvisoBorrador from '../components/AvisoBorrador.jsx'
+import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 
 export default function RegistrarRuta({ onCerrar, onListo }) {
   const { sesion, perfil, colonias, avisar } = useApp()
-  const [f, setF] = useState({ nombre: perfil?.nombre ?? '', oficio: '', descripcion: '', avalado_por: '', hora_inicio: '08:00', hora_fin: '11:00', paradas: '' })
-  const [cols, setCols] = useState([])
-  const [dias, setDias] = useState([1, 2, 3, 4, 5, 6])
-  const [foto, setFoto] = useState(null)
+  const borrador = useEstadoBorrador('ruta') // si se sale sin querer, lo llenado no se pierde
+  const [f, setF] = useBorrador('ruta', 'f', { nombre: perfil?.nombre ?? '', oficio: '', descripcion: '', avalado_por: '', hora_inicio: '08:00', hora_fin: '11:00', paradas: '' })
+  const [cols, setCols] = useBorrador('ruta', 'cols', [])
+  const [dias, setDias] = useBorrador('ruta', 'dias', [1, 2, 3, 4, 5, 6])
+  const [foto, setFoto] = useBorrador('ruta', 'foto', null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
@@ -30,6 +33,7 @@ export default function RegistrarRuta({ onCerrar, onListo }) {
         paradas: f.paradas.split(',').map((p) => p.trim()).filter(Boolean).slice(0, 8), foto_url: foto,
       }))
       avisar('Ruta enviada. El coordinador confirmará tu aval.')
+      borrador.borrar()
       onListo()
     } catch (e) { setError(e.message) } finally { setGuardando(false) }
   }
@@ -38,6 +42,7 @@ export default function RegistrarRuta({ onCerrar, onListo }) {
     <Hoja abierta onCerrar={onCerrar} titulo="Registrarme como vendedor ambulante"
       pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Route className="h-5 w-5" /> Enviar a revisión</Boton>}>
       <div className="space-y-4">
+        <AvisoBorrador estado={borrador} />
         <div className="grid grid-cols-2 gap-2">
           <Campo etiqueta="Tu nombre"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={60} /></Campo>
           <Campo etiqueta="Oficio"><input className={inputClase} value={f.oficio} onChange={set('oficio')} maxLength={60} placeholder="Ej. Zapatero" /></Campo>

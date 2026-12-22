@@ -9,19 +9,22 @@ import { supabase, q } from '../lib/supabase.js'
 import { DIAS_CORTOS } from '../lib/formato.js'
 import { CATEGORIAS_PROVEEDOR } from '../lib/negocio.js'
 import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../components/ui.jsx'
+import AvisoBorrador from '../components/AvisoBorrador.jsx'
+import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 import VerificarIdentidad, { useMiVerificacion } from '../components/VerificarIdentidad.jsx'
 
 export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
   const { sesion, perfil, colonias, avisar } = useApp()
   const editando = Boolean(inicial?.id)
-  const [f, setF] = useState({
+  const borrador = useEstadoBorrador('proveedor', { activo: !editando }) // si se sale sin querer, lo llenado no se pierde
+  const [f, setF] = useBorrador('proveedor', 'f', {
     nombre: inicial?.nombre ?? '', contacto: inicial?.contacto ?? perfil?.nombre ?? '', telefono: inicial?.telefono ?? perfil?.telefono ?? '',
     categoria: inicial?.categoria ?? 'bebidas', productos: inicial?.productos ?? '', pedido_minimo: inicial?.pedido_minimo ?? '',
     condiciones: inicial?.condiciones ?? '', descripcion: inicial?.descripcion ?? '',
-  })
-  const [cols, setCols] = useState(inicial?.colonias ?? [])
-  const [dias, setDias] = useState(inicial?.dias_visita ?? [])
-  const [logo, setLogo] = useState(inicial?.logo_url ?? null)
+  }, { activo: !editando })
+  const [cols, setCols] = useBorrador('proveedor', 'cols', inicial?.colonias ?? [], { activo: !editando })
+  const [dias, setDias] = useBorrador('proveedor', 'dias', inicial?.dias_visita ?? [], { activo: !editando })
+  const [logo, setLogo] = useBorrador('proveedor', 'logo', inicial?.logo_url ?? null, { activo: !editando })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
   const [verificar, setVerificar] = useState(null)
@@ -44,8 +47,10 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
       } else {
         const nuevo = await q(supabase.from('proveedores').insert({ ...datos, owner_id: sesion.user.id }).select('id').single())
         avisar('Enviado. El coordinador revisará tu registro.')
+        borrador.borrar()
         if (!identidad.verificada && !identidad.pendiente) { setVerificar(nuevo.id); return }
       }
+      borrador.borrar()
       onListo()
     } catch (e) { setError(e.message) } finally { setGuardando(false) }
   }
@@ -54,6 +59,7 @@ export default function RegistrarProveedor({ inicial, onCerrar, onListo }) {
     <Hoja abierta onCerrar={onCerrar} titulo={editando ? 'Datos del proveedor' : 'Vendo al por mayor a tiendas'}
       pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Truck className="h-5 w-5" /> {editando ? 'Guardar cambios' : 'Enviar a revisión'}</Boton>}>
       <div className="space-y-4">
+        <AvisoBorrador estado={borrador} />
         {!editando && (
           <div className="space-y-2 rounded-2xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">
             <p><b>Esto es para distribuidores y mayoristas que le VENDEN a tiendas.</b> Las tiendas de la Red van a ver tus datos, pedirte visitas y cotizaciones, y vas a ver cuánto piden en total en tu zona.</p>

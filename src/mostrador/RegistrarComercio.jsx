@@ -2,7 +2,7 @@
  * Registro de un negocio nuevo. Queda "pendiente" hasta que el coordinador lo aprueba,
  * y para aprobarlo el dueño debe verificar su identidad (DUI + fotos + selfie).
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Store } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
@@ -11,18 +11,24 @@ import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../com
 import DireccionConMapa from '../components/DireccionConMapa.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import VerificarIdentidad, { useMiVerificacion } from '../components/VerificarIdentidad.jsx'
+import AvisoBorrador from '../components/AvisoBorrador.jsx'
+import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 
 export default function RegistrarComercio({ onCerrar, onListo }) {
   const { sesion, coloniaPorId, cargarColonias, ubicacion, avisar, taxonomia } = useApp()
-  const [rubro, setRubro] = useState({ principal: null, extras: [], texto: '' })
-  const [f, setF] = useState({ nombre: '', colonia_id: ubicacion?.colonia_id ?? '', pasaje: '', telefono: '', descripcion: '', horario: '' })
-  const [punto, setPunto] = useState(null)
+  // Lo que va llenando se guarda en el teléfono: si se sale sin querer, no lo pierde
+  const borrador = useEstadoBorrador('comercio')
+  const [rubro, setRubro] = useBorrador('comercio', 'rubro', { principal: null, extras: [], texto: '' })
+  const [f, setF] = useBorrador('comercio', 'f', { nombre: '', colonia_id: ubicacion?.colonia_id ?? '', pasaje: '', telefono: '', descripcion: '', horario: '' })
+  const [punto, setPunto] = useBorrador('comercio', 'punto', null)
   const [verificar, setVerificar] = useState(null)
   const identidad = useMiVerificacion()
-  const [logo, setLogo] = useState(null)
+  const [logo, setLogo] = useBorrador('comercio', 'logo', null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  // Borrador con un vecindario que no está cargado: se trae
+  useEffect(() => { if (f.colonia_id && !coloniaPorId[f.colonia_id]) cargarColonias([f.colonia_id]) }, [f.colonia_id, coloniaPorId, cargarColonias])
   const valido = f.nombre.trim().length >= 3 && rubro.principal && f.colonia_id && f.pasaje.trim() && f.telefono.trim().length >= 8
 
   const guardar = async () => {
@@ -36,6 +42,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
         agenda_activa: false, estado_tienda: 'cerrado',
       }).select('id').single())
       await guardarExtras(supabase, taxonomia, nuevo.id, rubro.extras)
+      borrador.borrar()
       avisar('¡Negocio registrado! El coordinador lo revisará pronto.')
       if (identidad.verificada || identidad.pendiente) onListo()
       else setVerificar(nuevo.id)
@@ -46,6 +53,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
     <Hoja abierta onCerrar={onCerrar} titulo="Registrar mi negocio"
       pie={<Boton tamano="lg" className="w-full" disabled={!valido} cargando={guardando} onClick={guardar}><Store className="h-5 w-5" /> Enviar a revisión</Boton>}>
       <div className="space-y-4">
+        <AvisoBorrador estado={borrador} />
         <Campo etiqueta="Nombre del negocio"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={80} placeholder="Ej. Tortillería Doña Toña" /></Campo>
         <SelectorRubro principal={rubro.principal} extras={rubro.extras} texto={rubro.texto} onCambio={setRubro} />
         <Campo etiqueta="Vecindario del negocio">

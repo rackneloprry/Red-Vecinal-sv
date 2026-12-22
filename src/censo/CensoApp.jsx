@@ -20,6 +20,8 @@ import { copiarTexto } from '../lib/alertas.js'
 import { PRODUCTOS_SUGERIDOS, HORARIOS_RAPIDOS, ESTADO_CENSO } from '../lib/negocio.js'
 import SelectorRubro from '../components/SelectorRubro.jsx'
 import { Boton, Campo, Cargando, ErrorCaja, Vacio, Hoja, SubirFoto, inputClase, cx } from '../components/ui.jsx'
+import AvisoBorrador from '../components/AvisoBorrador.jsx'
+import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 import DireccionConMapa from '../components/DireccionConMapa.jsx'
 
 const COLA = 'censo:cola'
@@ -61,14 +63,15 @@ function CodigoListo({ r, onOtro }) {
 
 function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSenal }) {
   const { coloniaPorId, avisar } = useApp()
-  const [f, setF] = useState({
+  const borrador = useEstadoBorrador('censo', { activo: !inicial }) // si se sale sin querer, lo llenado no se pierde
+  const [f, setF] = useBorrador('censo', 'f', {
     colonia_id: inicial?.colonia_id ?? coloniasPermitidas[0] ?? '', nombre: inicial?.nombre ?? '', subcategoria: 'tienda', rubro_texto: '',
     direccion: inicial?.referencia ?? '', telefono: inicial?.telefono ?? '', horario: '', descripcion: '',
     dueno_nombre: '', dui_ultimos4: '', notas: '',
-  })
-  const [punto, setPunto] = useState(null)
-  const [productos, setProductos] = useState(() => (PRODUCTOS_SUGERIDOS.tienda ?? []).map(([nombre, precio]) => ({ nombre, precio, si: false })))
-  const [foto, setFoto] = useState(null)
+  }, { activo: !inicial })
+  const [punto, setPunto] = useBorrador('censo', 'punto', null, { activo: !inicial })
+  const [productos, setProductos] = useBorrador('censo', 'productos', () => (PRODUCTOS_SUGERIDOS.tienda ?? []).map(([nombre, precio]) => ({ nombre, precio, si: false })), { activo: !inicial })
+  const [foto, setFoto] = useBorrador('censo', 'foto', null, { activo: !inicial })
   const [duiVisto, setDuiVisto] = useState(false)
   const [permiso, setPermiso] = useState(false)
   const [dups, setDups] = useState(null)
@@ -100,18 +103,22 @@ function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSen
         const d = await rpc('censo_duplicados', { p_telefono: datos.telefono, p_lat: datos.lat, p_lng: datos.lng })
         if (d?.length) { setDups(d); return }
       }
-      onRegistrado(await rpc('censo_registrar', { payload: datos }))
+      const hecho = await rpc('censo_registrar', { payload: datos })
+      borrador.borrar()
+      onRegistrado(hecho)
     } catch (e) {
       if (esSinSenal(e)) {
         guardarPref(COLA, [...leerPref(COLA, []), datos])
         avisar('Sin señal: guardado en el teléfono. Se envía solo al volver la señal.')
-        onGuardadoSinSenal()
+        borrador.borrar()
+      onGuardadoSinSenal()
       } else setError(e.message)
     } finally { setEnviando(false) }
   }
 
   return (
     <div className="space-y-4 rounded-3xl bg-white p-4 ring-1 ring-stone-200">
+        <AvisoBorrador estado={borrador} />
       {coloniasPermitidas.length > 1 && (
         <div>
           <span className="mb-1 block text-sm font-semibold text-stone-700">Colonia</span>

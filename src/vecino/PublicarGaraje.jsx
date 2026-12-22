@@ -9,6 +9,8 @@ import { supabase, q } from '../lib/supabase.js'
 import { CATEGORIAS_GARAJE } from '../lib/negocio.js'
 import { usd } from '../lib/formato.js'
 import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../components/ui.jsx'
+import AvisoBorrador from '../components/AvisoBorrador.jsx'
+import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 
 const ESTADOS = ['Como nuevo', 'Buen estado', 'Usado', 'Funciona bien', 'Para reparar']
 
@@ -16,8 +18,9 @@ export default function PublicarGaraje({ onCerrar, onPublicado }) {
   const { sesion, perfil, ubicacion: casa, zona, coloniaPorId, avisar } = useApp()
   const ubicacion = casa ?? zona
   const [paso, setPaso] = useState(1)
-  const [f, setF] = useState({ titulo: '', categoria: 'hogar', estado_articulo: 'Buen estado', descripcion: '', modo: 'precio', precio: '', acepta_cambio: false, alias: perfil?.nombre ?? ubicacion?.nombre ?? '' })
-  const [fotos, setFotos] = useState([])
+  const borrador = useEstadoBorrador('garaje') // si se sale sin querer, lo llenado no se pierde
+  const [f, setF] = useBorrador('garaje', 'f', { titulo: '', categoria: 'hogar', estado_articulo: 'Buen estado', descripcion: '', modo: 'precio', precio: '', acepta_cambio: false, alias: perfil?.nombre ?? ubicacion?.nombre ?? '' })
+  const [fotos, setFotos] = useBorrador('garaje', 'fotos', [])
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? (v.target.type === 'checkbox' ? v.target.checked : v.target.value) : v }))
@@ -37,6 +40,7 @@ export default function PublicarGaraje({ onCerrar, onPublicado }) {
       }).select().single())
       avisar('¡Publicado en tu vecindario!')
       onPublicado?.(art)
+      borrador.borrar()
       onCerrar()
     } catch (e) {
       setError(e.message)
@@ -62,6 +66,7 @@ export default function PublicarGaraje({ onCerrar, onPublicado }) {
       </ol>
       {paso === 1 && (
         <div className="space-y-4">
+        <AvisoBorrador estado={borrador} />
           <div>
             <span className="mb-1 block text-sm font-semibold text-stone-700">Fotos (hasta 4)</span>
             <div className="flex flex-wrap gap-2">
