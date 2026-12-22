@@ -1,0 +1,177 @@
+/**
+ * Perfil del negocio (como la ficha de Google): foto grande que se agranda, valoración y
+ * reseñas, si está abierto ahora y su horario de la semana, lo especial del negocio,
+ * dirección, contacto y contacto para pedidos grandes. Desde aquí se pasa a pedir.
+ * Se abre con abrirPerfil(comercio) y también con el enlace red-vecinal.online/negocio/ID.
+ */
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Clock, MapPin, Phone, MessageCircle, Sparkles, Share2, ShoppingBag, ChevronDown, BadgeCheck, Flag, Package, Navigation } from 'lucide-react'
+import { useApp } from '../context/AppContext.jsx'
+import { rpc } from '../lib/supabase.js'
+import { estadoHorario, rangoTexto } from '../lib/horario.js'
+import { DIAS, haceCuanto, enlaceMapa } from '../lib/formato.js'
+import { enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
+import { nombreRubro, esInmueble } from '../lib/negocio.js'
+import { Hoja, Boton, Confirmar, InsigniaDemo, cx } from '../components/ui.jsx'
+import { LogoNegocio, BotonFavorito } from '../components/Negocio.jsx'
+import { FotoAmpliable } from '../components/VisorFoto.jsx'
+import { Valoracion, ElegirEstrellas, EstrellasFijas } from '../components/Valoracion.jsx'
+
+function Horario({ comercio }) {
+  const [ver, setVer] = useState(false)
+  const semana = comercio.horario_semana
+  const estado = estadoHorario(semana)
+  const hoy = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/El_Salvador' })).getDay()
+  if (!estado) return comercio.horario ? <p className="flex items-center gap-2 text-base text-stone-700"><Clock className="h-5 w-5 shrink-0 text-stone-500" /> {comercio.horario}</p> : null
+  return (
+    <div>
+      <button type="button" onClick={() => setVer(!ver)} className="flex w-full items-center gap-2 text-left text-base" aria-expanded={ver}>
+        <Clock className="h-5 w-5 shrink-0 text-stone-500" />
+        <span className={cx('flex-1 font-bold', estado.abierto ? 'text-vecinal-700' : 'text-red-700')}>{estado.texto}</span>
+        <ChevronDown className={cx('h-5 w-5 text-stone-500 transition-transform', ver && 'rotate-180')} />
+      </button>
+      {ver && (
+        <table className="mt-2 w-full text-base">
+          <tbody>
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+              <tr key={d} className={cx(d === hoy && 'font-bold')}>
+                <td className="py-1 pl-7">{DIAS[d]}</td>
+                <td className={cx('py-1 text-right', !semana[d] && 'text-stone-500')}>{rangoTexto(semana[d])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+function Resenas({ comercio }) {
+  const { cuentaReal, avisar, sesion } = useApp()
+  const [lista, setLista] = useState(null)
+  const [estrellas, setEstrellas] = useState(0)
+  const [texto, setTexto] = useState('')
+  const [escribiendo, setEscribiendo] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [reportar, setReportar] = useState(null)
+  const cargar = () => rpc('resenas_de', { p_comercio: comercio.id }).then((r) => setLista(r ?? [])).catch(() => setLista([]))
+  useEffect(() => { cargar() }, [comercio.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const mia = (lista ?? []).find((r) => r.es_mia)
+  const esMio = comercio.owner_id && comercio.owner_id === sesion?.user?.id
+  const abrirForm = () => { setEstrellas(mia?.estrellas ?? 0); setTexto(mia?.texto ?? ''); setEscribiendo(true) }
+  const guardar = async () => {
+    setGuardando(true)
+    try { await rpc('escribir_resena', { p_comercio: comercio.id, p_estrellas: estrellas, p_texto: texto.trim() || null }); avisar('¡Gracias por tu opinión!'); setEscribiendo(false); cargar() } catch (e) { avisar(e.message, 'error') } finally { setGuardando(false) }
+  }
+  const borrar = async () => { try { await rpc('borrar_mi_resena', { p_comercio: comercio.id }); setEscribiendo(false); cargar() } catch (e) { avisar(e.message, 'error') } }
+  const confirmarReporte = async () => { try { await rpc('reportar_resena', { p_resena: reportar.id, p_motivo: 'Reportada por un vecino' }); avisar('Gracias. El coordinador la va a revisar.') } catch (e) { avisar(e.message, 'error') } setReportar(null) }
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xl font-black">Reseñas</h3>
+        <Valoracion comercio={comercio} grande />
+      </div>
+      {!esMio && (escribiendo ? (
+        <div className="space-y-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
+          <p className="text-base font-bold">¿Cómo te fue con {comercio.nombre}?</p>
+          <ElegirEstrellas valor={estrellas} onChange={setEstrellas} />
+          <textarea className="min-h-[90px] w-full rounded-xl border border-stone-300 bg-white p-3 text-base" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500}
+            placeholder="Contá qué te gustó o qué pueden mejorar (opcional)" />
+          <p className="text-xs text-stone-600">Se publica con tu primer nombre y la inicial de tu apellido. No pongas teléfonos ni datos de otras personas.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Boton variante="contorno" onClick={() => setEscribiendo(false)}>Cancelar</Boton>
+            <Boton disabled={!estrellas} cargando={guardando} onClick={guardar}>Publicar</Boton>
+          </div>
+          {mia && <button type="button" onClick={borrar} className="w-full py-1 text-center text-sm font-semibold text-red-700 underline">Borrar mi reseña</button>}
+        </div>
+      ) : cuentaReal ? (
+        <Boton variante="contorno" className="w-full" onClick={abrirForm}>{mia ? 'Cambiar mi reseña' : 'Escribir una reseña'}</Boton>
+      ) : (
+        <p className="rounded-xl bg-stone-100 p-3 text-sm text-stone-700">Para dejar tu opinión, <Link to="/cuenta" className="font-bold text-vecinal-700 underline">entrá con tu cuenta de Google</Link>.</p>
+      ))}
+      {lista === null ? <p className="text-sm text-stone-500">Cargando reseñas…</p> : lista.length === 0 ? (
+        <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">Todavía nadie ha opinado. {esMio ? '' : '¡Sé la primera persona!'}</p>
+      ) : (
+        <ul className="space-y-3">
+          {lista.map((r) => (
+            <li key={r.id} className="rounded-2xl bg-white p-3 ring-1 ring-stone-200">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-base font-bold">{r.autor}{r.es_mia ? ' (vos)' : ''}</span>
+                <EstrellasFijas n={r.estrellas} />
+                <span className="text-xs text-stone-500">{haceCuanto(r.updated_at ?? r.created_at)}</span>
+              </div>
+              {r.verificada && <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-vecinal-700"><BadgeCheck className="h-3.5 w-3.5" /> Compró por la app</p>}
+              {r.texto && <p className="mt-1 text-base text-stone-800">{r.texto}</p>}
+              {r.respuesta && <div className="mt-2 rounded-xl bg-stone-50 p-2.5 text-sm ring-1 ring-stone-200"><b>Respuesta del negocio:</b> {r.respuesta}</div>}
+              {!r.es_mia && <button type="button" onClick={() => setReportar(r)} className="mt-1 flex items-center gap-1 py-1 text-xs text-stone-500"><Flag className="h-3 w-3" /> Reportar</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Confirmar abierta={Boolean(reportar)} titulo="¿Reportar esta reseña?" texto="Si es ofensiva, falsa o tiene datos personales, el coordinador la revisa y la puede ocultar." textoOk="Reportar" onOk={confirmarReporte} onCancelar={() => setReportar(null)} />
+    </section>
+  )
+}
+
+export default function PerfilNegocio({ comercio, productos = [], onPedir, onCerrar }) {
+  const { coloniaPorId, taxonomia, avisar } = useApp()
+  const col = coloniaPorId[comercio.colonia_id]
+  const tel = comercio.telefono_contacto || comercio.telefono || ''
+  const mapa = enlaceMapa(comercio)
+  const enlace = `${window.location.origin}/negocio/${comercio.id}`
+  const compartir = async () => {
+    const texto = `Mirá ${comercio.nombre} en Red Vecinal: ${enlace}`
+    try { if (navigator.share) await navigator.share({ text: texto }); else { await navigator.clipboard.writeText(texto); avisar('Enlace copiado') } } catch { /* canceló */ }
+  }
+  const textoPedir = esInmueble(comercio) ? 'Ver lo que alquila' : comercio.categoria === 'comida' ? 'Ver productos y pedir' : 'Ver servicios y precios'
+  return (
+    <Hoja abierta onCerrar={onCerrar} titulo={comercio.nombre}
+      pie={onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
+      <div className="space-y-5">
+        {comercio.logo_url
+          ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} lupa className="block aspect-[16/10] w-full rounded-2xl ring-1 ring-stone-200" />
+          : <div className="flex justify-center"><LogoNegocio comercio={comercio} tamano="h-24 w-24" /></div>}
+        <div className="space-y-1.5">
+          <div className="flex items-start gap-2">
+            <h2 className="flex-1 text-2xl font-black leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h2>
+            <BotonFavorito comercio={comercio} />
+          </div>
+          <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
+          {comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>}
+        </div>
+        <Horario comercio={comercio} />
+        {comercio.lo_especial && (
+          <div className="flex gap-3 rounded-2xl bg-maiz-50 p-3.5 text-amber-950 ring-1 ring-maiz-200">
+            <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-maiz-600" />
+            <div><p className="text-xs font-bold uppercase tracking-wide text-maiz-700">Lo especial de este negocio</p><p className="text-base font-semibold">{comercio.lo_especial}</p></div>
+          </div>
+        )}
+        {comercio.descripcion && <p className="text-base text-stone-700">{comercio.descripcion}</p>}
+        <div className="space-y-2">
+          <p className="flex items-start gap-2 text-base text-stone-700"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-stone-500" /> {[comercio.pasaje, col?.nombre].filter(Boolean).join(', ') || 'Dirección no indicada'}</p>
+          {mapa && <a href={mapa} target="_blank" rel="noreferrer" className="ml-7 inline-flex items-center gap-1 text-base font-bold text-vecinal-700 underline"><Navigation className="h-4 w-4" /> Cómo llegar</a>}
+        </div>
+        {tel && (
+          <div className="grid grid-cols-2 gap-2">
+            <a href={enlaceWhatsApp(tel, `Hola, lo vi en Red Vecinal.`)} target="_blank" rel="noreferrer" className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#25D366] text-base font-bold text-white"><MessageCircle className="h-5 w-5" /> WhatsApp</a>
+            <a href={`tel:${soloDigitos(tel)}`} className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-white text-base font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Phone className="h-5 w-5" /> Llamar</a>
+          </div>
+        )}
+        {(comercio.telefono_mayoreo || comercio.nota_mayoreo) && (
+          <div className="space-y-2 rounded-2xl bg-sky-50 p-3.5 text-sky-950 ring-1 ring-sky-200">
+            <p className="flex items-center gap-2 text-base font-bold"><Package className="h-5 w-5" /> Pedidos grandes y encargos</p>
+            {comercio.nota_mayoreo && <p className="text-base">{comercio.nota_mayoreo}</p>}
+            {comercio.telefono_mayoreo && (
+              <a href={enlaceWhatsApp(comercio.telefono_mayoreo, `Hola, lo vi en Red Vecinal. Quiero cotizar un pedido grande.`)} target="_blank" rel="noreferrer"
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-white text-base font-bold text-sky-900 ring-1 ring-sky-300"><MessageCircle className="h-5 w-5" /> {comercio.telefono_mayoreo}</a>
+            )}
+          </div>
+        )}
+        <button type="button" onClick={compartir} className="flex w-full items-center justify-center gap-2 py-2 text-base font-bold text-vecinal-700"><Share2 className="h-5 w-5" /> Compartir este negocio</button>
+        <Resenas comercio={comercio} />
+      </div>
+    </Hoja>
+  )
+}

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Save, Lock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { Boton, Campo, inputClase, Interruptor, SubirFoto, cx } from '../components/ui.jsx'
+import { EditorHorario } from './PerfilDueno.jsx'
 
 function Seccion({ titulo, children }) {
   return <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200"><h3 className="font-bold text-stone-900">{titulo}</h3>{children}</section>
@@ -30,6 +31,8 @@ export default function Ajustes({ comercio, onActualizar }) {
       envio_gratis_siempre: f.envio_gratis_siempre, envio_gratis_minimo: minimo && minimo > 0 ? minimo : null, envio_gratis_solo_local: f.envio_gratis_solo_local,
       acepta_efectivo: f.acepta_efectivo, acepta_transferencia: f.acepta_transferencia, datos_transferencia: f.datos_transferencia || null,
       acepta_fiado: f.acepta_fiado,
+      lo_especial: (f.lo_especial ?? '').trim() || null, horario_semana: f.horario_semana ?? null,
+      telefono_mayoreo: (f.telefono_mayoreo ?? '').trim() || null, nota_mayoreo: (f.nota_mayoreo ?? '').trim() || null,
     })
     setGuardando(false)
     if (ok) avisar('Ajustes guardados')
@@ -42,6 +45,18 @@ export default function Ajustes({ comercio, onActualizar }) {
         <Campo etiqueta="Descripción"><textarea className={cx(inputClase, 'min-h-[60px]')} value={f.descripcion ?? ''} onChange={set('descripcion')} maxLength={300} /></Campo>
         <Campo etiqueta="Horario"><input className={inputClase} value={f.horario ?? ''} onChange={set('horario')} maxLength={80} /></Campo>
         {comercio.categoria === 'comida' && <Campo etiqueta="Horario de preventa"><input className={inputClase} value={f.preventa_horario ?? ''} onChange={set('preventa_horario')} maxLength={40} placeholder="11:00 AM - 12:30 PM" /></Campo>}
+      </Seccion>
+      <Seccion titulo="Tu perfil (lo ven los vecinos)">
+        <Campo etiqueta="¿Qué tiene de especial tu negocio?" ayuda="Una frase. Ej.: “Tortillas de maíz criollo hechas a mano desde 1998”.">
+          <input className={inputClase} value={f.lo_especial ?? ''} onChange={set('lo_especial')} maxLength={160} />
+        </Campo>
+        <div>
+          <span className="mb-1 block text-sm font-semibold text-stone-700">Horario de atención</span>
+          <p className="mb-2 text-xs text-stone-500">Con esto los vecinos ven “Abierto · cierra a las 7 p. m.”, como en Google.</p>
+          <EditorHorario valor={f.horario_semana} onChange={set('horario_semana')} />
+        </div>
+        <Campo etiqueta="Teléfono para pedidos grandes (opcional)"><input className={inputClase} inputMode="tel" value={f.telefono_mayoreo ?? ''} onChange={set('telefono_mayoreo')} maxLength={20} placeholder="7XXX-XXXX" /></Campo>
+        <Campo etiqueta="Sobre pedidos grandes y encargos (opcional)"><input className={inputClase} value={f.nota_mayoreo ?? ''} onChange={set('nota_mayoreo')} maxLength={200} placeholder="Ej.: más de 100 tortillas, con un día de anticipación" /></Campo>
       </Seccion>
       <Seccion titulo="Tiempo de espera (ETA honesta)">
         <p className="text-xs text-stone-500">ETA retiro = tiempo base + (pedidos en cola × minutos por pedido) + ajuste de fila. Domicilio suma 8 / 12 / 18 min según el vecindario.</p>

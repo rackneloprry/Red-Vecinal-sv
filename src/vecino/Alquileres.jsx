@@ -9,7 +9,8 @@ import { usd } from '../lib/formato.js'
 import { enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
 import { PERIODOS } from '../lib/negocio.js'
 import { EtiquetaProximidad, InsigniaDemo } from '../components/ui.jsx'
-import { LogoNegocio, NombreRubro, BotonFavorito } from '../components/Negocio.jsx'
+import { LogoNegocio, NombreRubro, BotonFavorito, BotonPerfil } from '../components/Negocio.jsx'
+import { FotoAmpliable } from '../components/VisorFoto.jsx'
 
 export const telefonoAlquiler = (c) => c.telefono_contacto || c.telefono || ''
 export const disponibles = (productos) => (productos ?? []).filter((p) => p.activo !== false && p.stock !== 0)
@@ -24,10 +25,11 @@ export function TarjetaAlquiler({ comercio, productos }) {
     <article className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-stone-200/70">
       <div className="flex gap-1">
         <div className="flex min-w-0 flex-1 gap-3">
-          <LogoNegocio comercio={comercio} tono="ambar" />
+          <LogoNegocio comercio={comercio} tono="ambar" ampliable />
           <div className="min-w-0 flex-1">
             <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
             <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /></p>
+            <BotonPerfil comercio={comercio} />
             <div className="mt-1.5 flex flex-wrap gap-1.5"><EtiquetaProximidad anillo={comercio.anillo} coloniaId={comercio.colonia_id} conEnvio={false} comercio={comercio} /></div>
           </div>
         </div>
@@ -41,7 +43,7 @@ export function TarjetaAlquiler({ comercio, productos }) {
         <ul className="mt-3 space-y-3">
           {libres.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl ring-1 ring-stone-200">
-              {p.imagen_url && <img src={p.imagen_url} alt={p.nombre} loading="lazy" className="aspect-[4/3] w-full object-cover" />}
+              {p.imagen_url && <FotoAmpliable src={p.imagen_url} titulo={p.nombre} lupa className="block aspect-[4/3] w-full" />}
               <div className="p-3">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-base font-bold leading-tight text-stone-900">{p.nombre}</p>

@@ -8,6 +8,7 @@ import { useProximidad } from './useProximidad.js'
 import { AvisoRespaldo, useAgregarConConfirmacion } from './VecinoApp.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
+import NegociosLejanos, { useNegociosLejanos } from './NegociosLejanos.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
 import { PreguntarHoja, useTiendasCercanas, ProductosEncontrados } from './Pedir.jsx'
 import { buscarEn } from '../lib/entender.js'
@@ -38,6 +39,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking, subInicial }) {
   })
   // Favoritos y donde ya compró primero; luego zona, estado y cercanía real
   const ordenados = [...items].sort((a, b) => compararNegocios(a, b))
+  const lejanos = useNegociosLejanos(busqueda, catalogo, ordenados, 'comida')
 
   return (
     <section className="space-y-3">
@@ -45,11 +47,12 @@ export default function ComidaTab({ catalogo, busqueda, ranking, subInicial }) {
       <Chips opciones={filtros.opciones} valor={sub} onChange={setSub} />
       <Interruptor id="gratis" activo={soloGratis} onChange={setSoloGratis} etiqueta={<span className="flex items-center gap-1"><Gift className="h-4 w-4 text-fuchsia-600" /> Solo con envío gratis</span>} />
       <AvisoRespaldo visible={respaldo} que="negocios de esta categoría" />
-      {ordenados.length === 0 ? (
+      {ordenados.length === 0 && lejanos.length > 0 ? null : ordenados.length === 0 ? (
         <Vacio icono={UtensilsCrossed} titulo="Todavía no hay negocios aquí" texto="Activá “Ver vecindarios cercanos” o invitá a tu tortillería favorita a registrarse en Red Vecinal." />
       ) : (
         <div className="space-y-3">{ordenados.map((c) => <TarjetaComercio key={c.id} comercio={c} productos={catalogo.porComercio[c.id] ?? []} ranking={ranking} cercanas={cercanas} onAgregar={intentar} />)}</div>
       )}
+      {busqueda.trim().length >= 3 && <NegociosLejanos lejanos={lejanos} />}
       <AvisosColonia />
       <RecomendarNegocio />
       {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}

@@ -10,13 +10,15 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { etaDomicilio, etaRecoger, TARIFAS, ESTADO_TIENDA, subDe, nombreRubro } from '../lib/negocio.js'
-import { normalizar, diaSemanaLocal } from '../lib/formato.js'
+import { diaSemanaLocal } from '../lib/formato.js'
 import { metrosEntre } from '../lib/distancia.js'
 import { buscarEn } from '../lib/entender.js'
 import { Hoja, Interruptor, Vacio, InsigniaDemo, cx } from '../components/ui.jsx'
 import { LogoNegocio } from '../components/Negocio.jsx'
+import { Valoracion } from '../components/Valoracion.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
 import { TarjetaAlquiler } from './Alquileres.jsx'
+import NegociosLejanos, { useNegociosLejanos, coincideNegocio } from './NegociosLejanos.jsx'
 import { esInmueble } from '../lib/negocio.js'
 import AvisosColonia from './AvisosColonia.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
@@ -58,6 +60,7 @@ function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
       {izquierda ?? <LogoNegocio comercio={comercio} tamano="h-14 w-14" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-lg font-black leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></span>
+        <Valoracion comercio={comercio} />
         <span className={cx('text-[15px] font-bold', esInmueble(comercio) ? 'text-sky-800' : abierta(comercio) ? (comercio.estado_tienda === 'preventa' ? 'text-maiz-700' : 'text-vecinal-700') : 'text-stone-500')}>{estado}</span>
         {detalle && <span className="text-[15px] text-stone-600">{detalle}</span>}
       </span>
@@ -67,7 +70,7 @@ function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
 }
 
 export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr }) {
-  const { anillo, infoNegocio, compararNegocios, verVecinas, setVerVecinas, visita, zona, coloniaPorId, taxonomia } = useApp()
+  const { anillo, infoNegocio, compararNegocios, verVecinas, setVerVecinas, visita, zona, coloniaPorId, taxonomia, abrirPerfil } = useApp()
   const [abiertoId, setAbiertoId] = useState(null)
   const [preguntar, setPreguntar] = useState(null)
   const cercanas = useTiendasCercanas(catalogo)
@@ -90,10 +93,12 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   const q = busqueda.trim()
   const negociosBuscados = useMemo(() => {
     if (q.length < 2) return []
-    const n = normalizar(q)
-    return ordenados.filter((c) => normalizar([c.nombre, c.descripcion, nombreRubro(taxonomia, c)].join(' ')).includes(n)
+    return ordenados.filter((c) => coincideNegocio(q, [c.nombre, c.descripcion, nombreRubro(taxonomia, c)].join(' '), c.nombre)
       || buscarEn(q, catalogo.porComercio[c.id] ?? [], 0.8).length > 0).slice(0, 8)
   }, [q, ordenados, catalogo, taxonomia])
+
+  // Si lo que busca está lejos (fuera de los vecindarios cercanos), igual se muestra aparte
+  const lejanos = useNegociosLejanos(busqueda, catalogo, ordenados)
 
   // Fuera de casa: qué hay en la zona y lo más cerca en metros
   const hoyDia = diaSemanaLocal()
@@ -118,10 +123,11 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
         {negociosBuscados.length > 0 && (
           <div>
             <h2 className="mb-2.5 px-1 text-xl font-black">Negocios</h2>
-            <div className="space-y-2.5">{negociosBuscados.map((c) => <FilaNegocio key={c.id} comercio={c} detalle={detalleDe(c)} onClick={() => abrir(c)} />)}</div>
+            <div className="space-y-2.5">{negociosBuscados.map((c) => <FilaNegocio key={c.id} comercio={c} detalle={detalleDe(c)} onClick={() => abrirPerfil(c.id)} />)}</div>
           </div>
         )}
-        {!negociosBuscados.length && <Vacio icono={Search} titulo={`No encontramos “${q}”`} texto="Preguntale a las tiendas cercanas: a veces lo tienen y no lo han subido." />}
+        <NegociosLejanos lejanos={lejanos} onAbierto={(c) => abrirPerfil(c.id)} />
+        {!negociosBuscados.length && !lejanos.length && <Vacio icono={Search} titulo={`No encontramos “${q}”`} texto="Preguntale a las tiendas cercanas: a veces lo tienen y no lo han subido." />}
         {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
         {comercioAbierto && <HojaTienda comercio={comercioAbierto} catalogo={catalogo} ranking={ranking} cercanas={cercanas} onAgregar={intentar} abrirCarrito={abrirCarrito} onCerrar={() => setAbiertoId(null)} />}
         {modal}
@@ -218,7 +224,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
 }
 
 /** La tienda abierta en una hoja, con su tarjeta completa (productos, preguntar, fiado). */
-function HojaTienda({ comercio, catalogo, ranking, cercanas, onAgregar, abrirCarrito, onCerrar }) {
+export function HojaTienda({ comercio, catalogo, ranking, cercanas, onAgregar, abrirCarrito, onCerrar }) {
   const { anillo, carrito } = useApp()
   const enCarrito = carrito.comercio_id === comercio.id ? carrito.items.reduce((s, i) => s + i.cantidad, 0) : 0
   return (

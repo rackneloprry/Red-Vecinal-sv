@@ -80,6 +80,7 @@ export default function App() {
       <Suspense fallback={<Girando />}>
       <Routes>
         <Route path="/" element={<VecinoApp />} />
+        <Route path="/negocio/:id" element={<VecinoApp />} />
         <Route path="/mis-pedidos" element={<MisPedidos />} />
         <Route path="/cuenta" element={<Cuenta />} />
         <Route path="/equipo" element={<EnlaceEmpleo />} />

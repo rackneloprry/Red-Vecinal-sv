@@ -50,3 +50,34 @@ export function finDeTurno(texto, ahora = new Date()) {
 
 /** ¿Se pudo leer el horario? */
 export const horarioLegible = (texto) => rangosHorario(texto).length > 0
+
+// ---------- Horario por día (como Google): [ {abre:'06:00', cierra:'19:00'} | null ] × 7, domingo primero ----------
+const aMin = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + (m || 0) }
+const hora12 = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number)
+  const s = h < 12 ? 'a. m.' : 'p. m.'
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return `${h12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${s}`
+}
+export const rangoTexto = (d) => (d ? `${hora12(d.abre)} – ${hora12(d.cierra)}` : 'Cerrado')
+const NOMBRES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+/** ¿Está abierto ahora según su horario? { abierto, texto } o null si no tiene horario por día. */
+export function estadoHorario(semana, ahora = new Date()) {
+  if (!Array.isArray(semana) || semana.length !== 7 || !semana.some(Boolean)) return null
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/El_Salvador', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(ahora).map((p) => [p.type, p.value]))
+  const dia = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(partes.weekday)
+  const min = Number(partes.hour) * 60 + Number(partes.minute)
+  const hoy = semana[dia]
+  if (hoy && min >= aMin(hoy.abre) && min < aMin(hoy.cierra)) {
+    const faltan = aMin(hoy.cierra) - min
+    return { abierto: true, texto: faltan <= 60 ? `Abierto · cierra pronto (${hora12(hoy.cierra)})` : `Abierto · cierra a las ${hora12(hoy.cierra)}` }
+  }
+  if (hoy && min < aMin(hoy.abre)) return { abierto: false, texto: `Cerrado · abre hoy a las ${hora12(hoy.abre)}` }
+  for (let i = 1; i <= 7; i++) {
+    const d = semana[(dia + i) % 7]
+    if (d) return { abierto: false, texto: `Cerrado · abre ${i === 1 ? 'mañana' : `el ${NOMBRES[(dia + i) % 7]}`} a las ${hora12(d.abre)}` }
+  }
+  return { abierto: false, texto: 'Cerrado' }
+}

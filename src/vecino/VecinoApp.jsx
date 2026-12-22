@@ -2,10 +2,12 @@
  * Vista principal del vecino: encabezado con dirección, búsqueda, interruptor
  * de vecindarios cercanos, 4 pestañas, carrito flotante y acceso a "Mis pedidos".
  */
-import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic, Compass } from 'lucide-react'
-import Inicio, { ATAJOS } from './Inicio.jsx'
+import Inicio, { ATAJOS, HojaTienda } from './Inicio.jsx'
+import PerfilNegocio from './PerfilNegocio.jsx'
+import { useTiendasCercanas } from './Pedir.jsx'
 import { useUsarMiUbicacion, permisoUbicacion } from './MiUbicacion.jsx'
 import { useBotonAtras, useDobleAtrasParaSalir } from '../hooks/useBotonAtras.js'
 import { useVoz } from '../hooks/useVoz.js'
@@ -78,7 +80,9 @@ function CarritoFlotante({ catalogo, onAbrir }) {
 }
 
 export default function VecinoApp() {
-  const { ubicacion, setUbicacion, visita, setVisita, zona, coloniaPorId, cargarColonias, sesion, avisar, errorSesion } = useApp()
+  const { ubicacion, setUbicacion, visita, setVisita, zona, coloniaPorId, cargarColonias, sesion, avisar, errorSesion, perfilNegocio, abrirPerfil } = useApp()
+  const { id: idRuta } = useParams()
+  const [tiendaId, setTiendaId] = useState(null)
   const [otroLugar, setOtroLugar] = useState(false) // hoja "Otro lugar"
   const [permiso, setPermiso] = useState('prompt')
   const mirando = visita?.modo === 'explorar'
@@ -101,6 +105,20 @@ export default function VecinoApp() {
     else setOtroLugar(true)
   }
   useAvisoRespuestas(catalogo.data)
+  // Enlace compartido red-vecinal.online/negocio/ID: abre el perfil de ese negocio
+  useEffect(() => { if (idRuta) { abrirPerfil(idRuta); navigate('/', { replace: true }) } }, [idRuta]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cercanas = useTiendasCercanas(catalogo.data)
+  const { intentar, modal: modalAgregar } = useAgregarConConfirmacion()
+  const perfilC = perfilNegocio ? catalogo.data?.comercios.find((c) => c.id === perfilNegocio) : null
+  const tiendaC = tiendaId ? catalogo.data?.comercios.find((c) => c.id === tiendaId) : null
+  const pedirDesdePerfil = (c) => {
+    abrirPerfil(null)
+    if (c.categoria === 'comida') setTiendaId(c.id)
+    else { setVista('servicios'); setSubInicial(c.subcategoria); setBusqueda(''); window.scrollTo({ top: 0 }) }
+  }
+  const perfil = perfilC && (
+    <PerfilNegocio comercio={perfilC} productos={catalogo.data?.porComercio[perfilC.id] ?? []} onPedir={() => pedirDesdePerfil(perfilC)} onCerrar={() => abrirPerfil(null)} />
+  )
 
   const activos = useConsulta(
     async () => {
@@ -126,7 +144,7 @@ export default function VecinoApp() {
   })
   const props = useMemo(() => ({ catalogo: catalogo.data, ranking, busqueda, abrirCarrito: () => setCheckout(true) }), [catalogo.data, ranking, busqueda])
 
-  if (!ubicacion && !visita) return <Bienvenida />
+  if (!ubicacion && !visita) return <><Bienvenida />{perfil}</>
   const col = coloniaPorId[zona?.colonia_id]
   const casa = coloniaPorId[ubicacion?.colonia_id]
   const actual = PESTANAS.find((p) => p.id === vista)
@@ -242,6 +260,9 @@ export default function VecinoApp() {
         )}
       </Hoja>
 
+      {perfil}
+      {tiendaC && <HojaTienda comercio={tiendaC} catalogo={catalogo.data} ranking={ranking} cercanas={cercanas} onAgregar={intentar} abrirCarrito={() => { setTiendaId(null); setCheckout(true) }} onCerrar={() => setTiendaId(null)} />}
+      {modalAgregar}
       {checkout && catalogo.data && (
         <Checkout catalogo={catalogo.data} onCerrar={() => setCheckout(false)}
           onCreado={(pedido) => { setCheckout(false); navigate(`/mis-pedidos?nuevo=${pedido.id}`) }} />

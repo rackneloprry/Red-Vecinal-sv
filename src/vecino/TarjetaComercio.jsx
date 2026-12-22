@@ -7,7 +7,8 @@ import { Plus, ChevronDown, ChevronUp, Clock, Bike, Footprints, AlertTriangle, G
 import { useApp } from '../context/AppContext.jsx'
 import { usd } from '../lib/formato.js'
 import { etaRecoger, etaDomicilio, insigniaEnvioGratis, NIVEL_FILA } from '../lib/negocio.js'
-import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio } from '../components/Negocio.jsx'
+import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio, SinPublicar, BotonPerfil } from '../components/Negocio.jsx'
+import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import { EstadoTienda, EtiquetaProximidad, cx, InsigniaDemo } from '../components/ui.jsx'
 import { BotonFiado } from './Fiado.jsx'
 import { QueNecesitas } from './Pedir.jsx'
@@ -54,7 +55,7 @@ export function FilaProducto({ p, onAgregar, bloqueado, motivo }) {
   const agotado = p.stock === 0
   return (
     <li className="flex items-center gap-3 py-2">
-      {p.imagen_url ? <img src={p.imagen_url} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-stone-200" />
+      {p.imagen_url ? <FotoAmpliable src={p.imagen_url} titulo={p.nombre} className="h-12 w-12 rounded-xl ring-1 ring-stone-200" />
         : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-100"><Package className="h-5 w-5 text-stone-300" /></span>}
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-tight text-stone-800">{p.nombre}</p>
@@ -94,10 +95,11 @@ export default function TarjetaComercio({ comercio, productos, onAgregar, rankin
       <div className={cx('h-1.5', comercio.estado_tienda === 'preventa' ? 'bg-maiz-300' : 'bg-transparent')} />
       <div className="p-4">
         <div className="flex gap-3">
-          <LogoNegocio comercio={comercio} />
+          <LogoNegocio comercio={comercio} ampliable />
           <div className="min-w-0 flex-1">
             <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
             <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /> · {comercio.pasaje}</p>
+            <BotonPerfil comercio={comercio} />
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <EtiquetaMio comercio={comercio} />
               <EstadoTienda comercio={comercio} />
@@ -117,7 +119,7 @@ export default function TarjetaComercio({ comercio, productos, onAgregar, rankin
             {cerrado ? 'Cerrado ahora.' : 'Se acabó lo de hoy.'} Podés dejar tu pedido programado para más tarde.
           </p>
         )}
-        {lista.length === 0 ? <p className="mt-3 text-sm text-stone-500">Este comercio aún no publica productos.</p> : (
+        {lista.length === 0 ? <SinPublicar comercio={comercio} /> : (
           <>
             {lista.length > 2 && <QueNecesitas comercio={comercio} productos={productos} cercanas={cercanas} />}
             {lista.length > VISIBLES && !expandido && <p className="mt-3 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-stone-500"><Sparkles className="h-3.5 w-3.5 text-maiz-500" /> Lo más pedido ahora</p>}

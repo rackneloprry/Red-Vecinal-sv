@@ -669,3 +669,36 @@ await como(UE, `select ajustar_stock($1, 'agotado')`, [prodS.id])
 console.log((await db.query(`select stock from productos_servicios where id = $1`, [prodS.id])).rows[0].stock === 0 ? '✔' : '✘', 'el empleado con permiso de inventario marca "Agotado"')
 await como(U.dueno, `select permiso_inventario_empleado($1, false)`, [invS.id])
 await falla('sin permiso de inventario no cambia el stock', UE, `select ajustar_stock($1, 'ilimitado')`, [prodS.id])
+
+// ── 022 · Perfil del negocio y reseñas ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await falla('sin cuenta no se reseña', U.cli, `select escribir_resena($1, 5, 'Muy rico')`, [com])
+await falla('el dueño no reseña su propio negocio', U.dueno, `select escribir_resena($1, 5, 'El mejor')`, [com])
+await falla('estrellas fuera de 1 a 5 no', UV1, `select escribir_resena($1, 6)`, [com])
+await como(UV1, `select escribir_resena($1, 5, 'Las tortillas siempre calientitas')`, [com])
+await como(UV2, `select escribir_resena($1, 4)`, [com])
+let valR = (await db.query(`select valoracion, num_resenas from comercios where id = $1`, [com])).rows[0]
+console.log(+valR.valoracion === 4.5 && valR.num_resenas === 2 ? '✔' : '✘', `valoración del negocio: ${valR.valoracion} con ${valR.num_resenas} reseñas`)
+await como(UV1, `select escribir_resena($1, 3, 'Ahora tardaron')`, [com])
+valR = (await db.query(`select valoracion, num_resenas from comercios where id = $1`, [com])).rows[0]
+console.log(+valR.valoracion === 3.5 && valR.num_resenas === 2 ? '✔' : '✘', 'cambiar tu reseña no la duplica')
+await como(U.dueno, `update comercios set valoracion = 5, num_resenas = 99 where id = $1`, [com])
+valR = (await db.query(`select valoracion, num_resenas from comercios where id = $1`, [com])).rows[0]
+console.log(+valR.valoracion === 3.5 && valR.num_resenas === 2 ? '✔' : '✘', 'el dueño no puede inflar su valoración')
+const visiblesR = (await como(U.cli, `select * from resenas_de($1)`, [com])).rows
+const r1R = visiblesR.find((r) => r.texto === 'Ahora tardaron')
+console.log(visiblesR.length === 2 && r1R?.autor === 'Carmen L.' && !('autor_id' in r1R) ? '✔' : '✘', 'cualquiera ve las reseñas, con solo primer nombre e inicial')
+await falla('la tabla de reseñas no se lee directo', U.cli, `select count(*) from resenas`)
+await como(U.dueno, `select responder_resena($1, 'Gracias, ya mejoramos')`, [r1R.id])
+await falla('otra persona no responde por el negocio', UV2, `select responder_resena($1, 'jaja')`, [r1R.id])
+console.log((await como(U.cli, `select respuesta from resenas_de($1) where id = $2`, [com, r1R.id])).rows[0].respuesta === 'Gracias, ya mejoramos' ? '✔' : '✘', 'el dueño responde la reseña')
+await como(UV2, `select reportar_resena($1, 'Es mentira')`, [r1R.id])
+console.log((await db.query(`select count(*)::int n from reportes where contexto->>'resena_id' = $1`, [r1R.id])).rows[0].n === 1 ? '✔' : '✘', 'una reseña se puede reportar al coordinador')
+await falla('solo el coordinador oculta reseñas', U.dueno, `select admin_ocultar_resena($1, true)`, [r1R.id])
+await como(U.admin, `select admin_ocultar_resena($1, true)`, [r1R.id])
+valR = (await db.query(`select valoracion, num_resenas from comercios where id = $1`, [com])).rows[0]
+console.log(+valR.valoracion === 4 && valR.num_resenas === 1 && (await como(U.cli, `select count(*)::int n from resenas_de($1)`, [com])).rows[0].n === 1 ? '✔' : '✘', 'al ocultarla, deja de verse y de contar')
+console.log((await como(UV1, `select count(*)::int n from resenas_de($1) where es_mia`, [com])).rows[0].n === 1 ? '✔' : '✘', 'quien la escribió todavía la ve (para cambiarla)')
+await como(U.dueno, `update comercios set lo_especial = 'Tortillas de maíz criollo', horario_semana = '[null,{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"06:00","cierra":"19:00"},{"abre":"07:00","cierra":"12:00"}]', telefono_mayoreo = '7000-1111', nota_mayoreo = 'Más de 100 tortillas, con un día de anticipación' where id = $1`, [com])
+console.log((await db.query(`select jsonb_array_length(horario_semana) n from comercios where id = $1`, [com])).rows[0].n === 7 ? '✔' : '✘', 'el dueño guarda horario por día, lo especial y contacto para pedidos grandes')
+await falla('el horario semanal debe tener 7 días', U.dueno, `update comercios set horario_semana = '[]' where id = $1`, [com])

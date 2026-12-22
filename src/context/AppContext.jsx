@@ -31,6 +31,8 @@ export function AppProvider({ children }) {
   const [taxo, setTaxo] = useState({ categorias: [], subcategorias: [] })
   const [ubicacion, setUbicacionState] = useState(() => leerPref('ubicacion', null))
   const [verVecinas, setVerVecinasState] = useState(() => leerPref('vecinas', false))
+  // Perfil del negocio abierto (como en Google: foto, horario, reseñas, contacto)
+  const [perfilNegocio, abrirPerfil] = useState(null)
   // "Usar mi ubicación" fuera de casa: zona temporal para mirar (no cambia la casa guardada)
   const [visita, setVisitaState] = useState(() => { try { return JSON.parse(sessionStorage.getItem('rv:visita') || 'null') } catch { return null } })
   const setVisita = useCallback((v) => {
@@ -230,7 +232,7 @@ export function AppProvider({ children }) {
     listo, errorSesion, sesion, perfil, recargarPerfil: () => cargarPerfil(uid), esAnonimo, cuentaReal, cerrarSesion,
     colonias, coloniaPorId, cargarColonias, taxonomia, ubicacion, setUbicacion, visita, setVisita, zona, verVecinas, setVerVecinas, anillo, anilloDesde,
     carrito, setCarrito, vaciarCarrito, agregar, agregarVarios, cambiarCantidad,
-    toast, avisar,
+    toast, avisar, perfilNegocio, abrirPerfil,
     ...misNegocios,
   }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>

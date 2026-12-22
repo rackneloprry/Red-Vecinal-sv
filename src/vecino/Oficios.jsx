@@ -10,7 +10,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { esAlquiler } from '../lib/negocio.js'
 import { disponibilidad, textoDisponibilidad, DIAS_CORTOS, diaSemana, enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
 import { Boton, Hoja, EtiquetaProximidad, InsigniaDemo, cx } from '../components/ui.jsx'
-import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio } from '../components/Negocio.jsx'
+import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio, BotonPerfil } from '../components/Negocio.jsx'
 
 // Para alquileres por días (camión, herramientas, trajes) se pregunta por el alquiler, no por "un trabajo"
 const mensajeOficio = (taxonomia, c) => (esAlquiler(taxonomia, c)
@@ -46,6 +46,7 @@ export function TarjetaOficio({ comercio, marcas }) {
       </button>
       <BotonFavorito comercio={comercio} />
       </div>
+      <BotonPerfil comercio={comercio} />
       <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-stone-800"><BadgeDollarSign className="h-4 w-4 text-amber-600" /> {comercio.tarifa_referencia || 'A convenir'}</p>
       <MiniSemana dias={disp.dias.slice(0, 7)} />
       {tel && (
