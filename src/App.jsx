@@ -34,6 +34,7 @@ const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
 const ProveedorApp = lazy(() => import('./proveedor/ProveedorApp.jsx'))
 const AnuncianteApp = lazy(() => import('./anunciante/AnuncianteApp.jsx'))
 const CensoApp = lazy(() => import('./censo/CensoApp.jsx'))
+const PaginaEliminarCuenta = lazy(() => import('./cuenta/EliminarCuenta.jsx'))
 const Privacidad = lazy(() => import('./legal/Legal.jsx').then((m) => ({ default: m.Privacidad })))
 const Terminos = lazy(() => import('./legal/Legal.jsx').then((m) => ({ default: m.Terminos })))
 
@@ -93,6 +94,7 @@ export default function App() {
         <Route path="/censo" element={<Guardia permitido={(p) => activo(p) && ['censista', 'admin'].includes(p.rol)} texto="Solo censistas asignados por el coordinador."><CensoApp /></Guardia>} />
         <Route path="/admin" element={<Guardia permitido={(p) => activo(p) && p.rol === 'admin'} texto="Solo coordinadores."><AdminApp /></Guardia>} />
         <Route path="/privacidad" element={<Privacidad />} />
+        <Route path="/eliminar-cuenta" element={<PaginaEliminarCuenta />} />
         <Route path="/terminos" element={<Terminos />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

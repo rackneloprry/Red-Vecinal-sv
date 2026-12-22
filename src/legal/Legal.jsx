@@ -6,10 +6,10 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 
-const CONTACTO = 'alex3427al@gmail.com'
+export const CONTACTO = 'alex3427al@gmail.com'
 const ACTUALIZADO = '16 de diciembre de 2026'
 
-function Pagina({ titulo, children }) {
+export function Pagina({ titulo, children }) {
   return (
     <div className="min-h-dvh bg-stone-50">
       <header className="sticky top-0 z-10 bg-vecinal-800 text-white">
@@ -68,7 +68,7 @@ export function Privacidad() {
       <p>Mientras tengas tu cuenta. Los pedidos se conservan como historial para vos y para el comercio. Si borrás tu cuenta, eliminamos tus datos personales, salvo lo que debamos guardar por ley.</p>
 
       <H>Tus derechos</H>
-      <p>Podés pedir ver, corregir o borrar tus datos, o borrar tu cuenta, escribiendo al correo de abajo. Respondemos en un plazo razonable.</p>
+      <p>Podés borrar tu cuenta vos mismo desde <b>Mi cuenta › Eliminar mi cuenta</b>, o seguir los pasos en <Link className="font-semibold text-vecinal-700 underline" to="/eliminar-cuenta">red-vecinal.online/eliminar-cuenta</Link>. También podés pedir ver, corregir o borrar tus datos escribiendo al correo de abajo. Respondemos en un plazo razonable.</p>
 
       <H>Menores de edad</H>
       <p>Para crear una cuenta, registrar un negocio o repartir tenés que ser mayor de 18 años.</p>

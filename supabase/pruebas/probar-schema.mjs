@@ -980,3 +980,36 @@ await falla('nadie escribe directo en anticipos', U.dueno, `update anticipos set
 await como(U.admin, `select admin_config('anticipo_max_pct', '20')`)
 await falla('tope mayor al permitido', U.admin, `select admin_config('anticipo_max_pct', '80')`)
 console.log('✔ el coordinador ajusta el tope de anticipos')
+
+// ── 030 · Eliminar mi cuenta ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const UZ = '00000000-0000-0000-0000-00000000c0d1'
+await db.exec(`insert into auth.users(id, email, is_anonymous, raw_user_meta_data) values ('${UZ}', 'borrar@x.sv', false, '{"nombre":"Persona Borrar"}')`)
+await db.exec(`update productos_servicios set stock = 50 where comercio_id = '${com}'`)
+const pz = (await pedir(UZ, { cliente_nombre: 'Persona Borrar', cliente_telefono: '7123-4567', items: [{ producto_id: p1, cantidad: 1 }], paga_con: 10 })).rows[0]
+const noZ = (await como(UZ, `select puedo_eliminar_mi_cuenta() r`)).rows[0].r
+console.log(noZ && /pedidos en curso/.test(noZ) ? '✔' : '✘', `con un pedido en curso no se puede borrar: ${noZ}`)
+try { await db.query(`select eliminar_datos_de($1)`, [UZ]); console.log('✘ borró con un pedido en curso') } catch (e) { console.log('✔ bloqueado también en el servidor →', e.message.slice(0, 50)) }
+await como(UZ, `select actualizar_estado_pedido($1,'cancelado','ya no')`, [pz.id])
+console.log((await como(UZ, `select puedo_eliminar_mi_cuenta() r`)).rows[0].r === null ? '✔' : '✘', 'sin pendientes, se puede borrar')
+await falla('un usuario no puede llamar el borrado del servidor', UZ, `select eliminar_datos_de($1)`, [UZ])
+await db.query(`select eliminar_datos_de($1)`, [UZ])
+await db.exec(`delete from auth.users where id = '${UZ}'`)
+const pzD = (await db.query(`select cliente_id, cliente_nombre, pasaje, casa from pedidos where id = $1`, [pz.id])).rows[0]
+const telZ = (await db.query(`select count(*)::int n from pedido_contactos where pedido_id = $1`, [pz.id])).rows[0].n
+const perfZ = (await db.query(`select count(*)::int n from perfiles where id = $1`, [UZ])).rows[0].n
+console.log(pzD && pzD.cliente_id === null && pzD.cliente_nombre === 'Cuenta eliminada' && pzD.pasaje === '—' && telZ === 0 && perfZ === 0 ? '✔' : '✘',
+  'cuenta borrada: el pedido queda para el negocio sin nombre, dirección ni teléfono, y el perfil desaparece')
+// Dueño de un negocio con historial: el negocio queda pausado y sin dueño
+const UZ2 = '00000000-0000-0000-0000-00000000c0d2'
+await db.exec(`insert into auth.users(id, email, is_anonymous, raw_user_meta_data) values ('${UZ2}', 'duenoborrar@x.sv', false, '{"nombre":"Dueño Borrar"}')`)
+const cz = (await db.query(`insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_aprobacion,estado_tienda,telefono) values ($1,'Tienda Que Se Va','c10-1','P1','comida','tienda','activo','abierto','7000-0099') returning id`, [UZ2])).rows[0].id
+const cz2 = (await db.query(`insert into comercios(owner_id,nombre,colonia_id,pasaje,categoria,subcategoria,estado_aprobacion,estado_tienda) values ($1,'Tienda Sin Ventas','c10-1','P1','comida','tienda','activo','abierto') returning id`, [UZ2])).rows[0].id
+const prz = (await db.query(`insert into productos_servicios(comercio_id,nombre,precio,tipo) values ($1,'Pan',1,'producto') returning id`, [cz])).rows[0].id
+const pzz = (await como(U.cli, `select * from crear_pedido_con_stock($1::jsonb)`, [JSON.stringify({ comercio_id: cz, tipo_entrega: 'retiro', colonia_id: 'c10-1', pasaje: 'P1', casa: '1', metodo_pago: 'efectivo', items: [{ producto_id: prz, cantidad: 1 }] })])).rows[0]
+await db.exec(`reset role; update pedidos set estado = 'entregado', entregado_at = now() where id = '${pzz.id}'`)
+await db.query(`select eliminar_datos_de($1)`, [UZ2])
+await db.exec(`delete from auth.users where id = '${UZ2}'`)
+const czD = (await db.query(`select owner_id, estado_aprobacion, telefono from comercios where id = $1`, [cz])).rows[0]
+const cz2D = (await db.query(`select count(*)::int n from comercios where id = $1`, [cz2])).rows[0].n
+console.log(czD && czD.owner_id === null && czD.estado_aprobacion === 'pausado' && !czD.telefono && cz2D === 0 ? '✔' : '✘', 'sus negocios: con historial quedan pausados y sin dueño; sin ventas se borran')

@@ -4,6 +4,7 @@
  * accesos por rol y solicitudes: registrar negocio, ser repartidor, registrar ruta.
  */
 import { TarjetaAvisos } from '../components/AvisosTelefono.jsx'
+import { TarjetaEliminarCuenta } from './EliminarCuenta.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, LogIn, LogOut, Store, Bike, Route, ShieldCheck, Mail, KeyRound, UserRound, Clock, CheckCircle2, Truck, Megaphone, ClipboardList, LifeBuoy } from 'lucide-react'
@@ -292,6 +293,7 @@ export default function Cuenta() {
           </div>
         </div>
         <p className="pt-2 text-center text-xs text-stone-500"><Link className="underline" to="/privacidad">Privacidad</Link> · <Link className="underline" to="/terminos">Condiciones del servicio</Link></p>
+        <TarjetaEliminarCuenta />
       </main>
     </div>
   )
