@@ -8,11 +8,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { supabase, q } from '../lib/supabase.js'
+import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { desbloquearAudio, mantenerPantalla, reactivarPantallaAlVolver, sonarTimbre, hablar, callar } from '../lib/alertas.js'
-import { Boton, Cargando, ErrorCaja, Vacio, cx } from '../components/ui.jsx'
+import { Boton, Cargando, ErrorCaja, Vacio, Confirmar, cx } from '../components/ui.jsx'
 import { finDeTurno } from '../lib/horario.js'
 import { hora } from '../lib/formato.js'
 import Tablero from './Tablero.jsx'
@@ -26,6 +26,8 @@ import LibretaFiado from './LibretaFiado.jsx'
 import Surtir from './Surtir.jsx'
 import PreguntasMostrador from './PreguntasMostrador.jsx'
 import TraspasosMostrador from './TraspasosMostrador.jsx'
+import OtrosNegocios from './OtrosNegocios.jsx'
+import Equipo from './Equipo.jsx'
 import AgendaOficio from './AgendaOficio.jsx'
 import { flujoDe } from '../lib/negocio.js'
 
@@ -46,7 +48,14 @@ export default function MostradorApp() {
   const [, setPantalla] = useState(false)
   const [registrar, setRegistrar] = useState(false)
 
-  const mios = useConsulta(() => q(supabase.from('comercios').select('*').eq('owner_id', uid).order('created_at')), [uid], { tablas: [{ tabla: 'comercios', filtro: `owner_id=eq.${uid}` }] })
+  // Negocios propios + negocios donde trabaja como empleado (marcados con _empleo)
+  const mios = useConsulta(async () => {
+    const [propios, empleos] = await Promise.all([
+      q(supabase.from('comercios').select('*').eq('owner_id', uid).order('created_at')),
+      q(supabase.from('empleados_comercio').select('id, puede_inventario, comercios(*)').eq('user_id', uid).eq('estado', 'activo')),
+    ])
+    return [...propios, ...empleos.filter((e) => e.comercios).map((e) => ({ ...e.comercios, _empleo: { id: e.id, inventario: e.puede_inventario } }))]
+  }, [uid], { tablas: [{ tabla: 'comercios', filtro: `owner_id=eq.${uid}` }, { tabla: 'empleados_comercio', filtro: `user_id=eq.${uid}` }] })
   const activos = (mios.data ?? []).filter((c) => c.estado_aprobacion === 'activo')
   const comercio = activos.find((c) => c.id === comercioId) ?? activos[0]
   // Los oficios por obra abren en "Mis días"; los demás en "Pedidos"
@@ -70,7 +79,13 @@ export default function MostradorApp() {
 
   const actualizar = useCallback(async (cambios) => {
     mios.setData((l) => l.map((c) => (c.id === comercio.id ? { ...c, ...cambios } : c)))
-    try { await q(supabase.from('comercios').update(cambios).eq('id', comercio.id)); return true } catch (e) { avisar(e.message, 'error'); mios.recargar(); return false }
+    try {
+      // Abrir/cerrar y la fila van por una función que también acepta a los empleados
+      const soloMostrador = Object.keys(cambios).every((k) => ['estado_tienda', 'nivel_fila'].includes(k))
+      if (soloMostrador) await rpc('estado_mostrador', { p_comercio: comercio.id, p_estado_tienda: cambios.estado_tienda ?? null, p_nivel_fila: cambios.nivel_fila ?? null })
+      else await q(supabase.from('comercios').update(cambios).eq('id', comercio.id))
+      return true
+    } catch (e) { avisar(e.message, 'error'); mios.recargar(); return false }
   }, [comercio?.id, mios, avisar])
 
   const activarSonido = async ({ esperar = false } = {}) => {
@@ -143,7 +158,15 @@ export default function MostradorApp() {
   }
 
   const esOficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio'
-  const SECCIONES = [
+  const empleo = comercio._empleo   // si atiende como empleado: solo lo del día a día
+  const elegir = (id) => { setComercioId(id); guardarPref('mostrador:comercio', id); setSeccion('pedidos') }
+  // Los otros negocios abiertos de la misma persona también suenan (ver OtrosNegocios)
+  const otrosAbiertos = activos.filter((c) => c.id !== comercio.id && c.estado_tienda !== 'cerrado')
+  const SECCIONES = empleo ? [
+    { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
+    ...(empleo.inventario ? [{ id: 'productos', n: 'Inventario', i: Package }] : []),
+    { id: 'agenda', n: 'Turnos', i: CalendarDays },
+  ] : [
     ...(esOficio ? [{ id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
     { id: 'productos', n: 'Inventario', i: Package },
@@ -161,10 +184,10 @@ export default function MostradorApp() {
         <div className="flex items-center gap-2 px-4 py-3">
           <Link to="/cuenta" className="rounded-full p-2 hover:bg-white/10" aria-label="Salir del mostrador"><ArrowLeft className="h-5 w-5" /></Link>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">Modo Mostrador</p>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">{empleo ? 'Atendiendo como empleado' : 'Modo Mostrador'}</p>
             {activos.length > 1 ? (
-              <select className="max-w-full truncate bg-transparent font-bold outline-none [&>option]:text-stone-900" value={comercio.id} onChange={(e) => { setComercioId(e.target.value); guardarPref('mostrador:comercio', e.target.value) }}>
-                {activos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              <select className="max-w-full truncate bg-transparent font-bold outline-none [&>option]:text-stone-900" value={comercio.id} onChange={(e) => elegir(e.target.value)}>
+                {activos.map((c) => <option key={c.id} value={c.id}>{c.estado_tienda !== 'cerrado' ? '🟢' : '⚪'} {c.nombre}</option>)}
               </select>
             ) : <p className="truncate font-bold">{comercio.nombre}</p>}
           </div>
@@ -202,19 +225,28 @@ export default function MostradorApp() {
         )}
       </header>
       <main className="px-4 pb-28 pt-4">
+        <OtrosNegocios otros={otrosAbiertos} turnoAbierto={turno} voz={voz} onIr={elegir} />
         {/* Siempre escuchando preguntas de vecinos; la tarjeta se ve en Pedidos */}
         <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
         <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />
-        {seccion === 'dias' && esOficio && <AgendaOficio key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
+        {seccion === 'dias' && esOficio && !empleo && <AgendaOficio key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
         {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} />}
-        {seccion === 'productos' && <Inventario comercio={comercio} />}
-        {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} />}
-        {seccion === 'fiado' && <LibretaFiado comercio={comercio} onActualizar={actualizar} />}
-        {seccion === 'surtir' && <Surtir comercio={comercio} />}
-        {seccion === 'numeros' && <Numeros comercio={comercio} />}
-        {seccion === 'invitar' && <Invitar key={comercio.id} comercio={comercio} />}
-        {seccion === 'ajustes' && <Ajustes key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
+        {seccion === 'productos' && (!empleo || empleo.inventario) && <Inventario comercio={comercio} />}
+        {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} esDueno={!empleo} />}
+        {empleo && <SalirDelEquipo empleo={empleo} comercio={comercio} onListo={() => { setComercioId(null); mios.recargar() }} />}
+        {!empleo && seccion === 'fiado' && <LibretaFiado comercio={comercio} onActualizar={actualizar} />}
+        {!empleo && seccion === 'surtir' && <Surtir comercio={comercio} />}
+        {!empleo && seccion === 'numeros' && <Numeros comercio={comercio} />}
+        {!empleo && seccion === 'invitar' && <Invitar key={comercio.id} comercio={comercio} />}
+        {!empleo && seccion === 'ajustes' && <Equipo key={`e-${comercio.id}`} comercio={comercio} />}
+        {!empleo && seccion === 'ajustes' && <Ajustes key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
+        {!empleo && seccion === 'ajustes' && (
+          <button type="button" onClick={() => setRegistrar(true)} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left ring-1 ring-stone-200">
+            <Store className="h-6 w-6 text-vecinal-700" /><span className="flex-1"><span className="block font-bold">Agregar otro negocio</span><span className="text-sm text-stone-600">Con la misma cuenta: cada uno con su horario y sus pedidos</span></span>
+          </button>
+        )}
       </main>
+      {registrar && <RegistrarComercio onCerrar={() => setRegistrar(false)} onListo={() => { setRegistrar(false); mios.recargar() }} />}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${SECCIONES.length}, minmax(0, 1fr))` }}>
           {SECCIONES.map((s) => (
@@ -226,5 +258,18 @@ export default function MostradorApp() {
         </div>
       </nav>
     </div>
+  )
+}
+
+/** El empleado puede dejar de atender un negocio (por ejemplo, si ya no trabaja ahí). */
+function SalirDelEquipo({ empleo, comercio, onListo }) {
+  const { avisar } = useApp()
+  const [preguntar, setPreguntar] = useState(false)
+  const salir = async () => { try { await rpc('quitar_empleado', { p_empleado: empleo.id }); avisar(`Ya no atendés ${comercio.nombre}`); onListo() } catch (e) { avisar(e.message, 'error') } }
+  return (
+    <>
+      <button type="button" onClick={() => setPreguntar(true)} className="mt-6 w-full py-3 text-center text-sm font-semibold text-stone-500 underline underline-offset-2">Ya no trabajo en {comercio.nombre}</button>
+      <Confirmar abierta={preguntar} titulo={`¿Dejar de atender ${comercio.nombre}?`} texto="Ya no vas a ver sus pedidos. Si volvés a trabajar ahí, el dueño te manda otro enlace." peligro textoOk="Dejar de atender" onOk={salir} onCancelar={() => setPreguntar(false)} />
+    </>
   )
 }

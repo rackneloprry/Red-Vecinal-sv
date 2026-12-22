@@ -578,3 +578,52 @@ await db.exec(`update proveedores set estado_aprobacion = 'pausado' where id = '
 console.log((await db.query(`select estado_aprobacion from rutas_ambulantes where proveedor_id = $1`, [provAgua.id])).rows[0].estado_aprobacion === 'pausado' ? '✔' : '✘', 'si se pausa el proveedor, se pausa su venta a las casas')
 await como(UA, `select ruta_de_proveedor($1, false)`, [provAgua.id])
 console.log((await db.query(`select count(*)::int n from rutas_ambulantes where proveedor_id = $1`, [provAgua.id])).rows[0].n === 0 ? '✔' : '✘', 'el proveedor puede quitar su venta a las casas')
+
+// ── 019 · Empleados de un negocio ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const UE = '00000000-0000-0000-0000-0000000000e1'
+await db.exec(`insert into auth.users(id, email, is_anonymous) values ('${UE}', 'empleada@x.sv', false)`)
+const totPedE = (await db.query(`select count(*)::int n from pedidos where comercio_id = $1`, [com])).rows[0].n
+const verPedE = async () => (await como(UE, `select count(*)::int n from pedidos where comercio_id = $1`, [com])).rows[0].n
+console.log((await verPedE()) === 0 && totPedE > 0 ? '✔' : '✘', `antes de aceptar, la empleada no ve los pedidos (hay ${totPedE})`)
+await falla('alguien que no es el dueño no invita empleados', UE, `select invitar_empleado($1, 'Yo misma')`, [com])
+const invE = (await como(U.dueno, `select * from invitar_empleado($1, 'Karla', false)`, [com])).rows[0]
+console.log(/^[2-9A-Z]{8}$/.test(invE.codigo) ? '✔' : '✘', 'el dueño invita y recibe un código de 8 letras')
+const infoE = (await como(U.cli, `select * from info_empleo($1)`, [invE.codigo.toLowerCase()])).rows[0]
+console.log(infoE?.negocio === 'Tortillería Doña Toña' && infoE.para === 'Karla' && infoE.vigente ? '✔' : '✘', 'quien abre el enlace ve el negocio y su nombre (aunque no tenga cuenta)')
+await falla('sin cuenta de Google no se acepta el empleo', U.cli, `select aceptar_empleo($1)`, [invE.codigo])
+await falla('el dueño no se acepta a sí mismo', U.dueno, `select aceptar_empleo($1)`, [invE.codigo])
+await como(UE, `select aceptar_empleo($1)`, [invE.codigo])
+console.log((await verPedE()) === totPedE ? '✔' : '✘', 'al aceptar, la empleada ve los pedidos del negocio')
+await falla('el enlace no se puede usar dos veces', U.rep, `select aceptar_empleo($1)`, [invE.codigo])
+await como(UE, `select estado_mostrador($1, 'tanda', 'fila')`, [com])
+const trasE = (await db.query(`select estado_tienda, nivel_fila, nombre from comercios where id = $1`, [com])).rows[0]
+console.log(trasE.estado_tienda === 'tanda' && trasE.nivel_fila === 'fila' ? '✔' : '✘', 'la empleada abre/cierra la tienda y pone la fila')
+await como(UE, `update comercios set nombre = 'Hackeado' where id = $1`, [com])
+console.log((await db.query(`select nombre from comercios where id = $1`, [com])).rows[0].nombre === trasE.nombre ? '✔' : '✘', 'la empleada NO puede cambiar los datos del negocio')
+const prod1E = (await db.query(`select id, precio from productos_servicios where comercio_id = $1 limit 1`, [com])).rows[0]
+await como(UE, `update productos_servicios set precio = 99 where id = $1`, [prod1E.id])
+console.log(+(await db.query(`select precio from productos_servicios where id = $1`, [prod1E.id])).rows[0].precio !== 99 ? '✔' : '✘', 'sin permiso, la empleada no cambia precios')
+await falla('la empleada no se da permisos a sí misma', UE, `select permiso_inventario_empleado($1, true)`, [invE.id])
+await como(U.dueno, `select permiso_inventario_empleado($1, true)`, [invE.id])
+await como(UE, `update productos_servicios set precio = 99 where id = $1`, [prod1E.id])
+console.log(+(await db.query(`select precio from productos_servicios where id = $1`, [prod1E.id])).rows[0].precio === 99 ? '✔' : '✘', 'con permiso del dueño, la empleada maneja inventario y precios')
+await db.query(`update productos_servicios set precio = $2 where id = $1`, [prod1E.id, prod1E.precio])
+const fiadoTotE = (await db.query(`select count(*)::int n from cuentas_fiado where comercio_id = $1`, [com])).rows[0].n
+const fiadoEmpE = (await como(UE, `select count(*)::int n from cuentas_fiado where comercio_id = $1`, [com])).rows[0].n
+console.log(fiadoEmpE === 0 ? '✔' : '✘', `la empleada no ve la libreta de fiado (hay ${fiadoTotE})`)
+await db.exec('reset role')
+const recibidoE = (await db.query(`update pedidos set estado = 'recibido' where id = (select id from pedidos where comercio_id = $1 and estado <> 'recibido' order by created_at desc limit 1) returning id`, [com])).rows[0]
+if (recibidoE) {
+  await como(UE, `select actualizar_estado_pedido($1, 'preparando', null)`, [recibidoE.id])
+  console.log((await db.query(`select estado from pedidos where id = $1`, [recibidoE.id])).rows[0].estado === 'preparando' ? '✔' : '✘', 'la empleada atiende un pedido (pasa a preparando)')
+} else console.log('· sin pedido recibido para probar el cambio de estado')
+const listaE = (await como(U.dueno, `select nombre, estado from empleados_comercio where comercio_id = $1`, [com])).rows
+console.log(listaE.length === 1 && listaE[0].estado === 'activo' ? '✔' : '✘', 'el dueño ve a su equipo')
+const ajenaE = (await como(U.rep, `select count(*)::int n from empleados_comercio`, [])).rows[0].n
+console.log(ajenaE === 0 ? '✔' : '✘', 'nadie más ve el equipo del negocio')
+await como(UE, `select quitar_empleado($1)`, [invE.id])
+console.log((await verPedE()) === 0 ? '✔' : '✘', 'la empleada se puede salir y deja de ver los pedidos')
+const inv2E = (await como(U.dueno, `select * from invitar_empleado($1, 'Pedro')`, [com])).rows[0]
+await como(U.dueno, `select quitar_empleado($1)`, [inv2E.id])
+console.log((await como(U.cli, `select count(*)::int n from info_empleo($1)`, [inv2E.codigo])).rows[0].n === 0 ? '✔' : '✘', 'si el dueño quita una invitación, el enlace deja de servir')

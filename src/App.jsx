@@ -25,6 +25,7 @@ import MisPedidos from './vecino/MisPedidos.jsx'
 
 // Los modos de trabajo se cargan aparte: el vecino no descarga código que no usa
 const Cuenta = lazy(() => import('./cuenta/Cuenta.jsx'))
+const EnlaceEmpleo = lazy(() => import('./cuenta/Empleo.jsx').then((m) => ({ default: m.EnlaceEmpleo })))
 const MisListas = lazy(() => import('./vecino/MisListas.jsx'))
 const MostradorApp = lazy(() => import('./mostrador/MostradorApp.jsx'))
 const RepartidorApp = lazy(() => import('./repartidor/RepartidorApp.jsx'))
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="/" element={<VecinoApp />} />
         <Route path="/mis-pedidos" element={<MisPedidos />} />
         <Route path="/cuenta" element={<Cuenta />} />
+        <Route path="/equipo" element={<EnlaceEmpleo />} />
         <Route path="/listas" element={<MisListas />} />
         <Route path="/mostrador" element={<Guardia permitido={activo} texto="Tu cuenta está pausada."><MostradorApp /></Guardia>} />
         <Route path="/repartidor" element={<Guardia permitido={(p) => activo(p) && ['repartidor', 'admin'].includes(p.rol)} texto="Solo repartidores aprobados por el coordinador."><RepartidorApp /></Guardia>} />

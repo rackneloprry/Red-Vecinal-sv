@@ -89,6 +89,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `016_invitaciones.sql`: los negocios invitan a clientes, proveedores y repartidores con su enlace (`comercios.codigo_invitacion`); quién llegó queda en `invitaciones_aceptadas` y el cliente invitado tiene el negocio en sus favoritos.
   - `017_invitar_negocios.sql`: invitar a otros a registrar su negocio (cuenta cuando lo registran), cada negocio recibe el crédito de su propio enlace y se separan los nuevos de quienes ya usaban la app.
   - `018_proveedor_vende_a_casas.sql`: proveedores que además venden de casa en casa (agua, gas, pan…). Se activa con una pregunta en su registro o desde su panel, reusa sus datos, no pide aval y se aprueba junto con el proveedor. Nueva categoría “Agua purificada”.
+  - `019_empleados.sql`: empleados de un negocio. El dueño los invita con un enlace (`/equipo?e=CODIGO`, una sola vez, vence en 14 días); atienden pedidos, preguntas, traspasos y turnos, abren o cierran y ponen la fila desde su teléfono. Inventario y precios solo con permiso. No ven fiado, compras, números ni datos del negocio. También: los pedidos de todos los negocios abiertos de una persona suenan en el Mostrador.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

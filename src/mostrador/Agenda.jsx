@@ -12,7 +12,7 @@ import { ESTADO_CITA } from '../lib/negocio.js'
 import { sonarTimbre } from '../lib/alertas.js'
 import { Boton, Hoja, Campo, inputClase, Interruptor, ErrorCaja, Cargando, Vacio, Segmentado, cx } from '../components/ui.jsx'
 
-function Horarios({ comercio, onActualizar }) {
+function Horarios({ comercio, onActualizar, esDueno }) {
   const { avisar } = useApp()
   const [nuevo, setNuevo] = useState(false)
   const [dias, setDias] = useState([1, 2, 3, 4, 5])
@@ -33,7 +33,7 @@ function Horarios({ comercio, onActualizar }) {
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
-        <Interruptor id="agenda" activo={comercio.agenda_activa} onChange={(v) => onActualizar({ agenda_activa: v })} etiqueta={<span className="font-semibold">Recibir reservas de turno por la app</span>} />
+        {esDueno && <Interruptor id="agenda" activo={comercio.agenda_activa} onChange={(v) => onActualizar({ agenda_activa: v })} etiqueta={<span className="font-semibold">Recibir reservas de turno por la app</span>} />}
         <p className="mt-1 text-xs text-stone-500">Los vecinos solo ven horas libres dentro de estos bloques. La duración sale de cada servicio.</p>
       </div>
       <ErrorCaja error={disp.error} onReintentar={disp.recargar} />
@@ -112,12 +112,12 @@ function CitasDelDia({ comercio, turnoAbierto }) {
   )
 }
 
-export default function Agenda({ comercio, onActualizar, turnoAbierto }) {
+export default function Agenda({ comercio, onActualizar, turnoAbierto, esDueno = true }) {
   const [vista, setVista] = useState('citas')
   return (
     <div className="space-y-3">
       <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'citas', nombre: 'Turnos' }, { id: 'horarios', nombre: 'Horarios' }]} />
-      {vista === 'citas' ? <CitasDelDia comercio={comercio} turnoAbierto={turnoAbierto} /> : <Horarios comercio={comercio} onActualizar={onActualizar} />}
+      {vista === 'citas' ? <CitasDelDia comercio={comercio} turnoAbierto={turnoAbierto} /> : <Horarios comercio={comercio} onActualizar={onActualizar} esDueno={esDueno} />}
     </div>
   )
 }

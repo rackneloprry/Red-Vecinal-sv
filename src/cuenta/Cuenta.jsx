@@ -19,6 +19,7 @@ import VerificarIdentidad, { useMiVerificacion, EstadoIdentidad } from '../compo
 import ReclamarNegocio from './ReclamarNegocio.jsx'
 import { BotonAyuda } from '../components/ReportarProblema.jsx'
 import { AvisoInvitacionCuenta } from '../components/Invitacion.jsx'
+import { AvisoEmpleo } from './Empleo.jsx'
 import { leerInvitacion } from '../lib/invitacion.js'
 
 function IconoGoogle() {
@@ -151,14 +152,15 @@ function Accesos() {
     : ['comercio', 'proveedor'].includes(invitadoPara) ? invitadoPara : null))
   const resaltarRepartidor = params.get('registrar') === 'repartidor'
   const mis = useConsulta(async () => {
-    const [comercios, rutas, proveedores, anunciantes] = await Promise.all([
+    const [comercios, rutas, proveedores, anunciantes, empleos] = await Promise.all([
       q(supabase.from('comercios').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
       q(supabase.from('rutas_ambulantes').select('id, nombre, estado_aprobacion, proveedor_id').eq('owner_id', uid)),
       q(supabase.from('proveedores').select('id, nombre, estado_aprobacion').eq('owner_id', uid)),
       q(supabase.from('anunciantes').select('id, marca, estado_aprobacion').eq('owner_id', uid)),
+      q(supabase.from('empleados_comercio').select('id, comercios(nombre, estado_aprobacion)').eq('user_id', uid).eq('estado', 'activo')),
     ])
-    return { comercios, rutas, proveedores, anunciantes }
-  }, [uid], { tablas: ['comercios', 'rutas_ambulantes', 'proveedores', 'anunciantes'].map((tabla) => ({ tabla, filtro: `owner_id=eq.${uid}` })) })
+    return { comercios, rutas, proveedores, anunciantes, empleos }
+  }, [uid], { tablas: [...['comercios', 'rutas_ambulantes', 'proveedores', 'anunciantes'].map((tabla) => ({ tabla, filtro: `owner_id=eq.${uid}` })), { tabla: 'empleados_comercio', filtro: `user_id=eq.${uid}` }] })
   const { anunciantesActivos } = useConfigRed()
   const identidad = useMiVerificacion()
 
@@ -185,6 +187,7 @@ function Accesos() {
   const rutas = mis.data?.rutas ?? []
   const proveedores = mis.data?.proveedores ?? []
   const anunciantes = mis.data?.anunciantes ?? []
+  const empleos = (mis.data?.empleos ?? []).filter((e) => e.comercios?.estado_aprobacion === 'activo')
   const necesitaDui = !identidad.verificada && (comercios.some((c) => c.estado_aprobacion === 'pendiente') || proveedores.some((p) => p.estado_aprobacion === 'pendiente') || perfil?.solicitud_rol === 'repartidor')
   const Fila = ({ to, icono: Icono, titulo, texto, color }) => (
     <Link to={to} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-stone-200/70">
@@ -199,7 +202,8 @@ function Accesos() {
       {necesitaDui && <EstadoIdentidad v={identidad} onVerificar={() => setForm('dui')} />}
       {['censista', 'admin'].includes(perfil?.rol) && perfil?.estado === 'activo' && <Fila to="/censo" icono={ClipboardList} titulo="Modo Censo" texto="Registrar negocios del vecindario en persona" color="bg-amber-600 text-white" />}
       {perfil?.rol === 'admin' && <Fila to="/admin" icono={ShieldCheck} titulo="Panel de Coordinador" texto="Aprobaciones, pedidos activos y compras en bloque" color="bg-stone-900 text-white" />}
-      {comercios.filter((c) => c.estado_aprobacion === 'activo').length > 0 && <Fila to="/mostrador" icono={Store} titulo="Modo Mostrador" texto={comercios.map((c) => c.nombre).join(', ')} color="bg-vecinal-700 text-white" />}
+      {comercios.filter((c) => c.estado_aprobacion === 'activo').length > 0 && <Fila to="/mostrador" icono={Store} titulo="Modo Mostrador" texto={[...comercios.map((c) => c.nombre), ...empleos.map((e) => `${e.comercios.nombre} (empleado)`)].join(', ')} color="bg-vecinal-700 text-white" />}
+      {!comercios.some((c) => c.estado_aprobacion === 'activo') && empleos.length > 0 && <Fila to="/mostrador" icono={Store} titulo="Atender como empleado" texto={empleos.map((e) => e.comercios.nombre).join(', ')} color="bg-vecinal-700 text-white" />}
       {comercios.filter((c) => c.estado_aprobacion === 'pendiente').map((c) => <Pendiente key={c.id} texto={`“${c.nombre}” está en revisión. Te avisamos al aprobarlo.`} />)}
       {comercios.filter((c) => c.estado_aprobacion === 'pausado').map((c) => <Pendiente key={c.id} texto={`“${c.nombre}” está pausado por el coordinador.`} />)}
       {comercios.filter((c) => c.estado_aprobacion === 'reclamo_revision').map((c) => <Pendiente key={c.id} texto={`Reclamaste “${c.nombre}”. El coordinador está verificando tus datos.`} />)}
@@ -217,7 +221,7 @@ function Accesos() {
 
       <h2 className="pt-3 text-sm font-bold uppercase tracking-wide text-stone-500">Sumate a la Red</h2>
       <div className="grid gap-2">
-        <Boton variante="contorno" className="justify-start" onClick={() => setForm('comercio')}><Store className="h-5 w-5 text-vecinal-700" /> Registrar mi negocio</Boton>
+        <Boton variante="contorno" className="justify-start" onClick={() => setForm('comercio')}><Store className="h-5 w-5 text-vecinal-700" /> {comercios.length ? 'Agregar otro negocio' : 'Registrar mi negocio'}</Boton>
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('reclamar')}><KeyRound className="h-5 w-5 text-amber-600" /> Tengo un código de mi negocio</Boton>
         {perfil?.rol === 'cliente' && !perfil?.solicitud_rol && <Boton variante="contorno" className={cx('justify-start', resaltarRepartidor && 'ring-2 ring-violet-500')} onClick={pedirRepartidor}><Bike className="h-5 w-5 text-violet-600" /> Quiero ser repartidor del barrio</Boton>}
         <Boton variante="contorno" className="justify-start" onClick={() => setForm('ruta')}><Route className="h-5 w-5 text-sky-600" /> Soy vendedor ambulante</Boton>
@@ -249,6 +253,7 @@ export default function Cuenta() {
         <h1 className="flex-1 font-bold">Mi cuenta</h1>
       </header>
       <main className="space-y-4 px-4 py-4 pb-12">
+        <AvisoEmpleo />
         <AvisoInvitacionCuenta />
         {cuentaReal && definir && <DefinirClave onListo={() => { setDefinir(false); setParams({}) }} />}
         {cuentaReal ? (
