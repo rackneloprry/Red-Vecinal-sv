@@ -3747,4 +3747,5 @@ end $$;
 revoke execute on function public.info_invitacion(text), public.aceptar_invitacion(text, text), public.mis_invitados(uuid), public.nuevo_codigo_invitacion() from public;
 grant execute on function public.info_invitacion(text) to anon, authenticated;
 grant execute on function public.aceptar_invitacion(text, text), public.mis_invitados(uuid) to authenticated;
+revoke execute on function public.aceptar_invitacion(text, text), public.mis_invitados(uuid) from anon;
 revoke execute on function public.nuevo_codigo_invitacion() from anon, authenticated;
