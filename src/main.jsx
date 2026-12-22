@@ -7,6 +7,9 @@ import './index.css'
 import { iniciarDiagnostico } from './lib/diagnostico.js'
 import { capturarInvitacion } from './lib/invitacion.js'
 import { aplicarTema, escucharTemaDelTelefono } from './lib/tema.js'
+import { prepararInstalacion } from './lib/instalar.js'
+
+prepararInstalacion() // antes de que el navegador avise que se puede instalar
 
 aplicarTema()
 escucharTemaDelTelefono()
