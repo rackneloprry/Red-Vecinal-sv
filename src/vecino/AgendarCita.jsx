@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarCheck, Store, Home, Clock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { FormUbicacion } from './Ubicacion.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -76,6 +77,7 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
   const horaValida = diaSel?.horas.includes(hora) ? hora : null
 
   const confirmar = async () => {
+    if (!(await pedirAutorizacion())) return
     setEnviando(true)
     setErrorEnvio(null)
     try {

@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { supabase, q } from '../lib/supabase.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { anilloEntre } from '../lib/negocio.js'
+import { completarPendiente, estaAutorizado } from '../lib/autorizacion.js'
 import { registrarVisita } from '../lib/visita.js'
 import { registrarError } from '../lib/diagnostico.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
@@ -134,6 +135,8 @@ export function AppProvider({ children }) {
     return () => clearTimeout(t)
   }, [uid])
 
+  useEffect(() => { if (uid) completarPendiente(uid).catch(() => {}) }, [uid])
+
   const esAnonimo = Boolean(sesion?.user?.is_anonymous)
   const cuentaReal = Boolean(sesion && !esAnonimo)
 
@@ -148,8 +151,8 @@ export function AppProvider({ children }) {
   const setUbicacion = useCallback((u) => {
     setUbicacionState(u)
     guardarPref('ubicacion', u)
-    // Si hay sesión, también queda en el perfil para el historial
-    if (uid && u) supabase.from('perfiles').update({ colonia_id: u.colonia_id, pasaje: u.pasaje, casa: u.casa || null, lat: u.lat ?? null, lng: u.lng ?? null, referencia: u.referencia || null, nombre: u.nombre || null, telefono: u.telefono || null }).eq('id', uid).then(() => {})
+    // Con autorización, también queda en el perfil; sin ella, solo en este teléfono
+    if (uid && u) estaAutorizado().then((si) => si && supabase.from('perfiles').update({ colonia_id: u.colonia_id, pasaje: u.pasaje, casa: u.casa || null, lat: u.lat ?? null, lng: u.lng ?? null, referencia: u.referencia || null, nombre: u.nombre || null, telefono: u.telefono || null }).eq('id', uid).then(() => {})).catch(() => {})
   }, [uid])
 
   // Si el vecino inició sesión en otro teléfono, recupera su dirección del perfil

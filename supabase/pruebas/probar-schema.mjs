@@ -34,6 +34,7 @@ async function falla(desc, uid, sql, params) {
 const DUIS = ['012345678', '123456784', '000000018', '111111116', '222222222']
 let duiN = 0
 async function verificar(uid) {
+  await como(uid, `select autorizar('identidad','prueba')`)
   const d = DUIS[duiN++]
   const f = (n) => `${uid}/dui/${n}.webp`
   const v = (await como(uid, `select * from enviar_verificacion('comercio', null, 'Persona de Prueba', $1, $2, $3, $4)`, [d, f('a'), f('b'), f('c')])).rows[0]
@@ -246,6 +247,7 @@ console.log('✔ duplicado detectado (mismo teléfono / a 1 m):', JSON.stringify
 const veCom = async (uid) => (await uno(uid, 'select count(*)::int n from comercios where id=$1', [cid])).n
 console.log((await veCom(U.cli)) === 0 && (await veCom(U.rep)) === 0 && (await veCom(CS)) === 1 ? '✔' : '✘', 'censado no es visible para vecinos ni otros; sí para su censista')
 console.log((await uno(CS, 'select count(*)::int n from censo_registros')).n === 1 && (await uno(U.dueno, 'select count(*)::int n from censo_registros')).n === 0 ? '✔' : '✘', 'datos del dueño censado solo para su censista y el coordinador')
+for (const x of [DN, LADRON]) await como(x, `select autorizar('identidad','prueba')`)
 let rr = (await uno(DN, 'select reclamar_negocio($1,$2,$3) r', [reg.codigo, 'María Elena Ramos', '045678903'])).r
 console.log(rr.ok === false ? '✔' : '✘', 'no se reclama antes de que el coordinador apruebe el censo:', rr.error)
 await falla('aprobar negocio censado sin dueño', U.admin, `select admin_estado_comercio($1,'activo')`, [cid])
@@ -512,6 +514,7 @@ console.log((await db.query(`select nombre from perfiles where id = '${U.otro}'`
 await db.exec(`update perfiles set nombre = 'Mari' where id = '${U.otro}'; update auth.users set raw_user_meta_data = '{"full_name":"Otro Nombre"}' where id = '${U.otro}'`)
 console.log((await db.query(`select nombre from perfiles where id = '${U.otro}'`)).rows[0].nombre === 'Mari' ? '✔' : '✘', 'no pisa el nombre que la persona ya puso')
 await db.exec(`update perfiles set nombre = null where id = '${U.otro}'; update auth.users set raw_user_meta_data = '{}' where id = '${U.otro}'`)
+await db.exec(`insert into autorizaciones(perfil_id, tipo, version) values ('${U.otro}', 'identidad', 'prueba')`)
 await db.exec(`insert into verificaciones_identidad (perfil_id, motivo, nombre_completo, dui_mascara, dui_hash, foto_frente, foto_reverso, selfie) values ('${U.otro}', 'comercio', 'Nombre Del DUI', '0123••••-5', 'h-prueba-015', 'a', 'b', 'c')`).catch((e) => console.log('  (insert verif)', e.message.slice(0, 80)))
 const ap = (await como(U.admin, `select nombre from admin_perfiles() where id = $1`, [U.otro])).rows[0]
 console.log(ap?.nombre === 'Nombre Del DUI' ? '✔' : '✘', 'panel: si falta el nombre, muestra el del DUI (' + ap?.nombre + ')')
@@ -1064,3 +1067,49 @@ await db.exec(`update visitas_marca set dia = dia - 1`); await visita(V[1], ['SV
 ok((await db.query(`select count(*)::int n from visitas_marca`)).rows[0].n === 1, 'las marcas del día anterior se borran')
 const cor2 = JSON.parse((await como(U.admin, `select * from admin_guardar_corte(30)`)).rows[0].contenido)
 ok(cor2.accesos && !cor2.embudo && !cor2.senales, 'el corte incluye los accesos sin robots')
+
+// ── 033 · Autorizaciones e identidad ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const ID = '00000000-0000-0000-0000-00000000e001', ID2 = '00000000-0000-0000-0000-00000000e002'
+await db.exec(`insert into auth.users(id,email,is_anonymous) values ('${ID}','id@x.sv',false),('${ID2}','id2@x.sv',false)`)
+const fid = ['a', 'b', 'c'].map((n) => `${ID}/dui/${n}.webp`)
+await db.exec(`insert into storage.objects(bucket_id,name) values ${[...fid, `${ID}/dui/repetida.webp`, `${ID}/reportes/x.webp`].map((n) => `('identidad','${n}')`).join(',')}`)
+const duiOk = (await db.query(`select n::text d from generate_series(444444440, 444444449) n where dui_valido(n::text)`)).rows[0].d
+const enviarId = () => como(ID, `select * from enviar_verificacion('repartidor', null, 'Persona Identidad', $4, $1, $2, $3)`, [...fid, duiOk])
+await falla('DUI sin autorización', ID, `select enviar_verificacion('repartidor', null, 'Persona Identidad', $4, $1, $2, $3)`, [...fid, duiOk])
+await como(ID, `select autorizar('datos','v1')`); await como(ID, `select autorizar('identidad','v1')`); await como(ID, `select autorizar('identidad','v1')`)
+ok((await como(ID, `select count(*)::int n from autorizaciones`)).rows[0].n === 2, 'autorización guardada una vez por tipo y versión')
+await falla('nadie escribe autorizaciones directo', ID, `insert into autorizaciones(perfil_id,tipo,version) values ('${ID}','datos','x')`)
+const vId = (await enviarId()).rows[0]
+const dec = (await como(U.admin, `select admin_verificacion($1, true) r`, [vId.id])).rows[0].r
+ok(dec.fotos.length === 0, 'con autorización, las fotos no se mandan a borrar al aprobar')
+const lisId = (await como(U.admin, `select admin_identidades() r`)).rows[0].r.find((x) => x.nombre === 'Persona Identidad')
+ok(lisId && lisId.fotos === 3 && lisId.numero && !JSON.stringify(lisId).includes(duiOk), 'archivo creado; la lista no muestra el número')
+ok((await db.query(`select dui from verificaciones_identidad where id=$1`, [vId.id])).rows[0].dui === null, 'el número no queda en texto en la verificación')
+await falla('la persona no abre el archivo', ID, `select admin_identidad_abrir($1)`, [lisId.id])
+await falla('ni el coordinador lee la tabla directo', U.admin, `select * from identidad_archivo`)
+ok((await como(U.admin, `select admin_identidad_abrir($1) r`, [lisId.id])).rows[0].r.dui === duiOk, 'el coordinador abre el número')
+await falla('expediente sin reclamo abierto', U.admin, `select admin_expediente($1)`, [lisId.id])
+await como(U.admin, `select admin_identidad_reclamo($1, true, 'Prueba de denuncia')`, [lisId.id])
+const exp = (await como(U.admin, `select admin_expediente($1) r`, [lisId.id])).rows[0].r
+ok(exp.persona.dui === duiOk && Array.isArray(exp.pedidos), 'expediente con reclamo abierto')
+ok((await db.query(`select count(*)::int n from identidad_accesos where archivo_id=$1`, [lisId.id])).rows[0].n === 3, 'cada acceso queda registrado')
+const bor = (await db.query(`select eliminar_datos_de($1) r`, [ID])).rows[0].r
+ok(bor.length === 2 && !bor.some((x) => fid.includes(x)), 'al eliminar la cuenta se borra lo demás y se conservan las imágenes en plazo')
+await db.exec(`delete from auth.users where id='${ID}'`)
+await db.exec(`update storage.objects set created_at = now() - interval '91 days' where name like '${ID}/dui/%'; update identidad_archivo set cerrada_at = now() - interval '13 months' where id = '${lisId.id}'`)
+const vence = async () => (await db.query(`select identidad_por_borrar() r`)).rows[0].r
+ok(!(await vence()).some((x) => fid.includes(x)), 'con reclamo abierto no vence nada')
+await como(U.admin, `select admin_identidad_reclamo($1, false)`, [lisId.id])
+const ven = await vence()
+ok(fid.every((x) => ven.includes(x)), 'sin reclamo, las imágenes vencen a los 90 días')
+await db.query(`delete from storage.objects where name = any($1)`, [ven]); await db.query(`select identidad_vencer()`)
+ok((await db.query(`select (select count(*)::int from identidad_archivo where id=$1) a, (select count(*)::int from vault.secrets where secret=$2) s`, [lisId.id, duiOk])).rows.every((x) => x.a === 0 && x.s === 0), 'a los 12 meses del cierre se borra el nombre y el número')
+// Verificada antes de esta política
+await db.exec(`alter table verificaciones_identidad disable trigger user; insert into verificaciones_identidad(perfil_id,motivo,nombre_completo,dui_mascara,dui_hash,estado) values ('${ID2}','comercio','Persona Previa','0123••••-5','h','aprobada'); alter table verificaciones_identidad enable trigger user; insert into storage.objects(bucket_id,name) values ('identidad','${ID2}/dui/a.webp')`)
+await como(ID2, `select autorizar('identidad','v1')`)
+const prev = (await como(U.admin, `select admin_identidades() r`)).rows[0].r.find((x) => x.nombre === 'Persona Previa')
+ok(prev?.fotos === 1 && !prev.numero, 'quien ya estaba verificado y autoriza: se conserva lo que existe')
+await db.exec(`update perfiles set telefono='7000-1111', pasaje='P' where id='${ID2}'`)
+await como(ID2, `select retirar_autorizacion()`)
+ok((await db.query(`select telefono, pasaje, tiene_autorizacion(id,'datos') t from perfiles where id='${ID2}'`)).rows.every((x) => !x.telefono && !x.pasaje && !x.t), 'retirar la autorización borra el contacto del perfil')

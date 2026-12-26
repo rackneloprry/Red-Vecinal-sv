@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react'
 import { Route, ShieldCheck, Clock, MapPin, BellRing, CalendarDays, Radio, CheckCircle2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { FormUbicacion } from './Ubicacion.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
@@ -54,6 +55,7 @@ export default function RutasTab({ busqueda }) {
   const otros = lista.filter((x) => x.e === 'otro_dia')
 
   const enviar = async () => {
+    if (!(await pedirAutorizacion())) return
     setEnviando(true)
     try {
       await q(supabase.from('solicitudes_parada').insert({

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, Trash2, Footprints, Bike, AlertTriangle, Banknote, Smartphone, Copy, MapPin, Gift, CalendarClock, Zap, BookOpen } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { rpc } from '../lib/supabase.js'
 import { direccionCompleta, usd, hoyLocal, localAIso, direccionTexto, centavos } from '../lib/formato.js'
 import { FormUbicacion } from './Ubicacion.jsx'
@@ -94,6 +95,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
   }
 
   const confirmar = async () => {
+    if (!(await pedirAutorizacion())) return
     setEnviando(true)
     setError(null)
     try {

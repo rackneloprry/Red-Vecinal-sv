@@ -1,13 +1,15 @@
 /**
  * Verificación de identidad con DUI: número (con dígito verificador), foto del
  * frente, del reverso y una selfie sosteniéndolo. Las fotos van a un bucket privado
- * que solo ve el coordinador y se borran cuando decide.
+ * que solo ve el coordinador; se conservan según la Política de Privacidad (migración 033).
  *
  * También exporta useMiVerificacion() y EstadoIdentidad para mostrar el estado.
  */
 import { useEffect, useRef, useState } from 'react'
-import { ShieldCheck, Camera, CheckCircle2, IdCard, User, Clock, Eye, Trash2, Lock, Ban, RotateCcw } from 'lucide-react'
+import { ShieldCheck, Camera, CheckCircle2, IdCard, User, Clock, Eye, Ban, RotateCcw } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { guardarAutorizacion } from '../lib/autorizacion.js'
+import { CasillaIdentidad } from './Autorizacion.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { useBotonAtras } from '../hooks/useBotonAtras.js'
@@ -20,7 +22,7 @@ import { BotonAyuda } from './ReportarProblema.jsx'
 // Progreso del paso del DUI en esta pestaña: si el teléfono recarga la página (poca memoria),
 // no se pierden las fotos ya subidas. Solo las rutas privadas y el nombre; el número de DUI
 // no se guarda. Se borra al enviar y al cerrar la pestaña.
-const claveProgreso = (uid) => `rv:dui:${uid}`
+const claveProgreso = (uid) => `rv:dui2:${uid}`
 const leerProgreso = (uid) => { try { return JSON.parse(sessionStorage.getItem(claveProgreso(uid)) ?? 'null') ?? {} } catch { return {} } }
 
 /** Verificaciones de la persona (la más reciente primero) y si ya está verificada. */
@@ -121,6 +123,13 @@ function FotoDui({ etiqueta, ayuda, icono: Icono, valor, onChange, camara, numer
 
 /** Lo que se le explica ANTES de pedirle nada: qué va a necesitar, para qué y qué pasa con sus datos. */
 function Antes({ paso, onEmpezar, onDespues }) {
+  const [acepta, setAcepta] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState(null)
+  const empezar = async () => {
+    setGuardando(true); setError(null)
+    try { await guardarAutorizacion('identidad'); onEmpezar() } catch (e) { setError(e.message); setGuardando(false) }
+  }
   return (
     <div className="space-y-4">
       {paso && <p className="text-sm font-bold uppercase tracking-wide text-vecinal-700">{paso}</p>}
@@ -140,13 +149,13 @@ function Antes({ paso, onEmpezar, onDespues }) {
         <p className="text-base font-black text-sky-950">Qué hacemos con tu DUI</p>
         <ul className="mt-2 space-y-2 text-base leading-snug text-sky-950">
           <li className="flex gap-2.5"><Eye className="mt-0.5 h-5 w-5 shrink-0" /> Solo lo ve una persona del equipo de Red Vecinal, para comparar tu cara con el DUI.</li>
-          <li className="flex gap-2.5"><Trash2 className="mt-0.5 h-5 w-5 shrink-0" /> Las fotos y el número completo se borran apenas termina la revisión.</li>
-          <li className="flex gap-2.5"><Lock className="mt-0.5 h-5 w-5 shrink-0" /> Solo guardamos el número tapado (por ejemplo 0123••••-5) y que ya te verificamos.</li>
-          <li className="flex gap-2.5"><Ban className="mt-0.5 h-5 w-5 shrink-0" /> No lo ven los vecinos ni otros negocios, y no lo usamos para nada más.</li>
+          <li className="flex gap-2.5"><Ban className="mt-0.5 h-5 w-5 shrink-0" /> No lo ven los vecinos ni otros negocios.</li>
         </ul>
       </div>
       <div className="space-y-2.5 pt-1">
-        <Boton tamano="lg" className="w-full" onClick={onEmpezar}><IdCard className="h-5 w-5" /> Tengo mi DUI, empezar</Boton>
+        <CasillaIdentidad marcada={acepta} onChange={setAcepta} />
+        <ErrorCaja error={error} />
+        <Boton tamano="lg" className="w-full" disabled={!acepta} cargando={guardando} onClick={empezar}><IdCard className="h-5 w-5" /> Tengo mi DUI, empezar</Boton>
         <button type="button" onClick={onDespues} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-stone-300 text-lg font-extrabold text-stone-800"><Clock className="h-5 w-5" /> Lo hago más tarde</button>
         <p className="text-center text-sm leading-snug text-stone-500">Si lo dejás para después, lo que ya llenaste queda guardado. Lo terminás cuando quieras en <b>Mi cuenta</b>.</p>
       </div>
@@ -184,7 +193,6 @@ export default function VerificarIdentidad({ motivo, referencia = null, onCerrar
   const enviar = async () => {
     setEnviando(true); setError(null)
     try {
-      // Aceptó al tocar "Tengo mi DUI, empezar", después de leer qué hacemos con sus datos
       await rpc('enviar_verificacion', { p_motivo: motivo, p_referencia: referencia, p_nombre: nombre.trim(), p_dui: dui, p_frente: frente.ruta, p_reverso: reverso.ruta, p_selfie: selfie.ruta })
       try { sessionStorage.removeItem(claveProgreso(uid)) } catch { /* nada */ }
       avisar('¡Gracias! Te avisamos cuando lo revisemos.')

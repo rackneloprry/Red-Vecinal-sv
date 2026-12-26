@@ -3,7 +3,7 @@
  * (registros por revisar, reclamos de dueños, avance y censistas).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { ShieldCheck, Check, X, AlertTriangle, IdCard, Eye, ClipboardList, MapPin, UserPlus, Trash2, Store, KeyRound } from 'lucide-react'
+import { ShieldCheck, Check, X, AlertTriangle, IdCard, Eye, ClipboardList, MapPin, UserPlus, Trash2, Store, KeyRound, Download } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -49,6 +49,62 @@ function Fotos({ v }) {
 }
 
 export function Identidad() {
+  const [vista, setVista] = useState('revisar')
+  return (
+    <div className="space-y-3">
+      <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'revisar', nombre: 'Por revisar' }, { id: 'archivo', nombre: 'Archivo' }]} />
+      {vista === 'revisar' ? <IdentidadPorRevisar /> : <ArchivoIdentidad />}
+    </div>
+  )
+}
+
+/** Identidades conservadas: abrir un DUI o descargar un expediente queda registrado. */
+function ArchivoIdentidad() {
+  const { avisar } = useApp()
+  const [abierta, setAbierta] = useState(null) // { id, dui, urls }
+  const [nota, setNota] = useState({})
+  const lista = useConsulta(() => rpc('admin_identidades'), [])
+  const intentar = async (fn) => { try { await fn() } catch (e) { avisar(e.message, 'error') } }
+  const ver = (a) => intentar(async () => {
+    const r = await rpc('admin_identidad_abrir', { p_id: a.id })
+    const urls = r.fotos.length ? (await supabase.storage.from('identidad').createSignedUrls(r.fotos, 120)).data ?? [] : []
+    setAbierta({ id: a.id, dui: r.dui, urls: urls.map((u) => u.signedUrl).filter(Boolean) })
+  })
+  const reclamo = (a, abierto) => intentar(async () => { await rpc('admin_identidad_reclamo', { p_id: a.id, p_abierto: abierto, p_nota: nota[a.id] ?? null }); avisar(abierto ? 'Se conserva hasta resolver el reclamo' : 'Reclamo cerrado'); lista.recargar() })
+  const expediente = (a) => intentar(async () => {
+    const e = await rpc('admin_expediente', { p_id: a.id })
+    const url = URL.createObjectURL(new Blob([JSON.stringify(e, null, 2)], { type: 'application/json' }))
+    const l = document.createElement('a'); l.href = url; l.download = `expediente-${a.id.slice(0, 8)}.json`; l.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  })
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-stone-600">Cada vez que abrís un DUI o descargás un expediente queda registrado. Entregalos solo a la autoridad.</p>
+      <ErrorCaja error={lista.error} onReintentar={lista.recargar} />
+      {lista.cargando && !lista.data ? <Cargando /> : (lista.data ?? []).length === 0 ? <Vacio icono={IdCard} titulo="Sin identidades archivadas" /> : lista.data.map((a) => (
+        <article key={a.id} className={cx('space-y-2 rounded-2xl bg-white p-4 ring-1', a.reclamo ? 'ring-2 ring-red-400' : 'ring-stone-200')}>
+          <div><p className="font-bold">{a.nombre}</p><p className="text-xs text-stone-500">DUI {a.mascara} · {a.resultado} {haceCuanto(a.creada)} · {a.fotos} imágenes{a.cerrada ? ' · cuenta cerrada' : ''}</p>{a.negocios.length > 0 && <p className="text-xs text-stone-500">{a.negocios.join(', ')}</p>}</div>
+          {abierta?.id === a.id ? (
+            <>
+              <p className="font-mono text-sm font-bold">{abierta.dui ? formatoDui(abierta.dui) : 'Número completo no disponible: se verificó antes de esta política'}</p>
+              <div className="grid grid-cols-3 gap-2">{abierta.urls.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Imagen de identidad" className="h-28 w-full rounded-xl object-cover ring-1 ring-stone-200" /></a>)}</div>
+            </>
+          ) : <Boton tamano="sm" variante="contorno" onClick={() => ver(a)}><Eye className="h-4 w-4" /> Abrir identidad</Boton>}
+          {a.reclamo ? (
+            <>
+              <p className="text-sm text-red-700"><b>Reclamo abierto:</b> {a.nota}</p>
+              <div className="flex flex-wrap gap-2"><Boton tamano="sm" onClick={() => expediente(a)}><Download className="h-4 w-4" /> Descargar expediente</Boton><Boton tamano="sm" variante="contorno" onClick={() => reclamo(a, false)}>Cerrar reclamo</Boton></div>
+            </>
+          ) : (
+            <div className="flex gap-2"><input className={cx(inputClase, 'text-sm')} placeholder="Motivo del reclamo o denuncia" maxLength={300} value={nota[a.id] ?? ''} onChange={(e) => setNota((n) => ({ ...n, [a.id]: e.target.value }))} /><Boton tamano="sm" variante="contorno" disabled={(nota[a.id] ?? '').trim().length < 5} onClick={() => reclamo(a, true)}>Conservar</Boton></div>
+          )}
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function IdentidadPorRevisar() {
   const { avisar } = useApp()
   const [motivo, setMotivo] = useState({})
   const pend = useConsulta(() => q(supabase.from('verificaciones_identidad').select('*, perfiles!verificaciones_identidad_perfil_id_fkey(nombre, telefono)').eq('estado', 'pendiente').neq('motivo', 'reclamo').order('created_at')), [],
@@ -58,13 +114,13 @@ export function Identidad() {
       const r = await rpc('admin_verificacion', { p_id: v.id, p_aprobar: aprobar, p_motivo: motivo[v.id] ?? null })
       const fotos = (r?.fotos ?? []).filter(Boolean)
       if (fotos.length) await supabase.storage.from('identidad').remove(fotos)
-      avisar(aprobar ? 'Identidad aprobada. Fotos borradas.' : 'Verificación rechazada. Fotos borradas.')
+      avisar(aprobar ? 'Identidad aprobada' : 'Verificación rechazada')
       pend.recargar()
     } catch (e) { avisar(e.message, 'error') }
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm text-stone-600">Compará el nombre y el número con las fotos, y que la cara de la selfie sea la del DUI. Al decidir, <b>las fotos y el número completo se borran</b>.</p>
+      <p className="text-sm text-stone-600">Compará el nombre y el número con las fotos, y que la cara de la selfie sea la del DUI. Al decidir pasan al archivo, con los plazos de la Política de Privacidad.</p>
       <ErrorCaja error={pend.error} onReintentar={pend.recargar} />
       {pend.cargando && !pend.data ? <Cargando /> : pend.data?.length === 0 ? <Vacio icono={ShieldCheck} titulo="No hay identidades por revisar" /> : pend.data.map((v) => (
         <article key={v.id} className={cx('rounded-2xl bg-white p-4 ring-1', v.alerta ? 'ring-2 ring-red-400' : 'ring-stone-200')}>

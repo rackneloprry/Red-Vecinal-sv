@@ -8,18 +8,19 @@ import { Trash2, AlertTriangle } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { Boton, Hoja, inputClase } from '../components/ui.jsx'
-import { Pagina, CONTACTO } from '../legal/Legal.jsx'
+import { Pagina } from '../legal/Legal.jsx'
+import { CONTACTO } from '../legal/datos.js'
 
 const SE_BORRA = [
   'Tu perfil: nombre, teléfono, correo y tus direcciones guardadas',
   'Tus listas, favoritos, avisos al teléfono y mensajes de chat',
-  'Tu verificación de identidad y las fotos de tu DUI',
   'Tus negocios que no tienen ventas',
 ]
 const SE_QUEDA = [
   'Los pedidos y turnos que ya terminaron quedan como registro del negocio, sin tu nombre, teléfono ni dirección',
   'Tus negocios con ventas quedan pausados y sin dueño, como historial',
 ]
+const IDENTIDAD = 'Si verificaste tu identidad, las imágenes, tu nombre y tu DUI se conservan por los plazos de la Política de Privacidad.'
 
 export function HojaEliminarCuenta({ onCerrar }) {
   const { avisar, cerrarSesion } = useApp()
@@ -70,6 +71,7 @@ export function HojaEliminarCuenta({ onCerrar }) {
           <p className="font-bold text-stone-900">Queda, sin tus datos</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">{SE_QUEDA.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
+        <p>{IDENTIDAD}</p>
         {motivo === null && (
           <label className="block">
             <span className="font-semibold text-stone-900">Para confirmar, escribí ELIMINAR</span>
@@ -112,7 +114,8 @@ export default function PaginaEliminarCuenta() {
       <ul className="list-disc space-y-0.5 pl-5">{SE_BORRA.map((x) => <li key={x}>{x}</li>)}</ul>
       <p className="font-bold">Qué se conserva, sin tus datos</p>
       <ul className="list-disc space-y-0.5 pl-5">{SE_QUEDA.map((x) => <li key={x}>{x}</li>)}</ul>
-      <p>Si no podés entrar a tu cuenta, escribinos a <a className="font-semibold text-vecinal-700 underline" href={`mailto:${CONTACTO}?subject=Eliminar%20mi%20cuenta`}>{CONTACTO}</a> desde el correo con el que te registraste y la borramos en un máximo de 30 días.</p>
+      <p>{IDENTIDAD}</p>
+      <p>Si no podés entrar a tu cuenta, escribinos a <a className="font-semibold text-vecinal-700 underline" href={`mailto:${CONTACTO}?subject=Eliminar%20mi%20cuenta`}>{CONTACTO}</a> desde el correo con el que te registraste y la borramos en un máximo de 20 días hábiles.</p>
       {abierta && <HojaEliminarCuenta onCerrar={() => setAbierta(false)} />}
     </Pagina>
   )

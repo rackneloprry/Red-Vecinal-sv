@@ -5,11 +5,13 @@
  */
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import { CONTACTO, DIRECCION, POLITICA_FECHA } from './datos.js'
 
-export const CONTACTO = 'alex3427al@gmail.com'
-const ACTUALIZADO = '26 de diciembre de 2026'
+const Correo = () => <a className="font-semibold text-vecinal-700 underline" href={`mailto:${CONTACTO}`}>{CONTACTO}</a>
 
-export function Pagina({ titulo, children }) {
+const ACTUALIZADO = '16 de diciembre de 2026' // Condiciones del Servicio
+
+export function Pagina({ titulo, children, fecha = ACTUALIZADO }) {
   return (
     <div className="min-h-dvh bg-stone-50">
       <header className="sticky top-0 z-10 bg-vecinal-800 text-white">
@@ -19,9 +21,9 @@ export function Pagina({ titulo, children }) {
         </div>
       </header>
       <main className="mx-auto max-w-2xl space-y-5 px-4 py-6 text-[15px] leading-relaxed text-stone-700">
-        <p className="text-xs text-stone-500">Última actualización: {ACTUALIZADO}</p>
+        <p className="text-xs text-stone-500">Última actualización: {fecha}</p>
         {children}
-        <p className="border-t border-stone-200 pt-4 text-sm">¿Dudas? Escribinos a <a className="font-semibold text-vecinal-700 underline" href={`mailto:${CONTACTO}`}>{CONTACTO}</a>.</p>
+        <p className="border-t border-stone-200 pt-4 text-sm">Consultas: <a className="font-semibold text-vecinal-700 underline" href={`mailto:${CONTACTO}`}>{CONTACTO}</a>.</p>
         <p className="text-sm"><Link className="text-vecinal-700 underline" to="/privacidad">Privacidad</Link> · <Link className="text-vecinal-700 underline" to="/terminos">Condiciones</Link> · <Link className="text-vecinal-700 underline" to="/">Inicio</Link></p>
       </main>
     </div>
@@ -33,52 +35,48 @@ const L = ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}<
 
 export function Privacidad() {
   return (
-    <Pagina titulo="Política de Privacidad">
-      <p>Red Vecinal es una aplicación que conecta a vecinos, comercios, repartidores, vendedores ambulantes y proveedores de vecindarios de El Salvador. Aquí explicamos qué datos guardamos, para qué y qué podés hacer con ellos.</p>
+    <Pagina titulo="Política de Privacidad" fecha={POLITICA_FECHA}>
+      <p><b>Red Vecinal conecta a personas, comercios y repartidores de un mismo vecindario. Esta política explica qué datos utilizamos, con qué fines y cómo puede controlarlos.</b></p>
 
-      <H>Qué datos guardamos</H>
+      <H>Datos que utilizamos</H>
+      <p><b>Datos que usted proporciona.</b> Nombre, correo electrónico, teléfono, dirección y foto de perfil. Si vende o realiza entregas, también los datos de su negocio, su DUI y su fotografía, con su autorización expresa.</p>
+      <p><b>Datos generados por el uso del servicio.</b> Pedidos, reservas, créditos otorgados por comercios, mensajes, notas de voz y reportes.</p>
+      <p><b>Datos del dispositivo.</b> Dirección IP, navegador, zona aproximada, procedencia de la visita y la ubicación que usted indique.</p>
+
+      <H>Cómo utilizamos los datos</H>
       <L>
-        <li><b>Cuenta:</b> tu correo electrónico. Si entrás con Google, recibimos de Google solo tu nombre, tu correo y tu foto de perfil. No accedemos a tus contactos, correos, archivos ni a nada más de tu cuenta de Google.</li>
-        <li><b>Pedidos y turnos:</b> tu nombre, teléfono, la dirección que escribís, el punto que marcás en el mapa y lo que pedís o reservás.</li>
-        <li><b>Ubicación:</b> solo cuando tocás "Usar mi ubicación", "Estoy aquí" o "Estoy en mi casa", para ubicar tu dirección. No seguimos tu ubicación en segundo plano.</li>
-        <li><b>Zona aproximada por tu conexión:</b> al abrir la bienvenida, nuestro proveedor de alojamiento (Vercel) estima la ciudad o zona de tu conexión a internet para sugerirte municipios cercanos. No te pedimos permiso de ubicación para esto, en este paso no guardamos tu dirección IP y la sugerencia puede ser imprecisa.</li>
-        <li><b>Visitas:</b> cada vez que se abre la app sumamos totales por día: visitas nuevas y de quienes vuelven, país y ciudad aproximados, tipo de aparato y de dónde se llegó (por ejemplo, Facebook o una invitación). Para no contarte dos veces el mismo día usamos un código que se borra con la primera visita del día siguiente. Los totales no dicen quién entró.</li>
-        <li><b>Registro de seguridad de tu sesión:</b> nuestro proveedor de acceso (Supabase) guarda la dirección IP y el tipo de navegador de cada sesión para proteger las cuentas. Usamos el tipo de navegador para separar los robots en las estadísticas; no usamos la IP para eso.</li>
-        <li><b>En tu teléfono:</b> la app guarda lo necesario para mantener tu sesión, tu dirección y tu carrito. No usamos cookies de publicidad.</li>
-        <li><b>Negocios, repartidores y proveedores:</b> datos del negocio (nombre, horario, productos, fotos) y, para verificar identidad, el número de DUI, fotos del DUI y una selfie.</li>
-        <li><b>Negocios registrados en persona (censo):</b> nombre del negocio, teléfono, ubicación, nombre del dueño y los últimos 4 dígitos de su DUI, con su consentimiento.</li>
-        <li><b>Fiado:</b> los montos que un comercio anota a nombre de un cliente.</li>
+        <li><b>Prestar el servicio:</b> gestionar cuentas, pedidos, entregas y cobros.</li>
+        <li><b>Proteger a los usuarios:</b> verificar identidades, prevenir fraudes y resolver reclamos.</li>
+        <li><b>Mostrar contenido relevante:</b> negocios, avisos y promociones de su zona.</li>
+        <li><b>Mejorar y desarrollar el servicio:</b> elaborar estadísticas que no identifican a ninguna persona y que podemos compartir o comercializar.</li>
       </L>
+      <p>Tratamos los datos con su autorización, para prestar el servicio solicitado o para cumplir obligaciones legales.</p>
 
-      <H>Para qué los usamos</H>
+      <H>Con quién compartimos los datos</H>
       <L>
-        <li>Para que tu pedido llegue: el comercio y el repartidor ven tu nombre, teléfono y dirección solo mientras atienden tu pedido.</li>
-        <li>Para evitar suplantaciones y fraudes, verificando la identidad de quienes venden o reparten.</li>
-        <li>Para que el coordinador de la Red pueda aprobar negocios y resolver problemas.</li>
-        <li>Para hacer estadísticas de la Red (cuánta gente entra y desde dónde, qué se vende, en qué zonas y horarios, por qué se cancelan pedidos). Antes separamos los datos de las personas: los informes no llevan nombres, teléfonos ni direcciones, y no mostramos grupos de menos de 5 clientes.</li>
+        <li><b>Comercios y repartidores</b> que atienden su pedido.</li>
+        <li><b>Proveedores tecnológicos:</b> Supabase, Vercel, Google, OpenStreetMap y Resend. Los datos se almacenan en Estados Unidos.</li>
+        <li><b>Autoridades competentes</b>, cuando la ley lo permita o lo exija.</li>
       </L>
-      <p><b>No vendemos tus datos</b> ni los usamos para publicidad dirigida.</p>
+      <p>El uso de datos de Google cumple la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de uso limitado.</p>
 
-      <H>Datos de identidad (DUI)</H>
-      <p>Las fotos del DUI y la selfie se guardan en un espacio privado que solo puede abrir el coordinador. Después de revisarlas, se borran y el número completo de DUI se elimina; solo guardamos una huella cifrada del número para detectar si se usa en varias cuentas, y los últimos dígitos.</p>
+      <H>Conservación de los datos</H>
+      <p>Conservamos los datos mientras la cuenta esté activa. Las imágenes de verificación se conservan durante 90 días. El nombre y el número de DUI se conservan hasta 12 meses después del cierre de la cuenta. Si existe un reclamo o una denuncia, los datos se conservan hasta su resolución. Los pedidos finalizados se conservan sin datos personales tras el cierre de la cuenta.</p>
 
-      <H>Con quién se comparten</H>
-      <p>Usamos servicios de terceros que procesan los datos por cuenta nuestra: Supabase (base de datos y acceso), Vercel (alojamiento de la página), Google (inicio de sesión, si lo elegís), OpenStreetMap/Nominatim (mapas y búsqueda de direcciones; la lista de vecindarios de El Salvador viene de © colaboradores de OpenStreetMap, con licencia ODbL) y Resend (correos de confirmación). Solo compartiremos datos con autoridades si la ley lo exige.</p>
+      <H>Sus derechos</H>
+      <p>Usted puede acceder a sus datos, rectificarlos, eliminarlos, solicitar su portabilidad, limitar su uso, oponerse a su tratamiento o revocar su autorización. Para ello, escriba a <Correo />. Responderemos en un plazo máximo de 20 días hábiles. También puede <Link className="font-semibold text-vecinal-700 underline" to="/eliminar-cuenta">eliminar su cuenta</Link> desde la aplicación.</p>
 
-      <H>Uso de datos de Google</H>
-      <p>El uso que Red Vecinal hace de la información recibida de las API de Google se ajusta a la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de uso limitado. Solo usamos tu nombre, correo y foto para crear e identificar tu cuenta.</p>
+      <H>Seguridad</H>
+      <p>Aplicamos medidas técnicas y organizativas para proteger la información. La aplicación guarda en el dispositivo los datos necesarios para su funcionamiento.</p>
 
-      <H>Cuánto tiempo los guardamos</H>
-      <p>Mientras tengas tu cuenta. Los pedidos se conservan como historial para vos y para el comercio. Si borrás tu cuenta, eliminamos tus datos personales, salvo lo que debamos guardar por ley.</p>
+      <H>Edad mínima</H>
+      <p>Para crear una cuenta es necesario ser mayor de 18 años.</p>
 
-      <H>Tus derechos</H>
-      <p>Podés borrar tu cuenta vos mismo desde <b>Mi cuenta › Eliminar mi cuenta</b>, o seguir los pasos en <Link className="font-semibold text-vecinal-700 underline" to="/eliminar-cuenta">red-vecinal.online/eliminar-cuenta</Link>. También podés pedir ver, corregir o borrar tus datos escribiendo al correo de abajo. Respondemos en un plazo razonable.</p>
+      <H>Cambios en esta política</H>
+      <p>Publicaremos aquí cualquier modificación y notificaremos en la aplicación los cambios importantes.</p>
 
-      <H>Menores de edad</H>
-      <p>Para crear una cuenta, registrar un negocio o repartir tenés que ser mayor de 18 años.</p>
-
-      <H>Cambios</H>
-      <p>Si cambiamos esta política, actualizaremos la fecha de arriba y avisaremos en la app cuando el cambio sea importante.</p>
+      <H>Contacto</H>
+      <p>Red Vecinal{DIRECCION && `, ${DIRECCION}`}. <Correo /></p>
     </Pagina>
   )
 }

@@ -6,6 +6,8 @@
 import { useState } from 'react'
 import { KeyRound, CheckCircle2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { guardarAutorizacion } from '../lib/autorizacion.js'
+import { CasillaIdentidad } from '../components/Autorizacion.jsx'
 import { rpc } from '../lib/supabase.js'
 import { duiValido, formatoDui } from '../lib/negocio.js'
 import { Hoja, Boton, Campo, ErrorCaja, inputClase, cx } from '../components/ui.jsx'
@@ -25,6 +27,7 @@ export default function ReclamarNegocio({ onCerrar, onListo }) {
   const enviar = async () => {
     setEnviando(true); setError(null)
     try {
+      await guardarAutorizacion('identidad')
       const r = await rpc('reclamar_negocio', { p_codigo: codigo.trim(), p_nombre: nombre.trim(), p_dui: dui })
       if (!r?.ok) setError(r?.error ?? 'No se pudo reclamar')
       else setListo(r.comercio)
@@ -54,10 +57,7 @@ export default function ReclamarNegocio({ onCerrar, onListo }) {
           <input className={cx(inputClase, 'text-lg tracking-wider')} inputMode="numeric" placeholder="00000000-0" value={formatoDui(dui)} onChange={(e) => setDui(e.target.value)} autoComplete="off" />
           {dui.replace(/\D/g, '').length === 9 && !duiOk && <span className="mt-1 block text-xs font-semibold text-red-700">Ese número no es válido. Revisá cada dígito.</span>}
         </Campo>
-        <label className="flex items-start gap-2 text-sm text-stone-700">
-          <input type="checkbox" className="mt-1 h-4 w-4" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} />
-          <span>Acepto que Red Vecinal use mi DUI <b>solo para confirmar que el negocio es mío</b>. Después de la revisión se guarda únicamente enmascarado.</span>
-        </label>
+        <CasillaIdentidad marcada={acepto} onChange={setAcepto} />
         <ErrorCaja error={error} />
       </div>
     </Hoja>

@@ -6,6 +6,7 @@ import { createContext, useContext, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, LogIn, Clock, PauseCircle, HandCoins, ShoppingBag, Store, XCircle } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { usd, fechaHora } from '../lib/formato.js'
@@ -49,6 +50,7 @@ export function BotonFiado({ comercio }) {
   if (cuenta?.estado === 'rechazado') return null
 
   const enviar = async () => {
+    if (!(await pedirAutorizacion())) return
     setEnviando(true)
     try {
       await rpc('solicitar_fiado', { p_comercio: comercio.id, p_mensaje: mensaje || null })

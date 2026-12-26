@@ -9,9 +9,11 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, LogIn, LogOut, Store, Bike, Route, ShieldCheck, Mail, KeyRound, UserRound, Clock, CheckCircle2, Truck, Megaphone, ClipboardList, LifeBuoy } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { estaAutorizado, pedirAutorizacion, retirarAutorizacion } from '../lib/autorizacion.js'
+import { AutorizarIdentidad } from '../components/Autorizacion.jsx'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { Boton, Campo, inputClase, ErrorCaja, Segmentado, Cargando, cx } from '../components/ui.jsx'
+import { Boton, Campo, inputClase, ErrorCaja, Segmentado, Cargando, Confirmar, cx } from '../components/ui.jsx'
 import RegistrarComercio from '../mostrador/RegistrarComercio.jsx'
 import RegistrarRuta from '../ambulante/RegistrarRuta.jsx'
 import RegistrarProveedor from '../proveedor/RegistrarProveedor.jsx'
@@ -62,6 +64,7 @@ function Acceso() {
 
   const enviar = async (e) => {
     e.preventDefault()
+    if (modo === 'crear' && !(await pedirAutorizacion())) return
     setCargando(true); setError(null)
     try {
       if (modo === 'entrar') {
@@ -91,6 +94,7 @@ function Acceso() {
   }
 
   const google = async () => {
+    if (!(await pedirAutorizacion())) return
     setError(null)
     const opciones = { provider: 'google', options: { redirectTo: volver } }
     // Con sesión de invitado se intenta vincular (conserva historial); si el proyecto no lo permite, entra normal
@@ -168,8 +172,12 @@ function Accesos() {
   }, [uid], { tablas: [...['comercios', 'rutas_ambulantes', 'proveedores', 'anunciantes'].map((tabla) => ({ tabla, filtro: `owner_id=eq.${uid}` })), { tabla: 'empleados_comercio', filtro: `user_id=eq.${uid}` }] })
   const { anunciantesActivos } = useConfigRed()
   const identidad = useMiVerificacion()
+  const autIdentidad = useConsulta(() => estaAutorizado('identidad'), [uid])
 
+  // Cualquier registro recoge datos: primero la autorización
+  const abrir = async (f) => { if (await pedirAutorizacion()) setForm(f) }
   const pedirRepartidor = async () => {
+    if (!(await pedirAutorizacion())) return
     if (!identidad.verificada && !identidad.pendiente) { setForm('dui-repartidor'); return }
     try {
       await q(supabase.from('perfiles').update({ solicitud_rol: 'repartidor' }).eq('id', uid))
@@ -204,6 +212,7 @@ function Accesos() {
 
   return (
     <div className="space-y-3">
+      {identidad.verificada && autIdentidad.data === false && <AutorizarIdentidad onListo={autIdentidad.recargar} />}
       {necesitaDui && <EstadoIdentidad v={identidad} onVerificar={() => setForm('dui')} />}
       {['censista', 'admin'].includes(perfil?.rol) && perfil?.estado === 'activo' && <Fila to="/censo" icono={ClipboardList} titulo="Modo Censo" texto="Registrar negocios del vecindario en persona" color="bg-amber-600 text-white" />}
       {perfil?.rol === 'admin' && <Fila to="/admin" icono={ShieldCheck} titulo="Panel de Coordinador" texto="Aprobaciones, pedidos activos y compras en bloque" color="bg-stone-900 text-white" />}
@@ -226,12 +235,12 @@ function Accesos() {
 
       <h2 className="pt-3 text-sm font-bold uppercase tracking-wide text-stone-500">Sumate a la Red</h2>
       <div className="grid gap-2">
-        <Boton variante="contorno" className="justify-start" onClick={() => setForm('comercio')}><Store className="h-5 w-5 text-vecinal-700" /> {comercios.length ? 'Agregar otro negocio' : 'Registrar mi negocio'}</Boton>
-        <Boton variante="contorno" className="justify-start" onClick={() => setForm('reclamar')}><KeyRound className="h-5 w-5 text-amber-600" /> Tengo un código de mi negocio</Boton>
+        <Boton variante="contorno" className="justify-start" onClick={() => abrir('comercio')}><Store className="h-5 w-5 text-vecinal-700" /> {comercios.length ? 'Agregar otro negocio' : 'Registrar mi negocio'}</Boton>
+        <Boton variante="contorno" className="justify-start" onClick={() => abrir('reclamar')}><KeyRound className="h-5 w-5 text-amber-600" /> Tengo un código de mi negocio</Boton>
         {perfil?.rol === 'cliente' && !perfil?.solicitud_rol && <Boton variante="contorno" className={cx('justify-start', resaltarRepartidor && 'ring-2 ring-violet-500')} onClick={pedirRepartidor}><Bike className="h-5 w-5 text-violet-600" /> Quiero ser repartidor del barrio</Boton>}
-        <Boton variante="contorno" className="justify-start" onClick={() => setForm('ruta')}><Route className="h-5 w-5 text-sky-600" /> Soy vendedor ambulante</Boton>
-        {proveedores.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('proveedor')}><Truck className="h-5 w-5 text-sky-900" /> Vendo al por mayor a tiendas</Boton>}
-        {anunciantesActivos && anunciantes.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => setForm('anunciante')}><Megaphone className="h-5 w-5 text-fuchsia-700" /> Quiero anunciar en los vecindarios</Boton>}
+        <Boton variante="contorno" className="justify-start" onClick={() => abrir('ruta')}><Route className="h-5 w-5 text-sky-600" /> Soy vendedor ambulante</Boton>
+        {proveedores.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => abrir('proveedor')}><Truck className="h-5 w-5 text-sky-900" /> Vendo al por mayor a tiendas</Boton>}
+        {anunciantesActivos && anunciantes.length === 0 && <Boton variante="contorno" className="justify-start" onClick={() => abrir('anunciante')}><Megaphone className="h-5 w-5 text-fuchsia-700" /> Quiero anunciar en los vecindarios</Boton>}
       </div>
       {form === 'comercio' && <RegistrarComercio onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
       {form === 'ruta' && <RegistrarRuta onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
@@ -241,6 +250,24 @@ function Accesos() {
       {form === 'dui-repartidor' && <VerificarIdentidad motivo="repartidor" onCerrar={() => setForm(null)} onListo={async () => { setForm(null); identidad.recargar(); await q(supabase.from('perfiles').update({ solicitud_rol: 'repartidor' }).eq('id', uid)); await recargarPerfil(); avisar('Solicitud enviada al coordinador') }} />}
       {form === 'anunciante' && <RegistrarAnunciante onCerrar={() => setForm(null)} onListo={() => { setForm(null); mis.recargar() }} />}
     </div>
+  )
+}
+
+function RetirarAutorizacion() {
+  const { avisar, recargarPerfil } = useApp()
+  const [hay, setHay] = useState(false)
+  const [abierta, setAbierta] = useState(false)
+  useEffect(() => { estaAutorizado().then(setHay).catch(() => {}) }, [])
+  if (!hay) return null
+  const retirar = async () => {
+    try { await retirarAutorizacion(); await recargarPerfil(); setHay(false); avisar('Autorización retirada') } catch (e) { avisar(e.message, 'error') }
+    setAbierta(false)
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setAbierta(true)} className="mx-auto block text-xs text-stone-500 underline">Retirar autorización de datos</button>
+      <Confirmar abierta={abierta} titulo="Retirar autorización" texto="Se eliminarán de su perfil el teléfono y la dirección. Para realizar nuevos pedidos o registros se solicitará nuevamente." textoOk="Retirar" onOk={retirar} onCancelar={() => setAbierta(false)} />
+    </>
   )
 }
 
@@ -293,6 +320,7 @@ export default function Cuenta() {
           </div>
         </div>
         <p className="pt-2 text-center text-xs text-stone-500"><Link className="underline" to="/privacidad">Privacidad</Link> · <Link className="underline" to="/terminos">Condiciones del servicio</Link></p>
+        {sesion && <RetirarAutorizacion />}
         <TarjetaEliminarCuenta />
       </main>
     </div>

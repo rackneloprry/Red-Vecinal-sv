@@ -18,6 +18,8 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
 import { Loader2, ShieldAlert, Settings } from 'lucide-react'
 import { useApp } from './context/AppContext.jsx'
+import { AvisoPolitica, PedirAutorizacion } from './components/Autorizacion.jsx'
+import { POLITICA_DESDE } from './legal/datos.js'
 import { supabaseConfigurado } from './lib/supabase.js'
 import { Aviso } from './components/ui.jsx'
 import VecinoApp from './vecino/VecinoApp.jsx'
@@ -100,6 +102,8 @@ export default function App() {
       </Routes>
       </Suspense>
       <Aviso />
+      <PedirAutorizacion />
+      <AvisoPolitica desde={POLITICA_DESDE} />
     </BrowserRouter>
   )
 }
