@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 
 export const CONTACTO = 'alex3427al@gmail.com'
-const ACTUALIZADO = '16 de diciembre de 2026'
+const ACTUALIZADO = '26 de diciembre de 2026'
 
 export function Pagina({ titulo, children }) {
   return (
@@ -52,6 +52,7 @@ export function Privacidad() {
         <li>Para que tu pedido llegue: el comercio y el repartidor ven tu nombre, teléfono y dirección solo mientras atienden tu pedido.</li>
         <li>Para evitar suplantaciones y fraudes, verificando la identidad de quienes venden o reparten.</li>
         <li>Para que el coordinador de la Red pueda aprobar negocios y resolver problemas.</li>
+        <li>Para hacer estadísticas de la Red (qué se vende, en qué zonas y horarios, por qué se cancelan pedidos). Antes separamos los datos de las personas: los informes no llevan nombres, teléfonos ni direcciones, y no mostramos grupos de menos de 5 clientes.</li>
       </L>
       <p><b>No vendemos tus datos</b> ni los usamos para publicidad dirigida.</p>
 

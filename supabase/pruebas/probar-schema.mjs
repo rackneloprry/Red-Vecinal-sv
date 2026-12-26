@@ -1013,3 +1013,29 @@ await db.exec(`delete from auth.users where id = '${UZ2}'`)
 const czD = (await db.query(`select owner_id, estado_aprobacion, telefono from comercios where id = $1`, [cz])).rows[0]
 const cz2D = (await db.query(`select count(*)::int n from comercios where id = $1`, [cz2])).rows[0].n
 console.log(czD && czD.owner_id === null && czD.estado_aprobacion === 'pausado' && !czD.telefono && cz2D === 0 ? '✔' : '✘', 'sus negocios: con historial quedan pausados y sin dueño; sin ventas se borran')
+
+// ── 031 · Inteligencia de la Red ──
+const ok = (c, t) => { console.log(c ? '✔' : '✘', t); if (!c) process.exitCode = 1 }
+await falla('un vecino no ve el panorama', U.cli, `select admin_panorama(30)`)
+await falla('un dueño no ve la ficha del coordinador', U.dueno, `select admin_ficha_negocio($1)`, [com])
+await falla('nadie llama la consulta interna', U.admin, `select * from inteligencia_base(now() - interval '9 days', now(), true)`)
+const pan = (await como(U.admin, `select admin_panorama(30) r`)).rows[0].r
+const real = (await db.query(`select count(*)::int n, count(*) filter (where p.estado='entregado')::int e, coalesce(sum(p.total) filter (where p.estado='entregado'),0)::float8 v
+  from pedidos p join comercios c on c.id = p.comercio_id where p.created_at >= now() - interval '30 days' and not p.es_demo and not c.es_demo`)).rows[0]
+ok(real.n > 0 && pan.resumen.pedidos === real.n && pan.resumen.entregados === real.e && Math.abs(pan.resumen.ventas - real.v) < 0.001, `el panorama cuadra con los pedidos (${real.n}, ${real.e} entregados)`)
+ok(pan.serie.reduce((s, x) => s + x.pedidos, 0) === real.n && pan.horas.reduce((s, x) => s + x.pedidos, 0) === real.n, 'días y horas suman el total')
+const prot = async (ns) => (await db.query(`select inteligencia_proteger($1::jsonb) r`, [JSON.stringify(ns.map((n) => ({ clientes: n })))])).rows[0].r
+let g = await prot([20, 9, 6, 2, 1]); ok(g.filas.length === 3 && g.ocultos === 2, 'oculta grupos con menos de 5 clientes')
+g = await prot([20, 9, 6, 2]); ok(g.filas.length === 2 && g.ocultos === 2, 'si queda uno solo oculto, oculta también el menor visible')
+g = await prot([]); ok(g.filas.length === 0 && g.ocultos === 0, 'sin datos no falla')
+ok([...pan.zonas.filas, ...pan.rubros.filas, ...pan.productos.filas, ...pan.motivos.filas].every((x) => x.clientes >= 5), 'ningún desglose publicado baja de 5 clientes')
+const fic = (await como(U.admin, `select admin_ficha_negocio($1, 30) r`, [com])).rows[0].r
+const txt = JSON.stringify([pan, fic])
+ok(!/Niña Carmen|cliente_id|telefono|pasaje|7123-4567/.test(txt) && !Object.values(U).some((u) => txt.includes(u)), 'ni nombres, ni teléfonos, ni direcciones, ni identificadores de clientes')
+ok(fic.resumen.pedidos > 0 && (fic.resumen.clientes === null || fic.resumen.clientes >= 5), 'ficha del negocio, sin decir cuántos clientes si son menos de 5')
+const cor = (await como(U.admin, `select * from admin_guardar_corte(30)`)).rows[0]
+ok((await db.query(`select encode(sha256(convert_to(contenido,'UTF8')),'hex') = huella b from cortes_estadisticos`)).rows[0].b && !cor.contenido.includes('senales'), 'corte guardado: la huella coincide y no lleva nombres de negocios')
+await falla('el coordinador no edita un corte', U.admin, `update cortes_estadisticos set huella = 'x'`)
+await falla('el coordinador no borra un corte', U.admin, `delete from cortes_estadisticos`)
+try { await db.exec(`update cortes_estadisticos set huella = 'x'`); ok(false, 'el corte se pudo alterar') } catch { ok(true, 'el corte tampoco se altera desde el servidor') }
+ok((await como(U.cli, `select count(*)::int n from cortes_estadisticos`)).rows[0].n === 0, 'un vecino no ve los cortes')

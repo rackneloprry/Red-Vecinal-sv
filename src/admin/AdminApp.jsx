@@ -9,14 +9,15 @@ import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pau
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
-import { usd, haceCuanto, hora, hoyLocal, fechaHora, DIAS_CORTOS } from '../lib/formato.js'
+import { usd, haceCuanto, hora, hoyLocal, fechaHora, normalizar, DIAS_CORTOS } from '../lib/formato.js'
 import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
 import DatosDemo, { AvisoDemo } from './DatosDemo.jsx'
 import Reportes from './Reportes.jsx'
 import Resenas from './Resenas.jsx'
 import Anticipos from './Anticipos.jsx'
+import Inteligencia, { FichaNegocio } from './Inteligencia.jsx'
 import { Star } from 'lucide-react'
-import { FlaskConical } from 'lucide-react'
+import { FlaskConical, BarChart3 } from 'lucide-react'
 import { ESTADO_PEDIDO, CATEGORIAS_PROVEEDOR, TIPOS_AVISO, ESTADO_AVISO, diasTexto } from '../lib/negocio.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
 import { Identidad, Censo, useEstadosDui, ChipDui } from './IdentidadCenso.jsx'
@@ -28,13 +29,19 @@ const ESTADOS_APROB = { pendiente: 'bg-amber-100 text-amber-900', activo: 'bg-ve
 function Comercios() {
   const { coloniaPorId, avisar } = useApp()
   const dui = useEstadosDui()
-  const [filtro, setFiltro] = useState('pendiente')
+  const [elegido, setFiltro] = useState(null)
+  const [buscar, setBuscar] = useState('')
+  const [ficha, setFicha] = useState(null)
   const lista = useConsulta(() => q(supabase.from('comercios').select('*').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'comercios' }] })
   const cambiar = async (c, estado) => { try { await rpc('admin_estado_comercio', { p_comercio: c.id, p_estado: estado }); avisar(`${c.nombre}: ${estado}`); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
-  const items = (lista.data ?? []).filter((c) => c.estado_aprobacion === filtro)
+  const cuantos = (e) => (lista.data ?? []).filter((c) => c.estado_aprobacion === e).length
+  // Sin nada por aprobar se abre en los activos, no en una lista vacía
+  const filtro = elegido ?? (cuantos('pendiente') ? 'pendiente' : 'activo')
+  const items = (lista.data ?? []).filter((c) => c.estado_aprobacion === filtro && normalizar(c.nombre).includes(normalizar(buscar.trim())))
   return (
     <div className="space-y-3">
-      <Segmentado valor={filtro} onChange={setFiltro} opciones={['pendiente', 'activo', 'pausado'].map((e) => ({ id: e, nombre: e[0].toUpperCase() + e.slice(1), cuenta: e === 'pendiente' ? (lista.data ?? []).filter((c) => c.estado_aprobacion === e).length : 0 }))} />
+      <Segmentado valor={filtro} onChange={setFiltro} opciones={['pendiente', 'activo', 'pausado'].map((e) => ({ id: e, nombre: e[0].toUpperCase() + e.slice(1), cuenta: cuantos(e) }))} />
+      <input className={inputClase} placeholder="Buscar negocio" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
       <ErrorCaja error={lista.error} onReintentar={lista.recargar} />
       {lista.cargando && !lista.data ? <Cargando /> : items.length === 0 ? <Vacio icono={Store} titulo="Nada por aquí" /> : items.map((c) => (
         <article key={c.id} className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
@@ -52,9 +59,11 @@ function Comercios() {
           <div className="mt-3 flex gap-2">
             {c.estado_aprobacion !== 'activo' && <Boton className="flex-1" onClick={() => cambiar(c, 'activo')}><Check className="h-4 w-4" /> Aprobar</Boton>}
             {c.estado_aprobacion === 'activo' && <Boton variante="contorno" className="flex-1" onClick={() => cambiar(c, 'pausado')}><Pause className="h-4 w-4" /> Pausar</Boton>}
+            <Boton variante="suave" className="flex-1" onClick={() => setFicha(c.id)}><BarChart3 className="h-4 w-4" /> Operación</Boton>
           </div>
         </article>
       ))}
+      {ficha && <FichaNegocio id={ficha} onCerrar={() => setFicha(null)} />}
     </div>
   )
 }
@@ -315,7 +324,7 @@ function Anuncios() {
 export default function AdminApp() {
   const [vista, setVista] = useState('comercios')
   const VISTAS = [
-    { id: 'comercios', n: 'Comercios', i: Store }, { id: 'personas', n: 'Personas', i: Users }, { id: 'rutas', n: 'Ambulantes', i: Route },
+    { id: 'inteligencia', n: 'Inteligencia', i: BarChart3 }, { id: 'comercios', n: 'Comercios', i: Store }, { id: 'personas', n: 'Personas', i: Users }, { id: 'rutas', n: 'Ambulantes', i: Route },
     { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },
     { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },
@@ -338,6 +347,7 @@ export default function AdminApp() {
       </header>
       <main className="px-4 py-4 pb-12">
         {vista === 'comercios' && <><AvisoDemo onVer={() => setVista('demo')} /><Comercios /></>}
+        {vista === 'inteligencia' && <Inteligencia />}
         {vista === 'demo' && <DatosDemo />}
         {vista === 'reportes' && <Reportes />}
         {vista === 'resenas' && <Resenas />}
