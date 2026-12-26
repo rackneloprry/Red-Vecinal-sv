@@ -9,9 +9,8 @@ import { CONTACTO, DIRECCION, POLITICA_FECHA } from './datos.js'
 
 const Correo = () => <a className="font-semibold text-vecinal-700 underline" href={`mailto:${CONTACTO}`}>{CONTACTO}</a>
 
-const ACTUALIZADO = '16 de diciembre de 2026' // Condiciones del Servicio
 
-export function Pagina({ titulo, children, fecha = ACTUALIZADO }) {
+export function Pagina({ titulo, children, fecha = POLITICA_FECHA }) {
   return (
     <div className="min-h-dvh bg-stone-50">
       <header className="sticky top-0 z-10 bg-vecinal-800 text-white">
@@ -54,6 +53,7 @@ export function Privacidad() {
         <li>Prestación, administración, cobro y mejora de los servicios.</li>
         <li>Verificación de identidad, prevención de fraudes y gestión de reclamaciones.</li>
         <li>Presentación de contenidos, avisos, promociones y recomendaciones en función de la zona y de la actividad del usuario en la plataforma.</li>
+        <li>Análisis interno del uso de la plataforma y de las interacciones entre sus usuarios.</li>
         <li>Elaboración de información estadística disociada, que no permite identificar a sus titulares y que podrá ser compartida o comercializada.</li>
       </L>
 
@@ -90,46 +90,68 @@ export function Privacidad() {
 
 export function Terminos() {
   return (
-    <Pagina titulo="Condiciones del Servicio">
-      <p>Al usar Red Vecinal aceptás estas condiciones. Si no estás de acuerdo, no uses la app.</p>
+    <Pagina titulo="Condiciones del Servicio" fecha={POLITICA_FECHA}>
+      <p>Las presentes Condiciones regulan el acceso y uso de Red Vecinal. El uso de la plataforma implica su aceptación.</p>
 
-      <H>Qué es Red Vecinal</H>
-      <p>Una plataforma que pone en contacto a vecinos con comercios, repartidores, vendedores ambulantes y proveedores de la zona. <b>Red Vecinal no vende productos ni presta los servicios</b>: cada comercio, repartidor o proveedor es responsable de lo que ofrece, de sus precios, de la calidad, del cobro y de la entrega.</p>
+      <H>1. Naturaleza del servicio</H>
+      <p>Red Vecinal es una plataforma tecnológica de intermediación que facilita el contacto entre usuarios, comercios, repartidores, vendedores ambulantes y proveedores (en adelante, «Oferentes»). <b>Red Vecinal no es propietaria, fabricante, distribuidora ni vendedora de los productos, ni prestadora de los servicios ofrecidos por los Oferentes</b>, y no es parte de los contratos celebrados entre estos y los usuarios.</p>
 
-      <H>Tu cuenta</H>
+      <H>2. Cuenta de usuario</H>
       <L>
-        <li>Podés pedir sin cuenta; para algunas funciones necesitás una.</li>
-        <li>Tenés que dar datos verdaderos y cuidar el acceso a tu cuenta.</li>
-        <li>Para registrar un negocio, ser repartidor o proveedor tenés que ser mayor de 18 años y verificar tu identidad.</li>
+        <li>Determinadas funciones requieren una cuenta. El usuario deberá proporcionar información veraz y custodiar sus credenciales.</li>
+        <li>La condición de Oferente está reservada a personas mayores de 18 años, previa verificación de identidad.</li>
       </L>
 
-      <H>Pedidos, turnos y pagos</H>
+      <H>3. Pedidos, reservas y pagos</H>
       <L>
-        <li>Los precios y el tiempo de espera los pone cada comercio y pueden cambiar.</li>
-        <li>El pago se hace directamente al comercio o al repartidor, como acuerden. Red Vecinal no procesa pagos.</li>
-        <li>El fiado es un acuerdo entre el comercio y su cliente; la app solo sirve para anotarlo.</li>
-        <li>Si reservás un turno y no podés ir, cancelalo para que otra persona lo pueda usar.</li>
+        <li>Los precios, la disponibilidad y los tiempos de atención son determinados por cada Oferente.</li>
+        <li>El pago se efectúa directamente al Oferente. Red Vecinal no procesa ni custodia pagos.</li>
+        <li>El crédito otorgado por un comercio constituye un acuerdo exclusivo entre este y su cliente. La plataforma se limita a su registro.</li>
+        <li>La cancelación extemporánea de pedidos o reservas podrá generar los cargos informados por el comercio en la aplicación.</li>
       </L>
 
-      <H>Lo que no está permitido</H>
+      <H>4. Obligaciones de los Oferentes</H>
+      <p>Cada Oferente es el único responsable de los productos y servicios que ofrece y declara que:</p>
       <L>
-        <li>Hacerse pasar por otra persona o negocio, o reclamar un negocio ajeno.</li>
-        <li>Publicar productos ilegales, robados, armas, drogas o contenido ofensivo.</li>
-        <li>Hacer pedidos falsos, acosar a otros usuarios o intentar dañar la app.</li>
+        <li>Cuenta con los permisos, registros y autorizaciones exigidos por la ley.</li>
+        <li>Sus productos y servicios son lícitos y cumplen la normativa sanitaria, tributaria, de propiedad intelectual y de protección al consumidor.</li>
+        <li>La información, los precios y las imágenes que publica son veraces.</li>
+        <li>Atenderá las garantías, devoluciones y reclamaciones que correspondan.</li>
       </L>
-      <p>El coordinador puede pausar o cerrar cuentas y retirar publicaciones que no cumplan estas reglas.</p>
 
-      <H>Responsabilidad</H>
-      <p>La app se ofrece "tal como está". Hacemos lo posible para que funcione bien, pero no garantizamos que esté siempre disponible ni sin errores, y no respondemos por los productos, servicios o tratos entre usuarios.</p>
+      <H>5. Productos y conductas prohibidos</H>
+      <L>
+        <li>Medicamentos de cualquier tipo, con o sin prescripción médica.</li>
+        <li>Armas, municiones, explosivos y sustancias controladas.</li>
+        <li>Productos robados, falsificados, de contrabando, vencidos, adulterados o sin el registro exigido.</li>
+        <li>Cualquier otro producto o servicio cuya comercialización esté prohibida o restringida por la ley.</li>
+        <li>La suplantación de identidad, los pedidos falsos, el acoso y toda acción que afecte el funcionamiento de la plataforma.</li>
+      </L>
 
-      <H>Privacidad</H>
-      <p>Cómo tratamos tus datos está explicado en la <Link className="font-semibold text-vecinal-700 underline" to="/privacidad">Política de Privacidad</Link>.</p>
+      <H>6. Medidas ante incumplimientos</H>
+      <p>Red Vecinal podrá retirar publicaciones, suspender o cancelar cuentas, conservar la información pertinente y comunicar los hechos a las autoridades competentes. Red Vecinal no realiza una revisión previa de la totalidad de las publicaciones.</p>
 
-      <H>Ley aplicable</H>
-      <p>Estas condiciones se rigen por las leyes de la República de El Salvador.</p>
+      <H>7. Limitación de responsabilidad</H>
+      <L>
+        <li>En la medida permitida por la ley, Red Vecinal no será responsable por la legalidad, calidad, seguridad, entrega o garantía de los productos y servicios de los Oferentes, ni por los daños derivados de su adquisición o uso.</li>
+        <li>La plataforma se ofrece según su disponibilidad, sin garantía de funcionamiento ininterrumpido o libre de errores.</li>
+        <li>Ninguna disposición de estas Condiciones excluye responsabilidades ni derechos del consumidor que sean irrenunciables conforme a la ley.</li>
+      </L>
 
-      <H>Cambios</H>
-      <p>Podemos actualizar estas condiciones. Si seguís usando la app después de un cambio, se entiende que lo aceptás.</p>
+      <H>8. Indemnidad</H>
+      <p>El Oferente responderá ante Red Vecinal por las sanciones, reclamaciones, daños y gastos que se originen en el incumplimiento de estas Condiciones o de la ley por parte de dicho Oferente.</p>
+
+      <H>9. Reclamaciones y denuncias</H>
+      <p>Los usuarios pueden presentar reclamaciones o denunciar publicaciones, de forma gratuita y permanente, mediante la opción «Reportar un problema» de la aplicación o en <Correo />.</p>
+
+      <H>10. Protección de datos</H>
+      <p>El tratamiento de datos personales se rige por la <Link className="font-semibold text-vecinal-700 underline" to="/privacidad">Política de Privacidad</Link>.</p>
+
+      <H>11. Legislación aplicable</H>
+      <p>Estas Condiciones se rigen por las leyes de la República de El Salvador.</p>
+
+      <H>12. Modificaciones</H>
+      <p>Toda modificación será publicada en esta sección. Las modificaciones relevantes serán notificadas en la aplicación.</p>
     </Pagina>
   )
 }

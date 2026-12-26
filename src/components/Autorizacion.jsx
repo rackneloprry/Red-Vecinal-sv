@@ -38,6 +38,7 @@ export function PedirAutorizacion() {
         <Boton disabled={!marcada} cargando={guardando} onClick={aceptar}>Aceptar y continuar</Boton>
       </div>}>
       <Casilla marcada={marcada} onChange={setMarcada}>Otorgo mi consentimiento para el tratamiento de mis datos personales, incluida su transferencia internacional a proveedores tecnológicos, de conformidad con la <Politica />.</Casilla>
+      <p className="mt-3 text-sm text-stone-600">Al continuar, acepta las <a href="/terminos" target="_blank" rel="noreferrer" className="font-semibold text-vecinal-700 underline">Condiciones del Servicio</a>.</p>
     </Hoja>
   )
 }
@@ -69,7 +70,7 @@ export function AvisoPolitica({ desde }) {
   return (
     <div className="fixed inset-x-0 bottom-20 z-40 px-4">
       <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-stone-900 p-3 text-sm text-white shadow-2xl">
-        <p className="flex-1">Se ha actualizado la <a href="/privacidad" className="font-semibold underline">Política de Privacidad</a>.</p>
+        <p className="flex-1">Se han actualizado la <a href="/privacidad" className="font-semibold underline">Política de Privacidad</a> y las <a href="/terminos" className="font-semibold underline">Condiciones del Servicio</a>.</p>
         <button type="button" onClick={cerrar} className="rounded-lg bg-white/15 px-3 py-2 font-bold">Entendido</button>
       </div>
     </div>

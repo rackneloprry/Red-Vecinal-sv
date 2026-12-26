@@ -1,6 +1,7 @@
 /** Mapa de la Red (migración 034): zonas, comercios, productos e invitaciones, sin personas. */
 import { Fragment, useState } from 'react'
 import { Lock } from 'lucide-react'
+import { FiadoTotales } from './Recorridos.jsx'
 import { rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { Cargando, ErrorCaja, cx } from '../components/ui.jsx'
@@ -72,12 +73,14 @@ export default function MapaRed({ dias, demo }) {
   const m = d.minimo
   return (
     <>
-      <p className="px-1 text-sm text-stone-600"><b>{d.compradores}</b> {d.compradores === 1 ? 'comprador' : 'compradores'} en el período. El mapa muestra grupos, nunca personas.</p>
+      <p className="px-1 text-sm text-stone-600"><b>{d.compradores}</b> {d.compradores === 1 ? 'comprador' : 'compradores'} en el período. Vista interna: para informes a terceros usá los cortes.</p>
       <Bloque titulo="Quién le compra a quién" nota="Entre más gruesa la línea, más pedidos" grupo={d.flujos} minimo={m}><Conexiones filas={d.flujos.filas} /></Bloque>
       {clave.length > 0 && <Bloque titulo="Zonas que dependen de un solo comercio" nota="Un comercio recibe el 70 % o más de sus pedidos" grupo={{ filas: clave }} minimo={m}><ul className="divide-y divide-stone-100">{clave.map((f) => <Fila key={f.zona + f.comercio} a={`${f.zona}: ${f.comercio}`} b={pct(f.parte)} />)}</ul></Bloque>}
       <Bloque titulo="Lo que más consume cada zona" grupo={d.consumo} minimo={m}>
         {Object.entries(porZona).map(([z, fs]) => <Fragment key={z}><p className="mt-2 text-xs font-bold uppercase tracking-wide text-stone-500">{z}</p><ul className="divide-y divide-stone-100">{fs.slice(0, 5).map((f) => <Fila key={f.producto} a={f.producto} b={`${f.unidades} u.`} />)}</ul></Fragment>)}
       </Bloque>
+      <Bloque titulo="Qué compran los dueños de negocios" nota="Según el tipo de negocio que tienen" grupo={d.perfiles} minimo={m}><ul className="divide-y divide-stone-100">{d.perfiles.filas.slice(0, 15).map((f) => <Fila key={f.perfil + f.compra} a={`${f.perfil} → ${f.compra}`} b={pct(f.parte)} />)}</ul></Bloque>
+      <FiadoTotales demo={demo} />
       <Bloque titulo="Productos que compran las mismas personas" nota="Para combos y recomendaciones" grupo={d.juntos} minimo={m}><ul className="divide-y divide-stone-100">{d.juntos.filas.slice(0, 10).map((f) => <Fila key={f.a + f.b} a={`${f.a} + ${f.b}`} b={`${f.clientes} clientes`} />)}</ul></Bloque>
       <Bloque titulo="Comercios con clientela en común" nota="Para promociones conjuntas" grupo={d.compartida} minimo={m}><ul className="divide-y divide-stone-100">{d.compartida.filas.slice(0, 10).map((f) => <Fila key={f.a + f.b} a={`${f.a} y ${f.b}`} b={`${f.clientes} clientes`} />)}</ul></Bloque>
       <Bloque titulo="Dónde piden vendedores ambulantes" grupo={d.ambulantes} minimo={m}><ul className="divide-y divide-stone-100">{d.ambulantes.filas.slice(0, 10).map((f) => <Fila key={f.zona + f.oficio} a={`${f.zona}: ${f.oficio}`} b={`${f.solicitudes} solicitudes`} />)}</ul></Bloque>

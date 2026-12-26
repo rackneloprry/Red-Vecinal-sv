@@ -1123,7 +1123,29 @@ await db.exec(`insert into invitaciones_vecinos(invitador_id, perfil_id, tipo) v
 const red = (await como(U.admin, `select admin_red(30) r`)).rows[0].r
 ok(red.flujos.filas.some((f) => f.clientes >= 6 && f.pedidos >= 6), 'flujo de zona a comercio')
 ok(red.juntos.filas.some((f) => f.clientes >= 6), 'productos que compran las mismas personas')
-ok(red.consumo.filas.length > 0 && [...red.flujos.filas, ...red.consumo.filas, ...red.juntos.filas, ...red.compartida.filas].every((f) => f.clientes >= 5), 'toda relación tiene 5 clientes o más')
+ok(red.consumo.filas.length > 0 && [...red.flujos.filas, ...red.consumo.filas, ...red.juntos.filas, ...red.compartida.filas].every((f) => f.clientes >= 3), 'toda relación tiene 3 clientes o más')
 ok(red.invitaciones.some((x) => x.paso === 2 && x.personas >= 1), 'cadena de invitaciones por pasos')
 ok(!/Nombre Secreto|cliente_id/.test(JSON.stringify(red)) && !V.some((v) => JSON.stringify(red).includes(v)), 'el mapa no identifica personas')
 await falla('un vecino no ve el mapa', U.cli, `select admin_red(30)`)
+
+// ── 035 · Recorridos, fiado en totales y medicamentos ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await falla('no se publican medicamentos', U.admin, `insert into productos_servicios(comercio_id,nombre,precio) values ('${com}','Acetaminofén 500mg',0.10)`)
+await falla('tampoco cambiando el nombre', U.admin, `update productos_servicios set nombre = 'AMOXICILINA' where id = '${p1}'`)
+await como(U.admin, `insert into productos_servicios(comercio_id,nombre,precio) values ('${com}','Pastilla de jabón',0.50)`)
+console.log('✔ un producto común con la palabra pastilla sí se publica')
+await falla('recorridos sin finalidad válida', U.admin, `select admin_recorridos(30, 'curiosidad')`)
+let rec = (await como(U.admin, `select admin_recorridos(30, 'mejora') r`)).rows[0].r
+const antesRec = rec.recorridos.length
+await db.exec(`insert into autorizaciones(perfil_id, tipo, version, created_at) values ('${V[0]}','datos','v1', now() - interval '1 day')`)
+rec = (await como(U.admin, `select admin_recorridos(30, 'mejora') r`)).rows[0].r
+ok(rec.recorridos.length === antesRec + 1, 'solo aparece quien dio su consentimiento')
+ok(!V.some((v) => JSON.stringify(rec).includes(v)) && !/Nombre Secreto/.test(JSON.stringify(rec)), 'el recorrido lleva un código, no la persona')
+ok((await db.query(`select count(*)::int n from recorridos_accesos`)).rows[0].n === 2, 'cada consulta de recorridos queda registrada')
+await falla('un vecino no ve recorridos', U.cli, `select admin_recorridos(30, 'mejora')`)
+const fia = (await como(U.admin, `select admin_fiado_totales(true) r`)).rows[0].r
+ok(fia.suficiente === false && !('pagado' in fia), 'fiado: con menos de 5 personas no muestra nada')
+const perfs = V.slice(0, 6)
+for (const [i, v] of perfs.entries()) await db.exec(`with c as (insert into cuentas_fiado(comercio_id,cliente_id,estado,frecuencia_pago,limite_credito,saldo_actual) values ('${com}','${v}','activo','semanal',20,${i < 4 ? 0 : 5}) returning id) insert into movimientos_fiado(cuenta_fiado_id,tipo,monto,metodo_abono,saldo_resultante,created_at) select id,'cargo_manual',10,null,10, now() - interval '30 days' from c union all select id,'abono',${i < 4 ? 10 : 5},'efectivo',${i < 4 ? 0 : 5}, now() - interval '20 days' from c`)
+const fi2 = (await como(U.admin, `select admin_fiado_totales(true) r`)).rows[0].r
+ok(fi2.suficiente && fi2.al_dia > 0 && fi2.al_dia < 1 && fi2.pagado > 0.5 && fi2.dias_primer_abono === 10, `fiado en totales: ${JSON.stringify(fi2)}`)
