@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, MapPin, Plus, Loader2, ChevronRight, Store, ArrowLeft } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { pedirZona } from '../lib/visita.js'
 import { supabase } from '../lib/supabase.js'
 import { normalizar } from '../lib/formato.js'
 import { metrosEntre } from '../lib/distancia.js'
@@ -30,8 +31,7 @@ async function cargarDistritos() {
 let zonaCache = null
 async function zonaAproximada() {
   if (!zonaCache) {
-    zonaCache = fetch('/api/zona', { cache: 'no-store' })
-      .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? r.json() : null))
+    zonaCache = pedirZona()
       .then((z) => (z?.pais === 'SV' && z.lat != null ? z : null)).catch(() => null)
   }
   return zonaCache

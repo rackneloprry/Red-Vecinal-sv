@@ -41,7 +41,10 @@ export function Privacidad() {
         <li><b>Cuenta:</b> tu correo electrónico. Si entrás con Google, recibimos de Google solo tu nombre, tu correo y tu foto de perfil. No accedemos a tus contactos, correos, archivos ni a nada más de tu cuenta de Google.</li>
         <li><b>Pedidos y turnos:</b> tu nombre, teléfono, la dirección que escribís, el punto que marcás en el mapa y lo que pedís o reservás.</li>
         <li><b>Ubicación:</b> solo cuando tocás "Usar mi ubicación", "Estoy aquí" o "Estoy en mi casa", para ubicar tu dirección. No seguimos tu ubicación en segundo plano.</li>
-        <li><b>Zona aproximada por tu conexión:</b> al abrir la bienvenida, nuestro proveedor de alojamiento (Vercel) estima la ciudad o zona de tu conexión a internet para sugerirte municipios cercanos. No te pedimos permiso de ubicación para esto, no guardamos tu dirección IP y la sugerencia puede ser imprecisa.</li>
+        <li><b>Zona aproximada por tu conexión:</b> al abrir la bienvenida, nuestro proveedor de alojamiento (Vercel) estima la ciudad o zona de tu conexión a internet para sugerirte municipios cercanos. No te pedimos permiso de ubicación para esto, en este paso no guardamos tu dirección IP y la sugerencia puede ser imprecisa.</li>
+        <li><b>Visitas:</b> cada vez que se abre la app sumamos totales por día: visitas nuevas y de quienes vuelven, país y ciudad aproximados, tipo de aparato y de dónde se llegó (por ejemplo, Facebook o una invitación). Para no contarte dos veces el mismo día usamos un código que se borra con la primera visita del día siguiente. Los totales no dicen quién entró.</li>
+        <li><b>Registro de seguridad de tu sesión:</b> nuestro proveedor de acceso (Supabase) guarda la dirección IP y el tipo de navegador de cada sesión para proteger las cuentas. Usamos el tipo de navegador para separar los robots en las estadísticas; no usamos la IP para eso.</li>
+        <li><b>En tu teléfono:</b> la app guarda lo necesario para mantener tu sesión, tu dirección y tu carrito. No usamos cookies de publicidad.</li>
         <li><b>Negocios, repartidores y proveedores:</b> datos del negocio (nombre, horario, productos, fotos) y, para verificar identidad, el número de DUI, fotos del DUI y una selfie.</li>
         <li><b>Negocios registrados en persona (censo):</b> nombre del negocio, teléfono, ubicación, nombre del dueño y los últimos 4 dígitos de su DUI, con su consentimiento.</li>
         <li><b>Fiado:</b> los montos que un comercio anota a nombre de un cliente.</li>
@@ -52,7 +55,7 @@ export function Privacidad() {
         <li>Para que tu pedido llegue: el comercio y el repartidor ven tu nombre, teléfono y dirección solo mientras atienden tu pedido.</li>
         <li>Para evitar suplantaciones y fraudes, verificando la identidad de quienes venden o reparten.</li>
         <li>Para que el coordinador de la Red pueda aprobar negocios y resolver problemas.</li>
-        <li>Para hacer estadísticas de la Red (qué se vende, en qué zonas y horarios, por qué se cancelan pedidos). Antes separamos los datos de las personas: los informes no llevan nombres, teléfonos ni direcciones, y no mostramos grupos de menos de 5 clientes.</li>
+        <li>Para hacer estadísticas de la Red (cuánta gente entra y desde dónde, qué se vende, en qué zonas y horarios, por qué se cancelan pedidos). Antes separamos los datos de las personas: los informes no llevan nombres, teléfonos ni direcciones, y no mostramos grupos de menos de 5 clientes.</li>
       </L>
       <p><b>No vendemos tus datos</b> ni los usamos para publicidad dirigida.</p>
 

@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { supabase, q } from '../lib/supabase.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { anilloEntre } from '../lib/negocio.js'
+import { registrarVisita } from '../lib/visita.js'
 import { registrarError } from '../lib/diagnostico.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
 
@@ -124,6 +125,13 @@ export function AppProvider({ children }) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfiles', filter: `id=eq.${uid}` }, (p) => setPerfil(p.new))
       .subscribe()
     return () => { supabase.removeChannel(canal) }
+  }, [uid])
+
+  // Después de pintar la app: suma la visita a los totales del día
+  useEffect(() => {
+    if (!uid) return undefined
+    const t = setTimeout(registrarVisita, 3000)
+    return () => clearTimeout(t)
   }, [uid])
 
   const esAnonimo = Boolean(sesion?.user?.is_anonymous)

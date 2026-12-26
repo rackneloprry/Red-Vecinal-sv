@@ -177,6 +177,41 @@ function oportunidades(d) {
   return o
 }
 
+const ORIGEN = { whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', google: 'Google', otro_sitio: 'Otro sitio', invitacion: 'Enlace de invitación', app_instalada: 'App instalada', directo: 'Directo o sin dato' }
+let nombresPais = null
+const pais = (c) => { try { nombresPais ??= new Intl.DisplayNames(['es'], { type: 'region' }); return /^[A-Z]{2}$/.test(c) ? nombresPais.of(c) : c } catch { return c } }
+
+function Accesos({ dias }) {
+  const a = useConsulta(() => rpc('admin_accesos', { p_dias: dias }), [dias])
+  const d = a.data
+  if (!d) return a.error ? <ErrorCaja error={a.error} onReintentar={a.recargar} /> : <Cargando />
+  const l = d.llegada, nuevas = d.tipo.nueva ?? 0, vuelven = d.tipo.recurrente ?? 0
+  const lista = (filas, nombre = (x) => x) => <Lista grupo={filas.map((f) => ({ ...f, nombre: nombre(f.nombre) }))} valor={(f) => f.visitas} texto={(f) => f.visitas} />
+  const sub = 'mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-stone-500'
+  const serie = serieCompleta(d.serie.map((s) => ({ dia: s.dia, pedidos: s.nuevas + s.recurrentes })), dias)
+  return (
+    <>
+      <Seccion titulo="De entrar a comprar" nota="Accesos nuevos en el período, sin robots conocidos. Una persona con dos teléfonos cuenta dos veces.">
+        <p className="text-sm text-stone-700"><b className="text-lg text-stone-900">{l.nuevos}</b> entraron por primera vez ({l.telefonos} desde teléfono) · <b className="text-lg text-stone-900">{l.pidieron}</b> hicieron un pedido{l.nuevos > 0 && ` (${(100 * l.pidieron / l.nuevos).toFixed(1)} %)`}</p>
+        {l.robots > 0 && <p className="mt-1 text-xs text-stone-500">{plural(l.robots, 'robot descartado', 'robots descartados')}.</p>}
+      </Seccion>
+      <Seccion titulo="Desde dónde entran" nota={d.cuenta_desde ? `Visitas contadas desde el ${d.cuenta_desde.split('-').reverse().join('/')}, una por cuenta y día` : null}>
+        {!d.cuenta_desde ? <p className="text-sm text-stone-500">Empieza a contar con la próxima visita. Las tuyas como coordinador no cuentan.</p> : (
+          <>
+            <p className="mb-3 text-sm text-stone-700"><b className="text-lg text-stone-900">{nuevas}</b> nuevas · <b className="text-lg text-stone-900">{vuelven}</b> de gente que vuelve{nuevas + vuelven > 0 && ` (${pct(vuelven / (nuevas + vuelven))})`}</p>
+            <Columnas datos={serie} etiqueta="Visitas en el tiempo" unidad="visitas" inicio={serie[0].nombre} fin="Hoy" />
+            <p className={sub}>Ciudad aproximada</p>{lista(d.ciudades, (c) => c.replace(/, SV$/, ''))}
+            <p className="mt-2 text-xs text-stone-500">Con datos móviles suele salir la ciudad grande más cercana. “Otras” junta lugares con menos de 5 visitantes.</p>
+            <p className={sub}>País</p>{lista(d.paises, pais)}
+            <p className={sub}>De dónde llegan</p>{lista(d.origen, (o) => ORIGEN[o] ?? o)}
+            <p className={sub}>Aparato</p>{lista(d.aparato)}
+          </>
+        )}
+      </Seccion>
+    </>
+  )
+}
+
 function Panorama({ d, dias, onNegocio }) {
   const [todas, setTodas] = useState(false)
   const ops = oportunidades(d)
@@ -185,9 +220,7 @@ function Panorama({ d, dias, onNegocio }) {
   return (
     <>
       <Resumen r={d.resumen} previo={d.previo} minimo={d.minimo} />
-      <Seccion titulo="De entrar a comprar" nota="Sesiones nuevas en el período. Una persona con dos teléfonos cuenta dos veces.">
-        <p className="text-sm text-stone-700"><b className="text-lg text-stone-900">{d.embudo.nuevos}</b> entraron por primera vez · <b className="text-lg text-stone-900">{d.embudo.nuevos_que_pidieron}</b> hicieron un pedido{d.embudo.nuevos > 0 && ` (${(100 * d.embudo.nuevos_que_pidieron / d.embudo.nuevos).toFixed(1)} %)`}</p>
-      </Seccion>
+      <Accesos dias={dias} />
       <Seccion titulo="Oportunidades">
         {ops.length ? <ul className="space-y-2">{ops.map((t) => <li key={t} className="flex gap-2 text-sm text-stone-800"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />{t}</li>)}</ul>
           : <p className="text-sm text-stone-500">Todavía no hay datos suficientes para señalar una.</p>}

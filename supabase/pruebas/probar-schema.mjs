@@ -1039,3 +1039,28 @@ await falla('el coordinador no edita un corte', U.admin, `update cortes_estadist
 await falla('el coordinador no borra un corte', U.admin, `delete from cortes_estadisticos`)
 try { await db.exec(`update cortes_estadisticos set huella = 'x'`); ok(false, 'el corte se pudo alterar') } catch { ok(true, 'el corte tampoco se altera desde el servidor') }
 ok((await como(U.cli, `select count(*)::int n from cortes_estadisticos`)).rows[0].n === 0, 'un vecino no ve los cortes')
+
+// ── 032 · Accesos ──
+const AND = 'Mozilla/5.0 (Linux; Android 14) Chrome/150 Mobile Safari/537.36'
+const visita = async (uid, args, ua = AND) => { await db.query(`select set_config('request.headers', $1, false)`, [JSON.stringify({ 'user-agent': ua })]); return como(uid, `select registrar_visita($1,$2,$3)`, args) }
+const V = Array.from({ length: 8 }, (_, i) => `00000000-0000-0000-0000-0000000d00${10 + i}`)
+await db.exec(`insert into auth.users(id,is_anonymous,created_at) values ${V.map((v, i) => `('${v}',true, now() - interval '${i === 0 ? 3 : 0} days')`).join(',')}`)
+await db.exec(`insert into auth.sessions(user_id,user_agent) values ('${V[1]}','${AND}'),('${V[7]}','Mozilla/5.0 HeadlessChrome/159')`)
+for (const v of V.slice(0, 5)) await visita(v, ['SV', 'San Salvador', 'facebook'])
+await visita(V[0], ['SV', 'San Salvador', 'facebook']) // repetida el mismo día
+await visita(V[5], ['SV', 'Perquín', 'inventado'])
+await visita(V[6], ['zz', '<b>x</b>', 'google'], 'Mozilla/5.0 (iPhone) Safari')
+await visita(V[7], ['US', 'Ashburn', 'directo'], 'Mozilla/5.0 HeadlessChrome/159')
+await visita(U.admin, ['SV', 'San Salvador', 'directo'])
+const acc = (await como(U.admin, `select admin_accesos(30) r`)).rows[0].r
+const de = (l, n) => l.find((x) => x.nombre === n)?.visitas
+ok(acc.tipo.nueva === 6 && acc.tipo.recurrente === 1 && acc.tipo.robot === 1, 'una visita por cuenta y día; nuevas, recurrentes y robots separados; el coordinador no cuenta')
+ok(de(acc.ciudades, 'San Salvador, SV') === 5 && de(acc.ciudades, 'Otras') === 1 && !JSON.stringify(acc).includes('Perquín'), 'una ciudad con menos de 5 visitantes no se nombra')
+ok(de(acc.ciudades, 'Sin dato') === 1 && de(acc.origen, 'facebook') === 5 && de(acc.origen, 'directo') === 1 && de(acc.aparato, 'iPhone o iPad') === 1, 'datos raros no entran; procedencia y aparato cuadran')
+ok(acc.llegada.robots === 1 && acc.llegada.telefonos >= 1, 'los robots no cuentan como gente nueva')
+await falla('un vecino no ve los accesos', U.cli, `select admin_accesos(30)`)
+await falla('nadie lee la marca del día', U.admin, `select * from visitas_marca`)
+await db.exec(`update visitas_marca set dia = dia - 1`); await visita(V[1], ['SV', 'San Salvador', 'directo'])
+ok((await db.query(`select count(*)::int n from visitas_marca`)).rows[0].n === 1, 'las marcas del día anterior se borran')
+const cor2 = JSON.parse((await como(U.admin, `select * from admin_guardar_corte(30)`)).rows[0].contenido)
+ok(cor2.accesos && !cor2.embudo && !cor2.senales, 'el corte incluye los accesos sin robots')
