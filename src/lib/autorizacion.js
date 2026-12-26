@@ -6,7 +6,7 @@
 import { supabase, q, rpc } from './supabase.js'
 
 export const VERSION = '2026-12'
-export const TEXTO_IDENTIDAD_ANTES = 'Autorizo el tratamiento de mi DUI y fotografía para verificar mi identidad y atender denuncias o reclamos, por los plazos indicados en la '
+export const TEXTO_IDENTIDAD_ANTES = 'Otorgo mi consentimiento expreso para el tratamiento de mi documento de identidad e imagen, con fines de verificación de identidad y gestión de reclamaciones, conforme a los plazos de conservación establecidos en la '
 
 const clave = (uid, tipo) => `rv:aut:${tipo}:${uid}`
 const PENDIENTE = 'rv:aut-pendiente'

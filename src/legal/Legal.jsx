@@ -39,7 +39,7 @@ export function Privacidad() {
       <p><b>Red Vecinal conecta a personas, comercios y repartidores de un mismo vecindario. Esta política explica qué datos utilizamos, con qué fines y cómo puede controlarlos.</b></p>
 
       <H>Datos que utilizamos</H>
-      <p><b>Datos que usted proporciona.</b> Nombre, correo electrónico, teléfono, dirección y foto de perfil. Si vende o realiza entregas, también los datos de su negocio, su DUI y su fotografía, con su autorización expresa.</p>
+      <p><b>Datos que usted proporciona.</b> Nombre, correo electrónico, teléfono, dirección y foto de perfil. Si vende o realiza entregas, también los datos de su negocio, su DUI y su fotografía, con su consentimiento expreso.</p>
       <p><b>Datos generados por el uso del servicio.</b> Pedidos, reservas, créditos otorgados por comercios, mensajes, notas de voz y reportes.</p>
       <p><b>Datos del dispositivo.</b> Dirección IP, navegador, zona aproximada, procedencia de la visita y la ubicación que usted indique.</p>
 
@@ -50,12 +50,12 @@ export function Privacidad() {
         <li><b>Mostrar contenido relevante:</b> negocios, avisos y promociones de su zona.</li>
         <li><b>Mejorar y desarrollar el servicio:</b> elaborar estadísticas que no identifican a ninguna persona y que podemos compartir o comercializar.</li>
       </L>
-      <p>Tratamos los datos con su autorización, para prestar el servicio solicitado o para cumplir obligaciones legales.</p>
+      <p>Tratamos los datos con su consentimiento, para prestar el servicio solicitado o para cumplir obligaciones legales.</p>
 
       <H>Con quién compartimos los datos</H>
       <L>
         <li><b>Comercios y repartidores</b> que atienden su pedido.</li>
-        <li><b>Proveedores tecnológicos:</b> Supabase, Vercel, Google, OpenStreetMap y Resend. Los datos se almacenan en Estados Unidos.</li>
+        <li><b>Proveedores tecnológicos:</b> Supabase, Vercel, Google, OpenStreetMap y Resend. Los datos se transfieren a servidores ubicados en Estados Unidos y se almacenan en ellos.</li>
         <li><b>Autoridades competentes</b>, cuando la ley lo permita o lo exija.</li>
       </L>
       <p>El uso de datos de Google cumple la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de uso limitado.</p>
@@ -64,7 +64,7 @@ export function Privacidad() {
       <p>Conservamos los datos mientras la cuenta esté activa. Las imágenes de verificación se conservan durante 90 días. El nombre y el número de DUI se conservan hasta 12 meses después del cierre de la cuenta. Si existe un reclamo o una denuncia, los datos se conservan hasta su resolución. Los pedidos finalizados se conservan sin datos personales tras el cierre de la cuenta.</p>
 
       <H>Sus derechos</H>
-      <p>Usted puede acceder a sus datos, rectificarlos, eliminarlos, solicitar su portabilidad, limitar su uso, oponerse a su tratamiento o revocar su autorización. Para ello, escriba a <Correo />. Responderemos en un plazo máximo de 20 días hábiles. También puede <Link className="font-semibold text-vecinal-700 underline" to="/eliminar-cuenta">eliminar su cuenta</Link> desde la aplicación.</p>
+      <p>Usted puede acceder a sus datos, rectificarlos, eliminarlos, solicitar su portabilidad, limitar su uso, oponerse a su tratamiento o revocar su consentimiento. Para ello, escriba a <Correo />. Responderemos en un plazo máximo de 20 días hábiles. También puede <Link className="font-semibold text-vecinal-700 underline" to="/eliminar-cuenta">eliminar su cuenta</Link> desde la aplicación.</p>
 
       <H>Seguridad</H>
       <p>Aplicamos medidas técnicas y organizativas para proteger la información. La aplicación guarda en el dispositivo los datos necesarios para su funcionamiento.</p>

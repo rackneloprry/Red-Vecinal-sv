@@ -32,12 +32,12 @@ export function PedirAutorizacion() {
     try { await guardarAutorizacion(); cerrar(true) } catch (e) { avisar(e.message, 'error') } finally { setGuardando(false) }
   }
   return (
-    <Hoja abierta encima onCerrar={() => cerrar(false)} titulo="Protección de datos"
+    <Hoja abierta encima onCerrar={() => cerrar(false)} titulo="Protección de datos personales"
       pie={<div className="grid grid-cols-2 gap-2">
         <Boton variante="contorno" onClick={() => cerrar(false)}>Ahora no</Boton>
         <Boton disabled={!marcada} cargando={guardando} onClick={aceptar}>Aceptar y continuar</Boton>
       </div>}>
-      <Casilla marcada={marcada} onChange={setMarcada}>Autorizo el tratamiento de mis datos personales conforme a la <Politica />, incluido su almacenamiento en Estados Unidos.</Casilla>
+      <Casilla marcada={marcada} onChange={setMarcada}>Otorgo mi consentimiento para el tratamiento de mis datos personales, incluida su transferencia internacional a proveedores tecnológicos, de conformidad con la <Politica />.</Casilla>
     </Hoja>
   )
 }
@@ -49,11 +49,11 @@ export function AutorizarIdentidad({ onListo }) {
   const [guardando, setGuardando] = useState(false)
   const aceptar = async () => {
     setGuardando(true)
-    try { await guardarAutorizacion('identidad'); avisar('Autorización registrada'); onListo() } catch (e) { avisar(e.message, 'error'); setGuardando(false) }
+    try { await guardarAutorizacion('identidad'); avisar('Consentimiento registrado'); onListo() } catch (e) { avisar(e.message, 'error'); setGuardando(false) }
   }
   return (
     <div className="space-y-3 rounded-2xl bg-white p-4 ring-2 ring-amber-400">
-      <p className="flex items-center gap-2 font-bold text-stone-900"><ShieldCheck className="h-5 w-5 text-amber-600" /> Verificación de identidad: autorización pendiente</p>
+      <p className="flex items-center gap-2 font-bold text-stone-900"><ShieldCheck className="h-5 w-5 text-amber-600" /> Actualización de consentimiento</p>
       <CasillaIdentidad marcada={marcada} onChange={setMarcada} />
       <Boton className="w-full" disabled={!marcada} cargando={guardando} onClick={aceptar}>Aceptar</Boton>
     </div>
@@ -69,7 +69,7 @@ export function AvisoPolitica({ desde }) {
   return (
     <div className="fixed inset-x-0 bottom-20 z-40 px-4">
       <div className="mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-stone-900 p-3 text-sm text-white shadow-2xl">
-        <p className="flex-1">Actualizamos nuestra <a href="/privacidad" className="font-semibold underline">Política de Privacidad</a>.</p>
+        <p className="flex-1">Se ha actualizado la <a href="/privacidad" className="font-semibold underline">Política de Privacidad</a>.</p>
         <button type="button" onClick={cerrar} className="rounded-lg bg-white/15 px-3 py-2 font-bold">Entendido</button>
       </div>
     </div>

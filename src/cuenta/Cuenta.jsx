@@ -260,13 +260,13 @@ function RetirarAutorizacion() {
   useEffect(() => { estaAutorizado().then(setHay).catch(() => {}) }, [])
   if (!hay) return null
   const retirar = async () => {
-    try { await retirarAutorizacion(); await recargarPerfil(); setHay(false); avisar('Autorización retirada') } catch (e) { avisar(e.message, 'error') }
+    try { await retirarAutorizacion(); await recargarPerfil(); setHay(false); avisar('Consentimiento revocado') } catch (e) { avisar(e.message, 'error') }
     setAbierta(false)
   }
   return (
     <>
-      <button type="button" onClick={() => setAbierta(true)} className="mx-auto block text-xs text-stone-500 underline">Retirar autorización de datos</button>
-      <Confirmar abierta={abierta} titulo="Retirar autorización" texto="Se eliminarán de su perfil el teléfono y la dirección. Para realizar nuevos pedidos o registros se solicitará nuevamente." textoOk="Retirar" onOk={retirar} onCancelar={() => setAbierta(false)} />
+      <button type="button" onClick={() => setAbierta(true)} className="mx-auto block text-xs text-stone-500 underline">Revocar consentimiento</button>
+      <Confirmar abierta={abierta} titulo="Revocar consentimiento" texto="Se eliminarán de su perfil el teléfono y la dirección. Para realizar nuevos pedidos o registros se solicitará nuevamente." textoOk="Revocar" onOk={retirar} onCancelar={() => setAbierta(false)} />
     </>
   )
 }

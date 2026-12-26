@@ -146,10 +146,10 @@ function Antes({ paso, onEmpezar, onDespues }) {
         </ul>
       </div>
       <div className="rounded-2xl bg-sky-50 p-4 ring-1 ring-sky-200">
-        <p className="text-base font-black text-sky-950">Qué hacemos con tu DUI</p>
+        <p className="text-base font-black text-sky-950">Tratamiento de su información</p>
         <ul className="mt-2 space-y-2 text-base leading-snug text-sky-950">
-          <li className="flex gap-2.5"><Eye className="mt-0.5 h-5 w-5 shrink-0" /> Solo lo ve una persona del equipo de Red Vecinal, para comparar tu cara con el DUI.</li>
-          <li className="flex gap-2.5"><Ban className="mt-0.5 h-5 w-5 shrink-0" /> No lo ven los vecinos ni otros negocios.</li>
+          <li className="flex gap-2.5"><Eye className="mt-0.5 h-5 w-5 shrink-0" /> Acceso restringido a personal autorizado, para fines de verificación.</li>
+          <li className="flex gap-2.5"><Ban className="mt-0.5 h-5 w-5 shrink-0" /> No es visible para otros usuarios.</li>
         </ul>
       </div>
       <div className="space-y-2.5 pt-1">
