@@ -36,47 +36,54 @@ const L = ({ children }) => <ul className="list-disc space-y-1 pl-5">{children}<
 export function Privacidad() {
   return (
     <Pagina titulo="Política de Privacidad" fecha={POLITICA_FECHA}>
-      <p><b>Red Vecinal conecta a personas, comercios y repartidores de un mismo vecindario. Esta política explica qué datos utilizamos, con qué fines y cómo puede controlarlos.</b></p>
+      <p>La presente Política establece las condiciones aplicables al tratamiento de los datos personales de los usuarios de Red Vecinal, de conformidad con la Ley para la Protección de Datos Personales de la República de El Salvador.</p>
 
-      <H>Datos que utilizamos</H>
-      <p><b>Datos que usted proporciona.</b> Nombre, correo electrónico, teléfono, dirección y foto de perfil. Si vende o realiza entregas, también los datos de su negocio, su DUI y su fotografía, con su consentimiento expreso.</p>
-      <p><b>Datos generados por el uso del servicio.</b> Pedidos, reservas, créditos otorgados por comercios, mensajes, notas de voz y reportes.</p>
-      <p><b>Datos del dispositivo.</b> Dirección IP, navegador, zona aproximada, procedencia de la visita y la ubicación que usted indique.</p>
+      <H>1. Responsable del tratamiento</H>
+      <p>Red Vecinal{DIRECCION && `, con domicilio en ${DIRECCION}`}. Medio de contacto: <Correo />.</p>
 
-      <H>Cómo utilizamos los datos</H>
+      <H>2. Categorías de datos objeto de tratamiento</H>
       <L>
-        <li><b>Prestar el servicio:</b> gestionar cuentas, pedidos, entregas y cobros.</li>
-        <li><b>Proteger a los usuarios:</b> verificar identidades, prevenir fraudes y resolver reclamos.</li>
-        <li><b>Mostrar contenido relevante:</b> negocios, avisos y promociones de su zona.</li>
-        <li><b>Mejorar y desarrollar el servicio:</b> elaborar estadísticas que no identifican a ninguna persona y que podemos compartir o comercializar.</li>
+        <li><b>Datos identificativos y de contacto:</b> nombre, correo electrónico, teléfono, dirección e imagen de perfil.</li>
+        <li><b>Datos transaccionales:</b> pedidos, reservas, créditos otorgados por comercios, comunicaciones, notas de voz y reportes.</li>
+        <li><b>Datos de verificación:</b> Documento Único de Identidad (DUI) y fotografía de comercios, repartidores y proveedores, previo consentimiento expreso.</li>
+        <li><b>Datos técnicos y de navegación:</b> dirección IP, navegador, zona aproximada, procedencia de la visita y ubicación indicada por el usuario.</li>
       </L>
-      <p>Tratamos los datos con su consentimiento, para prestar el servicio solicitado o para cumplir obligaciones legales.</p>
 
-      <H>Con quién compartimos los datos</H>
+      <H>3. Finalidades del tratamiento</H>
       <L>
-        <li><b>Comercios y repartidores</b> que atienden su pedido.</li>
-        <li><b>Proveedores tecnológicos:</b> Supabase, Vercel, Google, OpenStreetMap y Resend. Los datos se transfieren a servidores ubicados en Estados Unidos y se almacenan en ellos.</li>
-        <li><b>Autoridades competentes</b>, cuando la ley lo permita o lo exija.</li>
+        <li>Prestación, administración, cobro y mejora de los servicios.</li>
+        <li>Verificación de identidad, prevención de fraudes y gestión de reclamaciones.</li>
+        <li>Presentación de contenidos, avisos, promociones y recomendaciones en función de la zona y de la actividad del usuario en la plataforma.</li>
+        <li>Elaboración de información estadística disociada, que no permite identificar a sus titulares y que podrá ser compartida o comercializada.</li>
       </L>
-      <p>El uso de datos de Google cumple la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de uso limitado.</p>
 
-      <H>Conservación de los datos</H>
-      <p>Conservamos los datos mientras la cuenta esté activa. Las imágenes de verificación se conservan durante 90 días. El nombre y el número de DUI se conservan hasta 12 meses después del cierre de la cuenta. Si existe un reclamo o una denuncia, los datos se conservan hasta su resolución. Los pedidos finalizados se conservan sin datos personales tras el cierre de la cuenta.</p>
+      <H>4. Base jurídica</H>
+      <p>El tratamiento se fundamenta en el consentimiento del titular, en la ejecución de los servicios solicitados y en el cumplimiento de obligaciones legales.</p>
 
-      <H>Sus derechos</H>
-      <p>Usted puede acceder a sus datos, rectificarlos, eliminarlos, solicitar su portabilidad, limitar su uso, oponerse a su tratamiento o revocar su consentimiento. Para ello, escriba a <Correo />. Responderemos en un plazo máximo de 20 días hábiles. También puede <Link className="font-semibold text-vecinal-700 underline" to="/eliminar-cuenta">eliminar su cuenta</Link> desde la aplicación.</p>
+      <H>5. Destinatarios y transferencia internacional</H>
+      <p>Los datos podrán ser comunicados, en la medida necesaria, a los comercios y repartidores que intervengan en la prestación del servicio; a las autoridades competentes, cuando la ley lo permita o lo exija; y a los proveedores tecnológicos Supabase, Vercel, Google, OpenStreetMap y Resend. Los datos son objeto de transferencia internacional y se almacenan en servidores ubicados en Estados Unidos.</p>
+      <p>El uso de la información obtenida de las API de Google se ajusta a la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de uso limitado.</p>
 
-      <H>Seguridad</H>
-      <p>Aplicamos medidas técnicas y organizativas para proteger la información. La aplicación guarda en el dispositivo los datos necesarios para su funcionamiento.</p>
+      <H>6. Plazos de conservación</H>
+      <L>
+        <li><b>Datos de la cuenta:</b> durante la vigencia de la cuenta.</li>
+        <li><b>Imágenes de verificación:</b> 90 días.</li>
+        <li><b>Nombre y número de DUI verificados:</b> hasta 12 meses posteriores al cierre de la cuenta.</li>
+        <li><b>Datos vinculados a reclamaciones o denuncias:</b> hasta su resolución.</li>
+        <li><b>Pedidos finalizados:</b> se conservan de forma disociada tras el cierre de la cuenta.</li>
+      </L>
 
-      <H>Edad mínima</H>
-      <p>Para crear una cuenta es necesario ser mayor de 18 años.</p>
+      <H>7. Derechos del titular</H>
+      <p>El titular podrá ejercer los derechos de acceso, rectificación, cancelación, oposición, portabilidad, olvido y limitación, así como revocar su consentimiento, mediante solicitud dirigida a <Correo />. La solicitud será atendida en un plazo máximo de 20 días hábiles. La revocación y la <Link className="font-semibold text-vecinal-700 underline" to="/eliminar-cuenta">eliminación de la cuenta</Link> también pueden realizarse desde la aplicación.</p>
 
-      <H>Cambios en esta política</H>
-      <p>Publicaremos aquí cualquier modificación y notificaremos en la aplicación los cambios importantes.</p>
+      <H>8. Medidas de seguridad y almacenamiento local</H>
+      <p>Red Vecinal aplica medidas técnicas y organizativas para la protección de los datos. La aplicación almacena en el dispositivo del usuario la información necesaria para su funcionamiento.</p>
 
-      <H>Contacto</H>
-      <p>Red Vecinal{DIRECCION && `, ${DIRECCION}`}. <Correo /></p>
+      <H>9. Capacidad legal</H>
+      <p>La creación de una cuenta está reservada a personas mayores de 18 años.</p>
+
+      <H>10. Modificaciones</H>
+      <p>Toda modificación de la presente Política será publicada en esta sección. Las modificaciones relevantes serán notificadas en la aplicación.</p>
     </Pagina>
   )
 }

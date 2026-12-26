@@ -7,6 +7,7 @@
  */
 import { useState } from 'react'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, ChevronRight, Copy, Download, FileCheck, Lightbulb, Lock, Minus } from 'lucide-react'
+import MapaRed from './MapaRed.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -329,6 +330,7 @@ function Cortes({ dias }) {
 export default function Inteligencia() {
   const [dias, setDias] = useState(30)
   const [demo, setDemo] = useState(false)
+  const [vista, setVista] = useState('panorama')
   const [negocio, setNegocio] = useState(null)
   const p = useConsulta(() => rpc('admin_panorama', { p_dias: dias, p_demo: demo }), [dias, demo])
   return (
@@ -337,9 +339,12 @@ export default function Inteligencia() {
         <Segmentado valor={dias} onChange={setDias} opciones={PERIODOS} />
         <Interruptor id="inteligencia-demo" activo={demo} onChange={setDemo} etiqueta="Incluir demo" />
       </div>
+      <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'panorama', nombre: 'Panorama' }, { id: 'red', nombre: 'Mapa de la Red' }]} />
+      {vista === 'red' ? <MapaRed dias={dias} demo={demo} /> : <>
       <ErrorCaja error={p.error} onReintentar={p.recargar} />
       {!p.data ? (p.cargando ? <Cargando /> : <Vacio icono={BarChart3} titulo="Sin datos" />) : <Panorama d={p.data} dias={dias} onNegocio={setNegocio} />}
       <Cortes dias={dias} />
+      </>}
       {negocio && <FichaNegocio id={negocio} onCerrar={() => setNegocio(null)} />}
     </div>
   )

@@ -1113,3 +1113,17 @@ ok(prev?.fotos === 1 && !prev.numero, 'quien ya estaba verificado y autoriza: se
 await db.exec(`update perfiles set telefono='7000-1111', pasaje='P' where id='${ID2}'`)
 await como(ID2, `select retirar_autorizacion()`)
 ok((await db.query(`select telefono, pasaje, tiene_autorizacion(id,'datos') t from perfiles where id='${ID2}'`)).rows.every((x) => !x.telefono && !x.pasaje && !x.t), 'retirar la autorización borra el contacto del perfil')
+
+// ── 034 · Mapa de la Red ──
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+await db.exec(`update productos_servicios set stock = null, activo = true where id in ('${p1}','${p2}'); update comercios set estado_tienda = 'abierto', estado_aprobacion = 'activo' where id = '${com}'`)
+for (const v of V.slice(0, 6)) { await db.exec(`reset role`); await pedir(v, { cliente_nombre: 'Nombre Secreto', items: [{ producto_id: p1, cantidad: 1 }, { producto_id: p2, cantidad: 1 }], paga_con: 20 }) }
+await db.exec(`reset role; update pedidos set estado = 'entregado', entregado_at = now() where cliente_id in (${V.map((v) => `'${v}'`).join(',')})`)
+await db.exec(`insert into invitaciones_vecinos(invitador_id, perfil_id, tipo) values ('${V[0]}','${V[1]}','cliente'),('${V[1]}','${V[2]}','cliente')`)
+const red = (await como(U.admin, `select admin_red(30) r`)).rows[0].r
+ok(red.flujos.filas.some((f) => f.clientes >= 6 && f.pedidos >= 6), 'flujo de zona a comercio')
+ok(red.juntos.filas.some((f) => f.clientes >= 6), 'productos que compran las mismas personas')
+ok(red.consumo.filas.length > 0 && [...red.flujos.filas, ...red.consumo.filas, ...red.juntos.filas, ...red.compartida.filas].every((f) => f.clientes >= 5), 'toda relación tiene 5 clientes o más')
+ok(red.invitaciones.some((x) => x.paso === 2 && x.personas >= 1), 'cadena de invitaciones por pasos')
+ok(!/Nombre Secreto|cliente_id/.test(JSON.stringify(red)) && !V.some((v) => JSON.stringify(red).includes(v)), 'el mapa no identifica personas')
+await falla('un vecino no ve el mapa', U.cli, `select admin_red(30)`)
