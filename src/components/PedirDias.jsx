@@ -9,14 +9,16 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { pedirAutorizacion } from '../lib/autorizacion.js'
-import { DIAS_CORTOS, MESES, diaSemana, diasDeAgenda, textoDias } from '../lib/agendaDias.js'
+import { DIAS_CORTOS, MESES, diaSemana, diasDeAgenda, hoySV, textoDias } from '../lib/agendaDias.js'
 import { direccionCompleta } from '../lib/formato.js'
 import { soloTel } from '../lib/trabajos.js'
 import { Boton, Campo, Cargando, ErrorCaja, Hoja, inputClase, cx } from './ui.jsx'
 import { SubirFotos } from './FotosPrivadas.jsx'
 import { FormUbicacion } from '../vecino/Ubicacion.jsx'
 
-const DIAS = 60
+const DIAS = 30
+// Si la solicitud ya tiene un día más lejano, el calendario llega hasta ese día
+const alcance = (s) => Math.min(60, Math.max(DIAS, ...[...(s?.dias ?? []), ...(s?.prop_dias ?? [])].map((f) => Math.round((new Date(`${f}T12:00:00Z`) - new Date(`${hoySV()}T12:00:00Z`)) / 864e5) + 1)))
 
 /**
  * Tocar un día lo marca o lo desmarca. Deslizar de lado marca (o desmarca, según el primer día) los
@@ -88,15 +90,15 @@ export function CalendarioDias({ dias, pedidos, valor, onChange }) {
   )
 }
 
-/** Agenda de un oficio: días de los próximos dos meses y cuáles ya pidió alguien */
-export function useAgenda(comercio, suyo) {
+/** Agenda de un oficio: los próximos 30 días y cuáles ya pidió alguien */
+export function useAgenda(comercio, suyo, cuantos = DIAS) {
   const d = useConsulta(async () => {
-    const [marcas, pedidos] = await Promise.all([supabase.rpc('agenda_publica', { p_comercios: [comercio.id], p_dias: DIAS }), supabase.rpc('dias_pedidos', { p_comercio: comercio.id })])
+    const [marcas, pedidos] = await Promise.all([supabase.rpc('agenda_publica', { p_comercios: [comercio.id], p_dias: cuantos }), supabase.rpc('dias_pedidos', { p_comercio: comercio.id })])
     if (marcas.error) throw new Error('No se pudieron cargar los días')
     return { marcas: marcas.data ?? [], pedidos: new Set(pedidos.data ?? []) }
-  }, [comercio.id])
+  }, [comercio.id, cuantos])
   // Los días que ya tiene esa misma solicitud no la estorban
-  const dias = diasDeAgenda(comercio, (d.data?.marcas ?? []).filter((m) => !(m.estado === 'ocupado' && suyo?.(m.fecha))), DIAS)
+  const dias = diasDeAgenda(comercio, (d.data?.marcas ?? []).filter((m) => !(m.estado === 'ocupado' && suyo?.(m.fecha))), cuantos)
   return { ...d, dias, pedidos: d.data?.pedidos ?? new Set() }
 }
 
@@ -109,7 +111,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const [paso, setPaso] = useState(inicial.length ? 'confirmar' : 'dias') // dias → confirmar → datos → direccion (solo al pedir por primera vez)
   const [enviando, setEnviando] = useState(false)
   const s = solicitud
-  const d = useAgenda(comercio, (f) => s && (s.prop_dias?.includes(f) || (s.aprobada_at && s.dias.includes(f))))
+  const d = useAgenda(comercio, (f) => s && (s.prop_dias?.includes(f) || (s.aprobada_at && s.dias.includes(f))), alcance(s))
   const dias = d.dias
   const nuevo = !s
   const quien = comercio.nombre.split(' —')[0]
