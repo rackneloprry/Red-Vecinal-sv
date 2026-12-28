@@ -52,7 +52,7 @@ export default function VoyPasando({ ruta, onCambio }) {
             <p className="text-base text-stone-700"><b className="text-2xl text-stone-900">{a.cantidad}</b> para vender · <b>{apart}</b> apartados</p>
             <p className="mt-2 text-xs font-semibold text-stone-500">Vendí en la calle:</p>
             <div className="mt-1 grid grid-cols-4 gap-2">
-              {[-1, -5].map((n) => <button key={n} type="button" disabled={a.cantidad === 0} onClick={() => hacer(() => rpc('ajustar_anuncio', { p_id: a.id, p_delta: n }))} className="min-h-[60px] rounded-xl bg-stone-900 text-xl font-black text-white disabled:opacity-30">{n}</button>)}
+              {[-1, -5].map((n) => <button key={n} type="button" disabled={a.cantidad === 0} onClick={() => hacer(() => rpc('ajustar_anuncio', { p_id: a.id, p_delta: n }))} className="min-h-[60px] rounded-xl bg-vecinal-700 text-xl font-black text-white disabled:opacity-30">{n}</button>)}
               {[1, 10].map((n) => <button key={n} type="button" onClick={() => hacer(() => rpc('ajustar_anuncio', { p_id: a.id, p_delta: n }))} className="min-h-[60px] rounded-xl bg-stone-100 text-lg font-bold text-stone-700">+{n}</button>)}
             </div>
           </article>
