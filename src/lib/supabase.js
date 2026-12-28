@@ -42,6 +42,7 @@ const AVISAN = {
   reclamar_anticipo: (a) => ['anticipo', a?.p_anticipo],
   admin_resolver_anticipo: (a) => ['anticipo', a?.p_anticipo],
   publicar_trabajo: (a, r) => ['trabajo', r?.id],
+  enviar_mensaje_trabajo: (a, r) => ['mensaje_trabajo', r?.id],
   proponer_trabajo: (a, r) => ['propuesta', r?.id],
   responder_propuesta_trabajo: (a) => ['propuesta', a?.p_id],
   agendar_cita: (a, r) => ['cita', r?.id],

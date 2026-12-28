@@ -5,24 +5,31 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { pedirAutorizacion } from '../lib/autorizacion.js'
-import { PARA_CUANDO, cuandoVisita, nombreOficio, oficiosDe, soloTel } from '../lib/trabajos.js'
+import { PARA_CUANDO, cuandoVisita, nombreOficio, oficiosDe, soloTel, useAbrirChat } from '../lib/trabajos.js'
 import { direccionCompleta, haceCuanto, usd } from '../lib/formato.js'
 import { Boton, Campo, Confirmar, Hoja, InsigniaDemo, SubirFoto, inputClase, cx } from '../components/ui.jsx'
+import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
 import { FormUbicacion } from './Ubicacion.jsx'
 
 export default function Necesito() {
   const { sesion } = useApp()
   const uid = sesion?.user?.id
   const [nuevo, setNuevo] = useState(false)
-  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono, telefono_contacto, es_demo))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
-    { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }] : [] })
+  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono, telefono_contacto, es_demo)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
+    { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
+  const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
+  useAbrirChat(Boolean(mios.data), (tid, cid) => {
+    const t = mios.data.find((x) => x.id === tid)
+    if (t) setChat({ trabajo: t, comercioId: cid, nombre: (t.propuestas.find((p) => p.comercio_id === cid) ?? t.mensajes_trabajo.find((m) => m.comercio_id === cid))?.comercios?.nombre })
+  })
   return (
     <div className="space-y-3">
       <button type="button" onClick={async () => { if (await pedirAutorizacion()) setNuevo(true) }} className="flex w-full items-center gap-3 rounded-2xl bg-comal-500 p-4 text-left text-white active:scale-[.99]">
         <Hammer className="h-8 w-8 shrink-0" />
-        <span><span className="block text-lg font-black leading-tight">¿Qué necesitás que te hagan?</span><span className="text-[15px]">Publicalo y te mandan precio o vienen a ver</span></span>
+        <span><span className="block text-lg font-black leading-tight">¿Necesitás algo específico?</span><span className="text-[15px]">Publicalo para recibir ofertas y cotizaciones</span></span>
       </button>
-      {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} />)}
+      {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} onChat={(comercioId, nombre) => setChat({ trabajo: t, comercioId, nombre })} />)}
+      {chat && <ChatTrabajo {...chat} rol="cliente" titulo={chat.nombre ?? 'Chat'} onCerrar={() => { setChat(null); mios.recargar() }} />}
       {nuevo && <Publicar onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); mios.recargar() }} />}
     </div>
   )
@@ -73,18 +80,21 @@ function Publicar({ onCerrar, onListo }) {
   )
 }
 
-function MiTrabajo({ t, onCambio }) {
+function MiTrabajo({ t, onCambio, onChat }) {
   const { taxonomia, avisar, abrirPerfil } = useApp()
   const [cerrar, setCerrar] = useState(false)
   const [aceptar, setAceptar] = useState(null)
   const props = t.propuestas.filter((p) => p.estado === 'enviada' || p.estado === 'aceptada').sort((a, b) => (a.tipo === b.tipo ? a.total - b.total : a.tipo === 'precio' ? -1 : 1))
+  const nuevos = (cid) => t.mensajes_trabajo.filter((m) => m.comercio_id === cid && m.rol === 'comercio' && !m.leido_at).length
+  // Oficios que preguntaron algo y todavía no mandan precio
+  const preguntan = t.estado !== 'abierto' ? [] : [...new Map(t.mensajes_trabajo.filter((m) => !t.propuestas.some((p) => p.comercio_id === m.comercio_id && p.estado !== 'retirada')).map((m) => [m.comercio_id, m.comercios?.nombre])).entries()]
   const hacer = async (fn, texto) => { try { await fn(); avisar(texto); onCambio() } catch (e) { avisar(e.message, 'error') } }
   const responder = (p, accion, texto) => hacer(() => rpc('responder_propuesta_trabajo', { p_id: p.id, p_accion: accion }), texto)
   return (
     <article className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
       <p className="text-sm font-bold text-vecinal-700">{t.estado === 'pactado' ? 'Trato hecho' : 'Lo que publicaste'} · {nombreOficio(taxonomia, t.oficio)}</p>
       <p className="line-clamp-2 text-base font-bold text-stone-900">{t.descripcion}</p>
-      {!props.length && <p className="mt-2 text-[15px] text-stone-600">Todavía nadie responde. Te avisamos cuando lleguen propuestas.</p>}
+      {!props.length && !preguntan.length && <p className="mt-2 text-[15px] text-stone-600">Todavía nadie responde. Te avisamos cuando lleguen propuestas.</p>}
       <ul className="mt-2 space-y-2">
         {props.map((p) => {
           const tel = soloTel(p.comercios?.telefono_contacto ?? p.comercios?.telefono)
@@ -99,12 +109,19 @@ function MiTrabajo({ t, onCambio }) {
               <div className="mt-2 flex flex-wrap gap-2">
                 {t.estado === 'abierto' && p.tipo === 'precio' && <Boton onClick={() => setAceptar(p)}>Acepto</Boton>}
                 {t.estado === 'abierto' && p.tipo === 'visita' && !p.visita_ok && <Boton onClick={() => responder(p, 'visita', 'Listo: ya tiene tu dirección y tu teléfono')}>Que venga</Boton>}
+                <BotonEscribir sinLeer={nuevos(p.comercio_id)} onClick={() => onChat(p.comercio_id, p.comercios?.nombre)} />
                 {tel && <a href={`tel:${tel}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Phone className="h-4 w-4" /> Llamar</a>}
                 {t.estado === 'abierto' && <button type="button" onClick={() => responder(p, 'rechazar', 'Listo, ya no te aparece')} className="min-h-[44px] px-2 text-sm font-bold text-stone-600 underline">No, gracias</button>}
               </div>
             </li>
           )
         })}
+        {preguntan.map(([cid, nombre]) => (
+          <li key={cid} className="flex items-center justify-between gap-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+            <button type="button" onClick={() => abrirPerfil(cid)} className="min-h-[44px] text-left font-black text-stone-900 underline underline-offset-2">{nombre}</button>
+            <BotonEscribir texto="Ver mensaje" sinLeer={nuevos(cid)} onClick={() => onChat(cid, nombre)} />
+          </li>
+        ))}
       </ul>
       <div className="mt-2 flex items-center justify-between"><span className="text-xs text-stone-500">{haceCuanto(t.created_at)}</span>
         <button type="button" onClick={() => setCerrar(true)} className="min-h-[44px] text-sm font-bold text-stone-700 underline">{t.estado === 'pactado' ? 'Ya terminó el trabajo' : 'Ya no lo necesito'}</button></div>

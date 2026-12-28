@@ -4,8 +4,9 @@ import { Camera, Hammer, MapPin, Phone } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { PARA_CUANDO, cuandoVisita, nombreOficio, soloTel } from '../lib/trabajos.js'
+import { PARA_CUANDO, cuandoVisita, nombreOficio, soloTel, useAbrirChat } from '../lib/trabajos.js'
 import { direccionTexto, haceCuanto, hoyLocal, usd } from '../lib/formato.js'
+import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
 import { Boton, Campo, Cargando, ErrorCaja, Hoja, Segmentado, Vacio, inputClase, cx } from '../components/ui.jsx'
 
 const num = (t) => Number(String(t ?? '').replace(',', '.')) || 0
@@ -18,14 +19,16 @@ export default function Trabajos({ comercio }) {
   const d = useConsulta(async () => {
     const [subs, trabajos] = await Promise.all([
       q(supabase.from('comercio_subcategorias').select('subcategorias(slug)').eq('comercio_id', comercio.id)),
-      q(supabase.from('trabajos').select('*, colonias(corto), trabajos_contacto(*), propuestas(*)').neq('cliente_id', uid).order('created_at', { ascending: false }).limit(100)),
+      q(supabase.from('trabajos').select('*, colonias(corto), trabajos_contacto(*), propuestas(*), mensajes_trabajo(id, comercio_id, rol, leido_at)').neq('cliente_id', uid).order('created_at', { ascending: false }).limit(100)),
     ])
     const hago = subs.map((s) => s.subcategorias?.slug)
-    return trabajos.map((t) => ({ ...t, mia: t.propuestas.find((p) => p.comercio_id === comercio.id) ?? null, contacto: [t.trabajos_contacto].flat()[0] ?? null, hago: t.oficio === 'otro' || hago.includes(t.oficio) || hago.includes('manitas') }))
-  }, [comercio.id, uid], { tablas: [{ tabla: 'trabajos' }, { tabla: 'propuestas', filtro: `comercio_id=eq.${comercio.id}` }] })
+    return trabajos.map((t) => ({ ...t, mia: t.propuestas.find((p) => p.comercio_id === comercio.id) ?? null, nuevos: t.mensajes_trabajo.filter((m) => m.comercio_id === comercio.id && m.rol === 'cliente' && !m.leido_at).length, contacto: [t.trabajos_contacto].flat()[0] ?? null, hago: t.oficio === 'otro' || hago.includes(t.oficio) || hago.includes('manitas') }))
+  }, [comercio.id, uid], { tablas: [{ tabla: 'trabajos' }, { tabla: 'propuestas', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_trabajo', filtro: `comercio_id=eq.${comercio.id}` }] })
   const todos = d.data ?? []
   const cerca = todos.filter((t) => t.estado === 'abierto' && t.hago && (!t.mia || t.mia.estado === 'retirada'))
   const mios = todos.filter((t) => t.mia && (t.mia.estado === 'aceptada' || (t.mia.estado === 'enviada' && t.estado === 'abierto')))
+  const [chat, setChat] = useState(null)
+  useAbrirChat(Boolean(d.data), (tid) => setChat(todos.find((t) => t.id === tid) ?? null))
   const lista = vista === 'cerca' ? cerca : mios
   const retirar = async (p) => { try { await rpc('responder_propuesta_trabajo', { p_id: p.id, p_accion: 'retirar' }); avisar('Propuesta retirada'); d.recargar() } catch (e) { avisar(e.message, 'error') } }
   return (
@@ -33,13 +36,14 @@ export default function Trabajos({ comercio }) {
       <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'cerca', nombre: 'Trabajos cerca', cuenta: cerca.length }, { id: 'mios', nombre: 'Mis trabajos', cuenta: mios.length }]} />
       <ErrorCaja error={d.error} onReintentar={d.recargar} />
       {d.cargando && !d.data ? <Cargando /> : !lista.length && <Vacio icono={Hammer} titulo={vista === 'cerca' ? 'No hay trabajos nuevos cerca' : 'Todavía no tenés trabajos'} texto={vista === 'cerca' ? 'Te avisamos cuando un vecino pida algo que vos hacés.' : 'Aquí quedan tus propuestas y lo que te acepten.'} />}
-      {lista.map((t) => <Tarjeta key={t.id} t={t} onProponer={(tipo) => setProponer({ t, tipo, p: t.mia })} onRetirar={() => retirar(t.mia)} />)}
+      {lista.map((t) => <Tarjeta key={t.id} t={t} onProponer={(tipo) => setProponer({ t, tipo, p: t.mia })} onRetirar={() => retirar(t.mia)} onChat={() => setChat(t)} />)}
+      {chat && <ChatTrabajo trabajo={chat} comercioId={comercio.id} rol="comercio" titulo={chat.contacto?.nombre ?? 'Chat con el vecino'} onCerrar={() => { setChat(null); d.recargar() }} />}
       {proponer && <Proponer comercio={comercio} {...proponer} onCerrar={() => setProponer(null)} onListo={() => { setProponer(null); setVista('mios'); d.recargar() }} />}
     </section>
   )
 }
 
-function Tarjeta({ t, onProponer, onRetirar }) {
+function Tarjeta({ t, onProponer, onRetirar, onChat }) {
   const { taxonomia } = useApp()
   const { mia: p, contacto: c } = t
   const mandada = p && p.estado !== 'retirada'
@@ -59,8 +63,9 @@ function Tarjeta({ t, onProponer, onRetirar }) {
             <a href={`tel:${soloTel(c.telefono)}`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar {c.telefono}</a></>}
         </div>
       )}
+      {(t.estado === 'abierto' || p?.estado === 'aceptada') && <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" texto="Escribirle al vecino" sinLeer={t.nuevos} onClick={onChat} />}
       {t.estado === 'abierto' && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <Boton onClick={() => onProponer('precio')}>{mandada && p.tipo === 'precio' ? 'Cambiar precio' : 'Dar precio'}</Boton>
           {mandada ? <Boton variante="contorno" onClick={onRetirar}>Ya no puedo</Boton> : <Boton variante="contorno" onClick={() => onProponer('visita')}>Ir a ver</Boton>}
         </div>

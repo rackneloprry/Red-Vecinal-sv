@@ -262,6 +262,15 @@ Deno.serve(async (req) => {
       }
       return json({ enviados: n })
     }
+    if (cuerpo.tipo === 'mensaje_trabajo') {
+      const { data: m } = await db.from('mensajes_trabajo').select('*, trabajos(cliente_id)').eq('id', cuerpo.id).single()
+      if (!m || m.autor_id !== uid || Date.now() - new Date(m.created_at).getTime() > 5 * 60e3 || !(await primeraVez(`mt:${m.id}`))) return json({ enviados: 0 })
+      const eq = await equipoDe(m.comercio_id)
+      const hablar = `hablar=${m.trabajo_id}_${m.comercio_id}`
+      const etiqueta = `chat-trabajo-${m.trabajo_id}-${m.comercio_id}`
+      if (m.rol === 'comercio') return json({ enviados: await mandar([m.trabajos.cliente_id], { titulo: `💬 ${eq.nombre ?? 'Mensaje'}`, cuerpo: m.texto, url: `/?ver=servicios&${hablar}`, etiqueta }) })
+      return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: '💬 Mensaje del vecino', cuerpo: m.texto, url: `/mostrador?ver=trabajos&${hablar}`, etiqueta }, eq) })
+    }
     if (cuerpo.tipo === 'propuesta') {
       const { data: p } = await db.from('propuestas').select('*, trabajos(cliente_id, descripcion)').eq('id', cuerpo.id).single()
       if (!p) return json({ enviados: 0 })

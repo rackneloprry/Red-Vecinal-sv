@@ -34,6 +34,12 @@ Deno.serve(async (req) => {
       if (!comp?.length) break
       await db.storage.from('comprobantes').remove(comp.map((x) => `${uid}/pago/${x.name}`))
     }
+    // Fotos de los trabajos que publicó
+    for (let i = 0; i < 20; i++) {
+      const { data: fot } = await db.storage.from('imagenes-red').list(`${uid}/trabajos`, { limit: 100 })
+      if (!fot?.length) break
+      await db.storage.from('imagenes-red').remove(fot.map((x) => `${uid}/trabajos/${x.name}`))
+    }
     const { error: e2 } = await db.auth.admin.deleteUser(uid)
     if (e2) return json({ error: 'No se pudo terminar de borrar la cuenta. Escribinos y lo hacemos.' }, 500)
     return json({ ok: true })

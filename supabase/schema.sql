@@ -7232,3 +7232,75 @@ begin
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = f) then execute format('alter publication supabase_realtime add table public.%I', f); end if;
   end loop;
 end $$;
+
+-- ---------- Chat del trabajo: vecino y oficio se escriben sin dar su número ----------
+create table if not exists public.mensajes_trabajo (
+  id          uuid primary key default gen_random_uuid(),
+  trabajo_id  uuid not null references public.trabajos(id) on delete cascade,
+  comercio_id uuid not null references public.comercios(id) on delete cascade,
+  autor_id    uuid not null references public.perfiles(id) on delete cascade,
+  rol         text not null check (rol in ('cliente','comercio')),
+  texto       text not null check (char_length(texto) between 1 and 500),
+  leido_at    timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists mensajes_trabajo_idx on public.mensajes_trabajo (trabajo_id, comercio_id, created_at);
+create index if not exists mensajes_trabajo_autor_idx on public.mensajes_trabajo (autor_id, created_at);
+create index if not exists mensajes_trabajo_comercio_idx on public.mensajes_trabajo (comercio_id) where leido_at is null;
+
+-- Solo quienes trabajan en ese negocio (el coordinador no lee estos chats)
+create or replace function public.es_del_equipo(p_comercio uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from comercios where id = p_comercio and owner_id = auth.uid())
+      or exists (select 1 from empleados_comercio where comercio_id = p_comercio and user_id = auth.uid() and estado = 'activo')
+$$;
+alter table public.mensajes_trabajo enable row level security;
+revoke all on public.mensajes_trabajo from anon, authenticated;
+grant select on public.mensajes_trabajo to authenticated;
+drop policy if exists mensajes_trabajo_leer on public.mensajes_trabajo;
+create policy mensajes_trabajo_leer on public.mensajes_trabajo for select to authenticated using (es_mi_trabajo(trabajo_id) or es_del_equipo(comercio_id));
+
+-- Abierto: cualquiera de los que pueden proponer. Pactado y hasta 30 días después de terminar: solo el elegido.
+-- Contra el spam: el oficio manda hasta 3 mensajes si el vecino no contesta, y el vecino recibe hasta 10 oficios por trabajo.
+create or replace function public.enviar_mensaje_trabajo(p_trabajo uuid, p_comercio uuid, p_texto text) returns public.mensajes_trabajo
+language plpgsql security definer set search_path = public as $$
+declare t trabajos; r propuestas; m mensajes_trabajo; v_rol text; v_texto text := left(trim(coalesce(p_texto, '')), 500);
+begin
+  if v_texto = '' then raise exception 'Escribí el mensaje'; end if;
+  select * into t from trabajos where id = p_trabajo for update;
+  if not found then raise exception 'Ese trabajo ya no está disponible'; end if;
+  select * into r from propuestas where trabajo_id = p_trabajo and comercio_id = p_comercio;
+  if t.cliente_id = auth.uid() then v_rol := 'cliente'; elsif es_del_equipo(p_comercio) then v_rol := 'comercio'; else raise exception 'Este chat no es tuyo'; end if;
+  if t.estado = 'cancelado' or (t.estado = 'terminado' and t.updated_at < now() - interval '30 days')
+     or (t.estado in ('pactado','terminado') and r.estado is distinct from 'aceptada')
+     or (t.estado = 'abierto' and (t.vence_at <= now() or r.estado = 'rechazada')) then raise exception 'Este chat ya se cerró'; end if;
+  if v_rol = 'cliente' then
+    if r.id is null and not exists (select 1 from mensajes_trabajo where trabajo_id = p_trabajo and comercio_id = p_comercio) then raise exception 'Todavía no te ha respondido'; end if;
+  elsif r.id is null or r.estado = 'retirada' then
+    if not exists (select 1 from comercios where id = p_comercio and estado_aprobacion = 'activo') then raise exception 'Tu negocio no está activo'; end if;
+    if not hace_oficio(p_comercio, t.oficio) or not exists (select 1 from comercios c where c.id = p_comercio and colonias_cerca(c.colonia_id, t.colonia_id)) then raise exception 'Ese trabajo es de otro oficio o queda lejos'; end if;
+    if not exists (select 1 from mensajes_trabajo where trabajo_id = p_trabajo and comercio_id = p_comercio)
+       and (select count(distinct comercio_id) from mensajes_trabajo where trabajo_id = p_trabajo) >= 10 then raise exception 'Ya le escribieron varios. Mandale tu precio'; end if;
+  end if;
+  if v_rol = 'comercio' and coalesce(r.estado, '') <> 'aceptada' and (select count(*) from mensajes_trabajo x where x.trabajo_id = p_trabajo and x.comercio_id = p_comercio and x.rol = 'comercio'
+       and x.created_at > coalesce((select max(y.created_at) from mensajes_trabajo y where y.trabajo_id = p_trabajo and y.comercio_id = p_comercio and y.rol = 'cliente'), '-infinity')) >= 3 then
+    raise exception 'Esperá a que el vecino te conteste'; end if;
+  if (select count(*) from mensajes_trabajo where autor_id = auth.uid() and created_at > now() - interval '1 minute') >= 20 then raise exception 'Vas muy rápido. Esperá un momento'; end if;
+  insert into mensajes_trabajo(trabajo_id, comercio_id, autor_id, rol, texto, created_at) values (p_trabajo, p_comercio, auth.uid(), v_rol, v_texto, clock_timestamp()) returning * into m;
+  return m;
+end $$;
+
+create or replace function public.leer_chat_trabajo(p_trabajo uuid, p_comercio uuid) returns void
+language sql security definer set search_path = public as $$
+  update mensajes_trabajo set leido_at = now() where trabajo_id = p_trabajo and comercio_id = p_comercio and leido_at is null
+     and ((rol = 'comercio' and es_mi_trabajo(p_trabajo)) or (rol = 'cliente' and es_del_equipo(p_comercio)))
+$$;
+do $$
+declare f text;
+begin
+  foreach f in array array['es_del_equipo(uuid)','enviar_mensaje_trabajo(uuid, uuid, text)','leer_chat_trabajo(uuid, uuid)'] loop
+    execute format('revoke execute on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'mensajes_trabajo') then alter publication supabase_realtime add table public.mensajes_trabajo; end if;
+end $$;
