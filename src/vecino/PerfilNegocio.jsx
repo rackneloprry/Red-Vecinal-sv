@@ -20,9 +20,7 @@ import { LogoNegocio, BotonFavorito } from '../components/Negocio.jsx'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import { Valoracion, ElegirEstrellas, EstrellasFijas } from '../components/Valoracion.jsx'
 
-const corto = (t) => t.replace(/\s?a\.\s?m\./g, ' AM').replace(/\s?p\.\s?m\./g, ' PM')
 function Horario({ comercio, oficio }) { // un oficio no abre ni cierra: se ve su horario de hoy
-  const rango = (d) => (!oficio ? rangoTexto(d) : d ? corto(rangoTexto(d)) : 'No trabaja')
   const [ver, setVer] = useState(false)
   const semana = comercio.horario_semana
   const estado = estadoHorario(semana)
@@ -32,7 +30,7 @@ function Horario({ comercio, oficio }) { // un oficio no abre ni cierra: se ve s
     <div>
       <button type="button" onClick={() => setVer(!ver)} className="flex w-full items-center gap-2 text-left text-base" aria-expanded={ver}>
         <Clock className="h-5 w-5 shrink-0 text-stone-500" />
-        {oficio ? <span className="min-w-0 text-stone-700">{semana[hoy] ? `Hoy ${rango(semana[hoy])}` : 'Hoy no trabaja'}</span>
+        {oficio ? <span className="min-w-0 text-stone-700">{semana[hoy] ? `Hoy ${rangoTexto(semana[hoy])}` : 'Hoy no trabaja'}</span>
           : <span className={cx('flex-1 font-bold', estado.abierto ? 'text-vecinal-700' : 'text-red-700')}>{estado.texto}</span>}
         <ChevronDown className={cx('h-5 w-5 text-stone-500 transition-transform', ver && 'rotate-180')} />
       </button>
@@ -42,7 +40,7 @@ function Horario({ comercio, oficio }) { // un oficio no abre ni cierra: se ve s
             {[1, 2, 3, 4, 5, 6, 0].map((d) => (
               <tr key={d} className={cx(d === hoy && 'font-bold')}>
                 <td className="py-1 pl-7">{DIAS[d]}</td>
-                <td className={cx('py-1 text-right', !semana[d] && 'text-stone-500')}>{rango(semana[d])}</td>
+                <td className={cx('py-1 text-right', !semana[d] && 'text-stone-500')}>{rangoTexto(semana[d])}</td>
               </tr>
             ))}
           </tbody>
@@ -225,15 +223,15 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
       pie={oficio ? (productos.length > 0 ? <Boton tamano="lg" variante="contorno" className="w-full" onClick={() => setVerServicios(true)}><Tag className="h-5 w-5" /> Ver servicios y precios</Boton> : null) : onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
       <div className={oficio ? 'space-y-4' : 'space-y-5'}>
         {oficio ? (
-          <div className="relative flex items-start gap-3">
+          <div className="flex items-start gap-3">
             {comercio.logo_url ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} className="h-24 w-24 shrink-0 rounded-2xl ring-1 ring-stone-200" /> : <LogoNegocio comercio={comercio} tamano="h-24 w-24" />}
             <div className="min-w-0 flex-1">
-              <p className="pr-10 text-base leading-tight text-stone-600">{nombreRubro(taxonomia, comercio)} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></p>
+              <p className="text-base leading-tight text-stone-600">{nombreRubro(taxonomia, comercio)} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></p>
               {resenasActivas && comercio.num_resenas > 0 && <Valoracion comercio={comercio} />}
               {!esMio && <button type="button" onClick={() => setContactar(true)} className="inline-flex my-1.5 min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-base font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>}
               <Horario comercio={comercio} oficio />
             </div>
-            <div className="absolute right-0 top-0"><BotonFavorito comercio={comercio} /></div>
+            <BotonFavorito comercio={comercio} />
           </div>
         ) : <>
           {comercio.logo_url
