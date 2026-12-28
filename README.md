@@ -107,7 +107,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `033_autorizaciones_identidad.sql`: autorización de datos e identidad (`autorizaciones`), archivo de identidad con DUI cifrado en Vault, plazos (imágenes 90 días; nombre y DUI 12 meses tras cerrar la cuenta; con reclamo abierto, hasta resolverlo), expediente para la autoridad y registro de accesos. Después: `supabase functions deploy limpiar-identidad --no-verify-jwt` y ejecutar `supabase/cron_identidad.sql`. Contacto y fecha de la política: `src/legal/datos.js`.
   - `034_red.sql`: mapa de la Red (`admin_red`): relaciones entre zonas, comercios, productos, ambulantes e invitaciones; cada relación exige 3 clientes distintos (los cortes, 5).
   - `035_recorridos_fiado_medicamentos.sql`: recorridos por usuario con código mensual y registro de consultas (interno), fiado en totales desde 5 personas y bloqueo de medicamentos en el inventario.
-  - `036_disponible_ahora.sql`: anuncios "Disponible ahora", "Apartar" con ambulantes, "Avisame" y ventas por turnos en Inteligencia. Volver a desplegar: `supabase functions deploy avisar`.
+  - `036_disponible_ahora.sql`: anuncios "Disponible ahora", "Apartar" con ambulantes, "Avisame" y ventas por turnos en Inteligencia. Volver a desplegar: `supabase functions deploy avisar`. Para deshacerla: `supabase/revertir/036_revertir.sql`.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

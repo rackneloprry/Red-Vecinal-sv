@@ -1202,3 +1202,18 @@ const ov = (await como(U.admin, `select admin_otras_ventas(30) r`)).rows[0].r
 ok(ov.apartados.entregados === 1 && Number(ov.apartados.ventas) === 1.5 && ov.turnos.total >= 0, 'turnos y apartados cuentan como ventas en Inteligencia')
 await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`)
 }
+
+// Vuelta atrás de la 036: se puede deshacer sin perder datos y volver a aplicar
+{
+  const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
+  const n = (await db.query(`select (select count(*) from anuncios)::int a, (select count(*) from pedidos)::int p, (select count(*) from productos_servicios)::int s`)).rows[0]
+  await db.exec(leer('../revertir/036_revertir.sql'))
+  await db.exec(leer('../revertir/036_revertir.sql'))
+  const d = (await db.query(`select to_regclass('public.anuncios') t, (select count(*) from respaldo_036.anuncios)::int a, (select count(*) from pedidos)::int p, (select count(*) from productos_servicios)::int s, (select count(*) from pg_proc where proname in ('apartar','publicar_anuncio','es_medicamento'))::int f`)).rows[0]
+  ok(d.t === null && d.f === 0 && d.a === n.a && d.p === n.p && d.s === n.s, 'revertir 036: queda como antes y guarda los anuncios aparte')
+  let paso = true
+  try { await db.exec(`update productos_servicios set nombre = 'Panadol' where id = (select id from productos_servicios limit 1)`) } catch { paso = false }
+  ok(!paso, 'revertir 036: los medicamentos siguen bloqueados')
+  await db.exec(leer('../migraciones/036_disponible_ahora.sql'))
+  ok((await db.query(`select count(*)::int n from anuncios`)).rows[0].n === 0, 'la 036 se puede volver a aplicar')
+}
