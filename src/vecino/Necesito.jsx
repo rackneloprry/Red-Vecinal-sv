@@ -8,6 +8,7 @@ import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { PARA_CUANDO, cuandoVisita, nombreOficio, oficiosDe, soloTel, useAbrirChat } from '../lib/trabajos.js'
 import { direccionCompleta, haceCuanto, usd } from '../lib/formato.js'
 import { Boton, Campo, Confirmar, Hoja, InsigniaDemo, SubirFoto, inputClase, cx } from '../components/ui.jsx'
+import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import ChatTrabajo, { BotonEscribir, textoContactar } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 import { Preguntas, usePreguntas } from '../components/Preguntas.jsx'
@@ -105,9 +106,14 @@ function MiTrabajo({ t, onCambio, onChat }) {
   const responder = (p, accion, texto) => hacer(() => rpc('responder_propuesta_trabajo', { p_id: p.id, p_accion: accion }), texto)
   return (
     <article className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
-      <p className="text-sm font-bold text-vecinal-700">{t.estado === 'pactado' ? 'Trato hecho' : 'Lo que publicaste'} · {nombreOficio(taxonomia, t.oficio)}</p>
-      <p className="line-clamp-2 text-base font-bold text-stone-900">{t.descripcion}</p>
-      {!props.length && !preguntan.length && <p className="mt-2 text-[15px] text-stone-600">Todavía nadie responde. Te avisamos cuando lleguen propuestas.</p>}
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-vecinal-700">{t.estado === 'pactado' ? 'Trato hecho' : 'Lo que publicaste'} · {nombreOficio(taxonomia, t.oficio)}</p>
+          <p className="line-clamp-2 text-base font-bold text-stone-900">{t.descripcion}</p>
+          {!props.length && !preguntan.length && <p className="mt-2 text-[15px] text-stone-600">Todavía nadie responde. Te avisamos cuando lleguen propuestas.</p>}
+        </div>
+        {t.fotos?.[0] && <FotoAmpliable src={t.fotos[0]} titulo={t.descripcion} className="h-24 w-24 rounded-xl ring-1 ring-stone-200" />}
+      </div>
       <ul className="mt-2 space-y-2">
         {props.map((p) => {
           return (
