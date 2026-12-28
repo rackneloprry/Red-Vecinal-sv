@@ -37,7 +37,7 @@ export default function AgendaOficio({ comercio, onActualizar }) {
     <section className="space-y-4">
       <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
         <h2 className="flex items-center gap-2 text-lg font-extrabold"><CalendarDays className="h-5 w-5 text-vecinal-700" /> Mis días</h2>
-        <p className="text-sm text-stone-600">Tocá un día para marcarlo <b className="text-red-700">ocupado</b> (con una nota que solo vos ves) o para liberarlo. Los vecinos ven qué días tenés libres y te llaman directo.</p>
+        <p className="text-sm text-stone-600">Tocá un día para marcarlo <b className="text-red-700">ocupado</b> (con una nota que solo vos ves) o para liberarlo. Los vecinos piden tus días libres y vos los aprobás.</p>
         {marcas.error && <ErrorCaja error={marcas.error} onReintentar={marcas.recargar} />}
         {marcas.cargando && !marcas.data ? <Cargando /> : (
           <>
@@ -88,6 +88,7 @@ function EditarDia({ comercio, dia, onCerrar, onListo }) {
   const { avisar } = useApp()
   const [nota, setNota] = useState(dia.nota ?? '')
   const [guardando, setGuardando] = useState(false)
+  const aprobado = Boolean(dia.marca?.solicitud_id)
   const laboral = (comercio.dias_laborales ?? [1, 2, 3, 4, 5, 6]).includes(diaSemana(dia.fecha))
   const hacer = async (accion) => {
     setGuardando(true)
@@ -104,13 +105,13 @@ function EditarDia({ comercio, dia, onCerrar, onListo }) {
       <div className="space-y-3">
         <p className="text-sm text-stone-600">Ahora: <b>{dia.estado === 'ocupado' ? 'Ocupado' : dia.estado === 'libre' ? 'Libre' : 'No trabajás ese día'}</b></p>
         <Campo etiqueta={<span className="flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> Nota privada (solo la ves vos)</span>}>
-          <textarea className={cx(inputClase, 'min-h-[70px]')} maxLength={200} placeholder="Ej. Repello donde Doña Ana, Pasaje 4 · $40" value={nota} onChange={(e) => setNota(e.target.value)} />
+          <textarea disabled={aprobado} className={cx(inputClase, 'min-h-[70px]')} maxLength={200} placeholder="Ej. Repello donde Doña Ana, Pasaje 4 · $40" value={nota} onChange={(e) => setNota(e.target.value)} />
         </Campo>
-        <div className="grid gap-2">
+        {aprobado ? <p className="rounded-xl bg-vecinal-50 p-3 text-[15px] font-semibold text-vecinal-900">Es un trabajo aprobado. Para moverlo o cancelarlo, andá a Trabajos → Me piden.</p> : <div className="grid gap-2">
           <Boton variante="peligro" cargando={guardando} onClick={() => hacer('ocupado')}>{dia.estado === 'ocupado' ? 'Guardar nota (sigue ocupado)' : 'Marcar ocupado'}</Boton>
           {!laboral && dia.estado !== 'libre' && <Boton cargando={guardando} onClick={() => hacer('disponible_extra')}>Abrir este día como disponible</Boton>}
           {dia.marca && <Boton variante="contorno" cargando={guardando} onClick={() => hacer('liberar')}>{laboral ? 'Liberar el día' : 'Volver a "no trabajo"'}</Boton>}
-        </div>
+        </div>}
       </div>
     </Hoja>
   )

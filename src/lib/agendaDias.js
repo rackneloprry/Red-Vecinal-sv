@@ -56,3 +56,13 @@ export const enlaceWhatsApp = (tel, texto) => {
   const d = soloDigitos(tel)
   return `https://wa.me/${d.length === 8 ? `503${d}` : d}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`
 }
+
+const partes = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return { s: DIAS_LARGOS[d.getUTCDay()], n: d.getUTCDate(), m: MESES[d.getUTCMonth()] } }
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+/** "lunes 5 de enero" o "lunes 5 al miércoles 7 de enero" */
+export function textoRango(desde, hasta) {
+  if (!desde) return ''
+  const a = partes(desde), b = partes(hasta ?? desde)
+  if (desde === (hasta ?? desde)) return `${a.s} ${a.n} de ${a.m}`
+  return `${a.s} ${a.n}${a.m === b.m ? '' : ` de ${a.m}`} al ${b.s} ${b.n} de ${b.m}`
+}

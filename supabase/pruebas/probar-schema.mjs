@@ -1315,3 +1315,58 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('publicar sin teléfono', U.cli, `select publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '' } })])
   await falla('escribir directo en trabajos', U.cli, `update trabajos set estado='abierto'`)
 }
+
+// 041: pedir días a un oficio
+{
+  const D = (n) => new Date(Date.now() - 6 * 36e5 + n * 864e5).toISOString().slice(0, 10)
+  const alb = (await db.query(`insert into comercios(owner_id,nombre,telefono,colonia_id,pasaje,subcategoria,estado_aprobacion,requiere_verificacion,dias_laborales) values ($1,'Maestro Días','7000-1111','c10-1','P','albanileria','activo',false,'{0,1,2,3,4,5,6}') returning id`, [U.dueno])).rows[0].id
+  for (const u of [U.cli, U.rep, U.dueno]) await db.query(`insert into autorizaciones(perfil_id,tipo,version) select $1,'datos','x' where not exists (select 1 from autorizaciones where perfil_id=$1 and tipo='datos' and retirada_at is null)`, [u])
+  const datos = (a, b, x = {}) => JSON.stringify({ comercio_id: alb, desde: D(a), hasta: D(b), descripcion: 'Repello de pared', contacto: { colonia_id: 'c10-1', nombre: 'Ana Pérez', telefono: '7123-4567', pasaje: 'P3' }, ...x })
+  const pedir = async (u, a, b) => (await como(u, `select * from solicitar_dias($1::jsonb)`, [datos(a, b)])).rows[0].id
+  const ver = async (id) => (await db.query(`select estado, desde::text, hasta::text, prop_desde::text pd, prop_hasta::text ph from solicitudes_dias where id=$1`, [id])).rows[0]
+  const ocup = async () => (await db.query(`select string_agg(fecha::text, ',' order by fecha) f from agenda_oficios where comercio_id=$1 and estado='ocupado'`, [alb])).rows[0].f
+  const contacto = async (id) => (await como(U.dueno, `select count(*)::int n from solicitudes_dias_contacto where solicitud_id=$1`, [id])).rows[0].n
+  const a = await pedir(U.cli, 3, 4), b = await pedir(U.rep, 4, 5)
+  ok((await como(U.cli, `select count(*)::int n from solicitudes_dias where id=$1`, [b])).rows[0].n === 0 && await contacto(a) === 0, 'días: un vecino no ve la del otro y el oficio no ve el teléfono antes de aprobar')
+  ok((await como(U.cli, `select string_agg(d::text, ',') f from dias_pedidos($1) d`, [alb])).rows[0].f.split(',').length === 2, 'días: se avisa que alguien más ya los pidió')
+  await falla('aprobar siendo vecino', U.cli, `select aprobar_dias($1)`, [a])
+  const prev = (await como(U.dueno, `select aprobar_dias($1, true) v`, [a])).rows[0].v
+  ok(prev.length === 1 && prev[0].desde === D(5) && prev[0].hasta === D(6) && (await ver(a)).estado === 'pendiente' && !(await ocup()), 'días: antes de aprobar se ve a quién mueve, sin guardar nada')
+  await como(U.dueno, `select aprobar_dias($1)`, [a])
+  let vb = await ver(b)
+  ok((await ver(a)).estado === 'aprobada' && await ocup() === `${D(3)},${D(4)}` && vb.estado === 'propuesta' && vb.pd === D(5) && vb.ph === D(6), 'días: aprueba a uno y al otro le propone los siguientes')
+  ok(await contacto(a) === 1 && await contacto(b) === 0, 'días: el teléfono se ve solo del aprobado')
+  await falla('pedir un día ocupado', U.rep, `select solicitar_dias($1::jsonb)`, [datos(3, 3)])
+  await falla('pedir un día guardado para otro', U.cli, `select solicitar_dias($1::jsonb)`, [datos(5, 5)])
+  ok((await como(U.cli, `select count(*)::int n from agenda_publica(array[$1]::uuid[]) where estado='ocupado'`, [alb])).rows[0].n === 4, 'días: la agenda muestra ocupados los aprobados y los guardados')
+  await falla('liberar a mano un día aprobado', U.dueno, `delete from agenda_oficios where comercio_id=$1`, [alb])
+  await falla('aceptar la propuesta de otro', U.cli, `select aceptar_dias($1)`, [b])
+  await como(U.rep, `select aceptar_dias($1)`, [b])
+  vb = await ver(b)
+  ok(vb.estado === 'aprobada' && vb.desde === D(5) && (await ocup()).split(',').length === 4, 'días: al aceptar quedan aprobados')
+  await como(U.dueno, `select proponer_dias($1,$2,$3)`, [b, D(8), D(9)])
+  ok((await ver(b)).estado === 'propuesta' && (await ocup()).includes(D(5)), 'días: el oficio puede mover un aprobado y no suelta los viejos hasta que respondan')
+  await como(U.rep, `select cambiar_dias($1,$2,$3)`, [b, D(10), D(11)])
+  await como(U.dueno, `select aprobar_dias($1)`, [b])
+  ok(await ocup() === [3, 4, 10, 11].map(D).join(','), 'días: el vecino elige otros y al aprobar se cambian en la agenda')
+  for (const [u, q1] of [[U.rep, 'vecino'], [U.dueno, 'oficio']]) ok(/días aprobados/.test((await db.query(`select pendientes_para_eliminar($1) t`, [u])).rows[0].t ?? ''), `días: el ${q1} no elimina su cuenta con días aprobados`)
+  await como(U.cli, `select cancelar_dias($1,'Ya no')`, [a])
+  ok(await ocup() === [10, 11].map(D).join(','), 'días: al cancelar se liberan')
+  await falla('pedir días en el propio negocio', U.dueno, `select solicitar_dias($1::jsonb)`, [datos(20, 20)])
+  await falla('pedir un día pasado', U.cli, `select solicitar_dias($1::jsonb)`, [datos(-1, 1)])
+  // Domingo cerrado: el rango lo salta y la propuesta también
+  const dow = new Date(`${D(20)}T12:00:00Z`).getUTCDay()
+  await db.query(`update comercios set dias_laborales=(select array_agg(x) from generate_series(0,6) x where x<>$2) where id=$1`, [alb, (dow + 1) % 7])
+  const c = await pedir(U.cli, 20, 22), d2 = await pedir(U.rep, 20, 22)
+  await como(U.dueno, `select aprobar_dias($1)`, [c])
+  const vd = await ver(d2)
+  ok(!(await ocup()).includes(D(21)) && vd.pd === D(23) && vd.ph === D(24), 'días: los días que no trabaja se saltan y no cuentan')
+  await falla('usar la función interna', U.cli, `select ocupar_dias($1)`, [d2])
+  await falla('escribir directo', U.cli, `update solicitudes_dias set estado='aprobada'`)
+  const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
+  await db.exec(leer('../revertir/041_revertir.sql'))
+  ok((await db.query(`select to_regclass('public.solicitudes_dias') t, (select count(*)::int from respaldo_041.solicitudes_dias) n`)).rows[0].n > 0 && !/días aprobados/.test((await db.query(`select prosrc from pg_proc where proname='pendientes_para_eliminar'`)).rows[0].prosrc), 'días: se puede deshacer sin perder las solicitudes')
+  await db.exec(leer('../migraciones/041_pedir_dias.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
+  await como(U.dueno, `select aprobar_dias($1)`, [await pedir(U.cli, 30, 31)])
+  ok((await db.query(`select count(*)::int n from agenda_oficios where solicitud_id is not null`)).rows[0].n >= 1, 'días: se puede volver a poner')
+}

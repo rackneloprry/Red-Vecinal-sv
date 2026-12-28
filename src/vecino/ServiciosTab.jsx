@@ -117,7 +117,7 @@ export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
     <section className={cx('space-y-3')}>
       <p className="text-base text-stone-600">{subInicial === 'cat:alquileres'
         ? 'Casas, cuartos, locales y cocheras; camiones, herramientas y trajes por día. Preguntá directo a quien alquila.'
-        : 'Hacé cita o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.'}</p>
+        : 'Hacé cita o pedile un día libre al albañil, al fontanero o al del flete.'}</p>
       {subInicial !== 'cat:alquileres' && <Necesito />}
       <Chips opciones={subInicial?.startsWith('cat:') ? filtros.deCategoria(subInicial.slice(4)) : filtros.opciones} valor={sub} onChange={setSub} />
       <AvisoRespaldo visible={respaldo} que="emprendedores de esta categoría" />

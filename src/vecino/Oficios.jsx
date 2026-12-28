@@ -1,8 +1,8 @@
 /**
  * Oficios por obra (flujo cotizacion_servicio): albañiles, fontaneros, electricistas,
- * fletes, alquiler de sillas… La app NO cotiza ni intermedia: muestra la agenda de días
- * libres/ocupados, la tarifa de referencia y el contacto directo. El precio y el trabajo
- * se arreglan entre el vecino y el oficio.
+ * fletes, alquiler de sillas… Muestra la agenda de días libres/ocupados, la tarifa de
+ * referencia y el contacto. El vecino pide días y el oficio los aprueba (041). El precio y
+ * el pago se arreglan entre ellos.
  */
 import { useState } from 'react'
 import { Phone, MessageCircle, CalendarDays, BadgeDollarSign, Clock } from 'lucide-react'
@@ -10,6 +10,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { esAlquiler } from '../lib/negocio.js'
 import { disponibilidad, textoDisponibilidad, DIAS_CORTOS, diaSemana, enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
 import { Boton, Hoja, EtiquetaProximidad, InsigniaDemo, cx } from '../components/ui.jsx'
+import PedirDias from '../components/PedirDias.jsx'
 import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio, BotonPerfil } from '../components/Negocio.jsx'
 
 // Para alquileres por días (camión, herramientas, trajes) se pregunta por el alquiler, no por "un trabajo"
@@ -24,6 +25,7 @@ export function telefonoDe(c) {
 export function TarjetaOficio({ comercio, marcas }) {
   const { taxonomia } = useApp()
   const [abierto, setAbierto] = useState(false)
+  const [pedir, setPedir] = useState(false)
   const disp = disponibilidad(comercio, marcas)
   const tel = telefonoDe(comercio)
   return (
@@ -49,15 +51,17 @@ export function TarjetaOficio({ comercio, marcas }) {
       <BotonPerfil comercio={comercio} />
       <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-stone-800"><BadgeDollarSign className="h-4 w-4 text-amber-600" /> {comercio.tarifa_referencia || 'A convenir'}</p>
       <MiniSemana dias={disp.dias.slice(0, 7)} />
+      {disp.proximo && <Boton className="mt-3 w-full" onClick={() => setPedir(true)}><CalendarDays className="h-4 w-4" /> Pedir un día</Boton>}
       {tel && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href={`tel:${soloDigitos(tel)}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-vecinal-700 py-2.5 text-sm font-bold text-white"><Phone className="h-4 w-4" /> Llamar</a>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <a href={`tel:${soloDigitos(tel)}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Phone className="h-4 w-4" /> Llamar</a>
           <a href={enlaceWhatsApp(tel, mensajeOficio(taxonomia, comercio))} target="_blank" rel="noreferrer"
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-300"><MessageCircle className="h-4 w-4" /> WhatsApp</a>
         </div>
       )}
       <button type="button" onClick={() => setAbierto(true)} className="mt-2 text-xs font-bold text-vecinal-700">Ver los próximos 30 días →</button>
-      {abierto && <DetalleOficio comercio={comercio} disp={disp} onCerrar={() => setAbierto(false)} />}
+      {abierto && <DetalleOficio comercio={comercio} disp={disp} onPedir={() => { setAbierto(false); setPedir(true) }} onCerrar={() => setAbierto(false)} />}
+      {pedir && <PedirDias comercio={comercio} onCerrar={() => setPedir(false)} />}
     </article>
   )
 }
@@ -75,7 +79,7 @@ function MiniSemana({ dias }) {
   )
 }
 
-function DetalleOficio({ comercio, disp, onCerrar }) {
+function DetalleOficio({ comercio, disp, onPedir, onCerrar }) {
   const { coloniaPorId, taxonomia } = useApp()
   const tel = telefonoDe(comercio)
   const primero = diaSemana(disp.dias[0].fecha)
@@ -96,6 +100,7 @@ function DetalleOficio({ comercio, disp, onCerrar }) {
           {comercio.horario && <span className="inline-flex items-center gap-1.5 rounded-xl bg-stone-100 px-3 py-1.5 text-stone-700"><Clock className="h-4 w-4" /> {comercio.horario}</span>}
         </div>
         <p className="text-sm font-bold text-stone-900">{textoDisponibilidad(disp)}</p>
+        {disp.proximo && <Boton className="w-full" onClick={onPedir}><CalendarDays className="h-4 w-4" /> Pedir un día</Boton>}
         <div>
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-stone-400">
             {DIAS_CORTOS.map((d) => <span key={d}>{d}</span>)}
@@ -116,7 +121,7 @@ function DetalleOficio({ comercio, disp, onCerrar }) {
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-stone-100" /> No trabaja</span>
           </div>
         </div>
-        <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600">El precio y el trabajo se arreglan directamente con {comercio.nombre.split(' ')[0] === 'Don' ? comercio.nombre.split(' —')[0] : 'el proveedor'}. Red Vecinal solo te muestra sus días libres y su contacto.</p>
+        <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600">El precio y el trabajo se arreglan directamente con {comercio.nombre.split(' ')[0] === 'Don' ? comercio.nombre.split(' —')[0] : 'el proveedor'}. Red Vecinal no recibe el pago.</p>
         {!tel && <Boton variante="contorno" className="w-full" disabled>Sin teléfono registrado</Boton>}
       </div>
     </Hoja>

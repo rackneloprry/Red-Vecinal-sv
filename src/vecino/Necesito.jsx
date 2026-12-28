@@ -9,13 +9,15 @@ import { PARA_CUANDO, cuandoVisita, nombreOficio, oficiosDe, soloTel, useAbrirCh
 import { direccionCompleta, haceCuanto, usd } from '../lib/formato.js'
 import { Boton, Campo, Confirmar, Hoja, InsigniaDemo, SubirFoto, inputClase, cx } from '../components/ui.jsx'
 import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
+import PedirDias from '../components/PedirDias.jsx'
+import MisDias from './MisDias.jsx'
 import { FormUbicacion } from './Ubicacion.jsx'
 
 export default function Necesito() {
   const { sesion } = useApp()
   const uid = sesion?.user?.id
   const [nuevo, setNuevo] = useState(false)
-  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono, telefono_contacto, es_demo)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
+  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
   const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
   useAbrirChat(Boolean(mios.data), (tid, cid) => {
@@ -28,6 +30,7 @@ export default function Necesito() {
         <Hammer className="h-8 w-8 shrink-0" />
         <span><span className="block text-lg font-black leading-tight">¿Necesitás algo específico?</span><span className="text-[15px]">Publicalo para recibir ofertas y cotizaciones</span></span>
       </button>
+      <MisDias />
       {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} onChat={(comercioId, nombre) => setChat({ trabajo: t, comercioId, nombre })} />)}
       {chat && <ChatTrabajo {...chat} rol="cliente" titulo={chat.nombre ?? 'Chat'} onCerrar={() => { setChat(null); mios.recargar() }} />}
       {nuevo && <Publicar onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); mios.recargar() }} />}
@@ -84,6 +87,7 @@ function MiTrabajo({ t, onCambio, onChat }) {
   const { taxonomia, avisar, abrirPerfil } = useApp()
   const [cerrar, setCerrar] = useState(false)
   const [aceptar, setAceptar] = useState(null)
+  const [dias, setDias] = useState(null)
   const props = t.propuestas.filter((p) => p.estado === 'enviada' || p.estado === 'aceptada').sort((a, b) => (a.tipo === b.tipo ? a.total - b.total : a.tipo === 'precio' ? -1 : 1))
   const nuevos = (cid) => t.mensajes_trabajo.filter((m) => m.comercio_id === cid && m.rol === 'comercio' && !m.leido_at).length
   // Oficios que preguntaron algo y todavía no mandan precio
@@ -108,6 +112,7 @@ function MiTrabajo({ t, onCambio, onChat }) {
               {p.nota && <p className="mt-1 text-[15px] text-stone-700">{p.nota}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 {t.estado === 'abierto' && p.tipo === 'precio' && <Boton onClick={() => setAceptar(p)}>Acepto</Boton>}
+                {t.estado === 'pactado' && <Boton onClick={() => setDias(p.comercios)}>Elegir los días</Boton>}
                 {t.estado === 'abierto' && p.tipo === 'visita' && !p.visita_ok && <Boton onClick={() => responder(p, 'visita', 'Listo: ya tiene tu dirección y tu teléfono')}>Que venga</Boton>}
                 <BotonEscribir sinLeer={nuevos(p.comercio_id)} onClick={() => onChat(p.comercio_id, p.comercios?.nombre)} />
                 {tel && <a href={`tel:${tel}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Phone className="h-4 w-4" /> Llamar</a>}
@@ -125,6 +130,7 @@ function MiTrabajo({ t, onCambio, onChat }) {
       </ul>
       <div className="mt-2 flex items-center justify-between"><span className="text-xs text-stone-500">{haceCuanto(t.created_at)}</span>
         <button type="button" onClick={() => setCerrar(true)} className="min-h-[44px] text-sm font-bold text-stone-700 underline">{t.estado === 'pactado' ? 'Ya terminó el trabajo' : 'Ya no lo necesito'}</button></div>
+      {dias && <PedirDias comercio={dias} descripcion={t.descripcion.slice(0, 500)} onCerrar={() => setDias(null)} />}
       <Confirmar abierta={cerrar} titulo={t.estado === 'pactado' ? '¿Ya terminó el trabajo?' : '¿Quitar lo que publicaste?'} texto={t.estado === 'pactado' ? 'Queda como terminado.' : 'Los que te respondieron ya no lo van a ver.'} textoOk="Sí" onOk={() => { setCerrar(false); hacer(() => rpc('cerrar_trabajo', { p_id: t.id }), 'Listo') }} onCancelar={() => setCerrar(false)} />
       <Confirmar abierta={Boolean(aceptar)} titulo={`¿Aceptás ${usd(aceptar?.total ?? 0)}?`} texto={`${aceptar?.comercios?.nombre ?? ''} va a ver tu dirección y tu teléfono. El pago lo arreglan entre ustedes: la app no recibe dinero.`} textoOk="Acepto" onOk={() => { const p = aceptar; setAceptar(null); responder(p, 'aceptar', 'Trato hecho') }} onCancelar={() => setAceptar(null)} />
     </article>
