@@ -35,9 +35,11 @@ async function appServer() {
   return servidor
 }
 
-type Aviso = { titulo: string; cuerpo: string; url: string; etiqueta: string }
+// detalle: lo que se lee en la bandeja; en el teléfono el aviso va corto
+type Aviso = { titulo: string; cuerpo: string; url: string; etiqueta: string; detalle?: string }
+const CORTO = 'Tocá para verlo'
 
-// Con "negocio", el aviso es para quien atiende ese negocio: dice cuál es y abre ese, no el último que usó.
+// Con "negocio", el aviso es para quien atiende ese negocio: al tocarlo abre ese, no el último que usó.
 async function mandar(perfiles: (string | null | undefined)[], original: Aviso, negocio?: { id: string; nombre: string }) {
   const ids = [...new Set(perfiles.filter(Boolean))] as string[]
   if (!ids.length) return 0
@@ -46,8 +48,8 @@ async function mandar(perfiles: (string | null | undefined)[], original: Aviso, 
   enlace.searchParams.set('aviso', original.etiqueta)
   const url = enlace.pathname + enlace.search
   // Queda en la bandeja aunque no tenga avisos en el teléfono
-  await db.rpc('guardar_notificacion', { p_perfiles: ids, p_aviso: { ...original, url, negocio_id: negocio?.id ?? '', negocio_nombre: negocio?.nombre ?? null } })
-  const aviso = { ...original, url, titulo: negocio ? `${original.titulo} · ${negocio.nombre}` : original.titulo }
+  await db.rpc('guardar_notificacion', { p_perfiles: ids, p_aviso: { ...original, cuerpo: original.detalle ?? original.cuerpo, url, negocio_id: negocio?.id ?? '', negocio_nombre: negocio?.nombre ?? null } })
+  const aviso = { titulo: original.titulo, cuerpo: original.cuerpo, etiqueta: original.etiqueta, url }
   const { data: subs } = await db.from('suscripciones_push').select('endpoint, p256dh, auth').in('perfil_id', ids)
   if (!subs?.length) return 0
   const as = await appServer()
@@ -73,9 +75,12 @@ async function primeraVez(clave: string) {
 }
 
 async function equipoDe(comercioId: string) {
-  const { data: c } = await db.from('comercios').select('owner_id, nombre').eq('id', comercioId).single()
+  const { data: c } = await db.from('comercios').select('owner_id, nombre, subcategoria').eq('id', comercioId).single()
   const { data: emp } = await db.from('empleados_comercio').select('user_id').eq('comercio_id', comercioId).eq('estado', 'activo')
-  return { id: comercioId, nombre: c?.nombre ?? 'el negocio', ids: [c?.owner_id, ...(emp ?? []).map((e) => e.user_id)] }
+  const { data: sub } = await db.from('subcategorias').select('flujo').eq('slug', c?.subcategoria ?? '').maybeSingle()
+  // Como le dice cada negocio a lo que le piden
+  const [nuevo, cancelado] = sub?.flujo === 'encargo' ? ['Nuevo encargo', 'Encargo cancelado'] : sub?.flujo === 'cotizacion_servicio' ? ['Nueva solicitud', 'Solicitud cancelada'] : ['Nuevo pedido', 'Pedido cancelado']
+  return { id: comercioId, nuevo, cancelado, nombre: c?.nombre ?? 'el negocio', ids: [c?.owner_id, ...(emp ?? []).map((e) => e.user_id)] }
 }
 
 const usd = (n: unknown) => `$${Number(n ?? 0).toFixed(2)}`
@@ -119,7 +124,7 @@ Deno.serve(async (req) => {
       let n = 0
       switch (p.estado) {
         case 'recibido':
-          n += await mandar(eq.ids.filter((x) => x !== uid), { titulo: '🛎️ Pedido nuevo', cuerpo: 'Tocá para verlo', url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
+          n += await mandar(eq.ids.filter((x) => x !== uid), { titulo: `🛎️ ${eq.nuevo}`, cuerpo: CORTO, detalle: `${p.cliente_nombre || 'Un vecino'} · ${usd(p.total)} · ${p.tipo_entrega === 'domicilio' ? 'a domicilio' : 'pasa a traer'}`, url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
           break
         case 'preparando': n += await cliente(mio, `👩‍🍳 ${eq.nombre}`, 'Ya están preparando tu pedido'); break
         case 'listo':
@@ -129,7 +134,7 @@ Deno.serve(async (req) => {
         case 'en_camino': n += await cliente(mio, '🛵 Tu pedido va en camino', `${p.repartidor_nombre || eq.nombre} ya va para tu casa`); break
         case 'entregado': if (p.cliente_id !== uid) n += await cliente(mio, `🎉 ${eq.nombre}`, 'Pedido entregado. ¡Gracias por comprar en el vecindario!'); break
         case 'cancelado':
-          if (p.cliente_id === uid) n += await mandar(eq.ids, { titulo: '❌ Pedido cancelado', cuerpo: 'Tocá para verlo', url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
+          if (p.cliente_id === uid) n += await mandar(eq.ids, { titulo: `❌ ${eq.cancelado}`, cuerpo: CORTO, detalle: `${p.cliente_nombre || 'Un vecino'} · ${usd(p.total)}`, url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
           else n += await cliente(mio, `❌ ${eq.nombre}`, `Se canceló tu pedido${p.motivo_cancelacion ? `: ${p.motivo_cancelacion}` : ''}`)
           if (p.repartidor_id && p.repartidor_id !== uid) n += await mandar([p.repartidor_id], { titulo: '❌ Entrega cancelada', cuerpo: `${eq.nombre} canceló el pedido de ${p.cliente_nombre || 'un vecino'}`, url: '/repartidor', etiqueta: `rep-${p.id}` })
           break
@@ -149,9 +154,9 @@ Deno.serve(async (req) => {
       if (!esCliente && p.propuesta_comercio) {
         n = await mandar([p.cliente_id], { titulo: `✏️ ${eq.nombre} te propone un cambio`, cuerpo: `${p.propuesta_comercio.detalle}. Tocá para aceptarlo o no.`, url: mio, etiqueta: `pedido-${p.id}` })
       } else if (esCliente && p.solicitud_cliente) {
-        n = await mandar(eq.ids.filter((x) => x !== uid), { titulo: `🙋 ${vecino} pide ${p.solicitud_cliente === 'cancelar' ? 'cancelar' : 'cambiar'} su pedido`, cuerpo: p.solicitud_motivo || '', url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
+        n = await mandar(eq.ids.filter((x) => x !== uid), { titulo: p.solicitud_cliente === 'cancelar' ? '🙋 Piden cancelar un pedido' : '🙋 Piden cambiar un pedido', cuerpo: CORTO, detalle: `${vecino}${p.solicitud_motivo ? ` · ${p.solicitud_motivo}` : ''}`, url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
       } else if (esCliente) {
-        n = await mandar(eq.ids.filter((x) => x !== uid), { titulo: `✏️ ${vecino}`, cuerpo: p.ultimo_cambio || 'Cambió su pedido', url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
+        n = await mandar(eq.ids.filter((x) => x !== uid), { titulo: '✏️ Cambio en un pedido', cuerpo: CORTO, detalle: `${vecino} · ${p.ultimo_cambio || 'cambió su pedido'}`, url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
       } else {
         n = await mandar([p.cliente_id], { titulo: `✏️ ${eq.nombre}`, cuerpo: p.solicitud_respuesta || p.ultimo_cambio || 'Respondió sobre tu pedido', url: mio, etiqueta: `pedido-${p.id}` })
       }
@@ -223,8 +228,8 @@ Deno.serve(async (req) => {
       const dueno = x.rutas_ambulantes?.owner_id
       if (uid !== dueno && uid !== x.cliente_id) return json({ error: 'No es tuyo' }, 403)
       if (!(await primeraVez(`ap:${x.id}:${x.estado}`))) return json({ enviados: 0 })
-      if (x.estado === 'apartado' && uid === x.cliente_id) return json({ enviados: await mandar([dueno], { titulo: '🙋 Te apartaron', cuerpo: `${x.cantidad} ${x.producto} · ${x.cliente_nombre || 'Un vecino'}`, url: '/ambulante', etiqueta: `apartado-${x.id}` }) })
-      if (x.estado === 'cancelado' && uid === x.cliente_id) return json({ enviados: await mandar([dueno], { titulo: 'Cancelaron un apartado', cuerpo: `${x.cantidad} ${x.producto}`, url: '/ambulante', etiqueta: `apartado-${x.id}` }) })
+      if (x.estado === 'apartado' && uid === x.cliente_id) return json({ enviados: await mandar([dueno], { titulo: '🛎️ Nuevo pedido', cuerpo: CORTO, detalle: `${x.cantidad} ${x.producto} · ${x.cliente_nombre || 'Un vecino'}`, url: '/ambulante', etiqueta: `apartado-${x.id}` }) })
+      if (x.estado === 'cancelado' && uid === x.cliente_id) return json({ enviados: await mandar([dueno], { titulo: '❌ Pedido cancelado', cuerpo: CORTO, detalle: `${x.cantidad} ${x.producto}`, url: '/ambulante', etiqueta: `apartado-${x.id}` }) })
       if (x.estado === 'no_llego' && uid === dueno) return json({ enviados: await mandar([x.cliente_id], { titulo: `${x.rutas_ambulantes?.nombre ?? 'El vendedor'} hoy no llega a tu zona`, cuerpo: `Ya no esperés tus ${x.cantidad} ${x.producto}.`, url: '/', etiqueta: `apartado-${x.id}` }) })
       return json({ enviados: 0 })
     }
@@ -237,9 +242,9 @@ Deno.serve(async (req) => {
       if (!(await primeraVez(`t:${c.id}:${c.estado}`))) return json({ enviados: 0 })
       const cuando = `${new Date(`${c.fecha}T${c.hora_inicio}-06:00`).toLocaleString('es-SV', { timeZone: 'America/El_Salvador', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}`
       const etiqueta = `turno-${c.id}`
-      const alNegocio = (titulo: string) => mandar(eq.ids.filter((x) => x !== uid), { titulo, cuerpo: `${c.cliente_nombre || 'Un vecino'} · ${c.servicio_nombre} · ${cuando}`, url: '/mostrador?ver=agenda', etiqueta }, eq)
+      const alNegocio = (titulo: string) => mandar(eq.ids.filter((x) => x !== uid), { titulo, cuerpo: CORTO, detalle: `${c.cliente_nombre || 'Un vecino'} · ${c.servicio_nombre} · ${cuando}`, url: '/mostrador?ver=agenda', etiqueta }, eq)
       const alVecino = (titulo: string) => mandar([c.cliente_id], { titulo, cuerpo: `${c.servicio_nombre} · ${cuando}`, url: '/mis-pedidos', etiqueta })
-      if (esCliente && c.estado === 'pendiente') return json({ enviados: await alNegocio('📅 Turno nuevo') })
+      if (esCliente && c.estado === 'pendiente') return json({ enviados: await alNegocio('📅 Nuevo turno') })
       if (esCliente && c.estado === 'cancelada') return json({ enviados: await alNegocio('❌ Turno cancelado') })
       if (!esCliente && c.estado === 'confirmada') return json({ enviados: await alVecino(`📅 ${eq.nombre} confirmó tu turno`) })
       if (!esCliente && c.estado === 'cancelada') return json({ enviados: await alVecino(`❌ ${eq.nombre} canceló tu turno`) })

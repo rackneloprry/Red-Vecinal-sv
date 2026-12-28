@@ -1,7 +1,7 @@
 /**
  * Cuando una persona tiene varios negocios abiertos a la vez (el local de licuados y la
  * papelería, por ejemplo), el Mostrador muestra uno solo, pero los pedidos de los otros
- * también tienen que sonar. Este aviso escucha los demás negocios abiertos, suena y dice
+ * también tienen que sonar. Este aviso escucha los demás negocios abiertos, suena y muestra
  * de cuál es el pedido, y deja pasar a ese negocio con un toque.
  */
 import { useRef } from 'react'
@@ -14,7 +14,6 @@ export default function OtrosNegocios({ otros, turnoAbierto, voz, onIr }) {
   const ids = otros.map((c) => c.id)
   const turnoRef = useRef(turnoAbierto); turnoRef.current = turnoAbierto
   const vozRef = useRef(voz); vozRef.current = voz
-  const nombre = (id) => otros.find((c) => c.id === id)?.nombre ?? 'otro negocio'
   const nuevos = useConsulta(
     () => (ids.length ? q(supabase.from('pedidos').select('id, comercio_id').in('comercio_id', ids).eq('estado', 'recibido')) : []),
     [ids.join(',')],
@@ -24,7 +23,7 @@ export default function OtrosNegocios({ otros, turnoAbierto, voz, onIr }) {
       onCambio: (payload) => {
         if (payload.eventType !== 'INSERT' || !turnoRef.current) return
         sonarTimbre(3)
-        if (vozRef.current) hablar(`Pedido nuevo para ${nombre(payload.new.comercio_id)}`)
+        if (vozRef.current) hablar('Nuevo pedido')
       },
     },
   )

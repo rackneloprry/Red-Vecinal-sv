@@ -5,6 +5,8 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { XCircle } from 'lucide-react'
+import { useApp } from '../context/AppContext.jsx'
+import { flujoDe } from '../lib/negocio.js'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { sonarTimbre, hablar } from '../lib/alertas.js'
@@ -15,8 +17,15 @@ import { diaLargo } from '../lib/disponible.js'
 const haceHoras = (h) => new Date(Date.now() - h * 3600e3).toISOString()
 
 export default function Cancelados({ negocios, turnoAbierto, voz }) {
+  const { taxonomia } = useApp()
   const ids = negocios.map((c) => c.id), clave = ids.join(',')
   const nombre = (id) => negocios.find((c) => c.id === id)?.nombre ?? 'Tu negocio'
+  // Encargo, solicitud o pedido: como le dice cada negocio
+  const titulo = (x) => {
+    if (x.turno) return 'Turno cancelado'
+    const f = flujoDe(taxonomia, negocios.find((c) => c.id === x.negocio))
+    return f === 'encargo' ? 'Encargo cancelado' : f === 'cotizacion_servicio' ? 'Solicitud cancelada' : 'Pedido cancelado'
+  }
   const [vistos, setVistos] = useState(() => leerPref('mostrador:cancelados', []))
   const dichos = useRef(new Set())
   const filtro = `comercio_id=in.(${clave})`
@@ -39,7 +48,7 @@ export default function Cancelados({ negocios, turnoAbierto, voz }) {
       dichos.current.add(x.id)
       if (!turnoAbierto || Date.now() - new Date(x.cuando).getTime() > 60000) continue
       sonarTimbre(3)
-      if (voz) hablar(`${negocios.length > 1 ? `${nombre(x.negocio)}. ` : ''}${x.turno ? 'Turno cancelado' : 'Pedido cancelado'}${x.hecho ? `: ${x.que}` : ''}.`)
+      if (voz) hablar(`${titulo(x)}${x.hecho ? `: ${x.que}` : ''}.`)
     }
   }, [c.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -53,7 +62,7 @@ export default function Cancelados({ negocios, turnoAbierto, voz }) {
           <div className="flex items-start gap-3">
             <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-600" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-red-800">{x.turno ? 'Turno cancelado' : 'Pedido cancelado'}{negocios.length > 1 && ` · ${nombre(x.negocio)}`}</p>
+              <p className="text-sm font-bold text-red-800">{titulo(x)}{negocios.length > 1 && ` · ${nombre(x.negocio)}`}</p>
               <p className="text-lg font-black leading-tight text-stone-900">{x.que}</p>
               <p className="text-sm text-stone-600">{x.quien} · {haceCuanto(x.cuando)}</p>
               {x.turno && <p className="mt-1 text-[15px] font-bold text-red-800">Esa hora quedó libre.</p>}
