@@ -12,7 +12,6 @@ import { DIAS_CORTOS, MESES, diaSemana, diasDeAgenda, textoDias } from '../lib/a
 import { direccionCompleta } from '../lib/formato.js'
 import { soloTel } from '../lib/trabajos.js'
 import { Boton, Campo, Cargando, ErrorCaja, Hoja, inputClase, cx } from './ui.jsx'
-import PuedeLlamarme from './PuedeLlamarme.jsx'
 import { SubirFotos } from './FotosPrivadas.jsx'
 import { FormUbicacion } from '../vecino/Ubicacion.jsx'
 
@@ -106,7 +105,6 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const [fotos, setFotos] = useState([])
   const [texto, setTexto] = useState(descripcion)
   const [tel, setTel] = useState(perfil?.telefono ?? '')
-  const [llamar, setLlamar] = useState(false) // autorización expresa para dar el número
   const [paso, setPaso] = useState(inicial.length ? 'datos' : 'dias') // dias → datos → direccion (solo al pedir por primera vez)
   const [enviando, setEnviando] = useState(false)
   const s = solicitud
@@ -115,7 +113,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const nuevo = !s
   const quien = comercio.nombre.split(' —')[0]
   const elegidos = dias.filter((x) => x.estado === 'libre' && marcados.has(x.fecha)).map((x) => x.fecha)
-  const falta = texto.trim().length < 5 ? 'Escribí qué necesitás' : llamar && soloTel(tel).length < 8 ? 'Escribí tu teléfono' : null
+  const falta = texto.trim().length < 5 ? 'Escribí qué necesitás' : soloTel(tel).length < 8 ? 'Escribí tu teléfono' : null
   const seguir = () => {
     if (!elegidos.length) return avisar('Tocá al menos un día', 'error')
     if (elegidos.length > 30) return avisar('Se pueden pedir hasta 30 días', 'error')
@@ -128,7 +126,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
     }
     setEnviando(true)
     try {
-      if (nuevo) await rpc('solicitar_dias', { p: { comercio_id: comercio.id, dias: elegidos, descripcion: texto, fotos: fotos.map((f) => f.ruta), contacto: { ...u, nombre: u.nombre || perfil?.nombre, telefono: llamar ? tel : '' } } })
+      if (nuevo) await rpc('solicitar_dias', { p: { comercio_id: comercio.id, dias: elegidos, descripcion: texto, fotos: fotos.map((f) => f.ruta), contacto: { ...u, nombre: u.nombre || perfil?.nombre, telefono: tel } } })
       else await rpc(rol === 'negocio' ? 'proponer_dias' : 'cambiar_dias', { p_id: s.id, p_dias: elegidos })
       avisar(rol === 'negocio' ? 'Listo. Te avisamos si acepta' : 'Pedido. Te avisamos cuando te responda')
       onListo?.(); onCerrar()
@@ -143,7 +141,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
         <Campo etiqueta="¿Qué necesitás?"><textarea rows={3} maxLength={500} className={inputClase} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. repellar una pared" /></Campo>
         <div><p className="mb-1 text-sm font-semibold text-stone-700">Fotos (opcional)</p><SubirFotos valor={fotos} onChange={setFotos} />
           <p className="mt-1 text-xs text-stone-500">Solo las ve {quien}.</p></div>
-        <PuedeLlamarme activo={llamar} onActivo={setLlamar} valor={tel} onChange={setTel} cuando="cuando te apruebe" />
+        <Campo etiqueta="Tu teléfono" ayuda="No se publica ni se comparte. Si lo necesitan para llamarte, te piden permiso."><input className={inputClase} inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="7000-0000" /></Campo>
         <p className="text-sm text-stone-600">Todavía no es seguro: {quien} tiene que aprobarlo. Tu dirección la ve cuando te aprueba.</p>
       </div>
     </Hoja>

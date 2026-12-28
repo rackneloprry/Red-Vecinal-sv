@@ -1315,10 +1315,7 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('insistir después de un no', U.rep, `select proponer_trabajo($1::jsonb)`, [JSON.stringify({ trabajo_id: t2.id, comercio_id: fon, tipo: 'precio', mano_obra: 15 })])
   await como(U.cli, `select cerrar_trabajo($1)`, [t2.id])
   ok(await cuenta(U.dueno, 'trabajos', t2.id, 'id') === 0, 'trabajo: cancelado ya no se ve')
-  await falla('publicar con teléfono incompleto', U.cli, `select publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '712' } })])
-  const sinTel = (await como(U.cli, `select * from publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '' } })])).rows[0]
-  ok((await db.query(`select telefono from trabajos_contacto where trabajo_id=$1`, [sinTel.id])).rows[0].telefono === null, 'trabajo: sin autorización, el teléfono ni se guarda')
-  await como(U.cli, `select cerrar_trabajo($1)`, [sinTel.id])
+  await falla('publicar sin teléfono', U.cli, `select publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '' } })])
   await falla('escribir directo en trabajos', U.cli, `update trabajos set estado='abierto'`)
 }
 
@@ -1342,7 +1339,7 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await como(U.dueno, `select aprobar_dias($1)`, [a])
   let vb = await ver(b)
   ok((await ver(a)).estado === 'aprobada' && await ocup() === `${D(3)},${D(4)}` && vb.estado === 'propuesta' && vb.pd === D(5) && vb.ph === D(6), 'días: aprueba a uno y al otro le propone los siguientes')
-  ok(await contacto(a) === 1 && await contacto(b) === 0, 'días: el teléfono se ve solo del aprobado')
+  ok(await contacto(a) === 1 && await contacto(b) === 0, 'días: la dirección se ve solo del aprobado')
   await falla('pedir un día ocupado', U.rep, `select solicitar_dias($1::jsonb)`, [datos(3, 3)])
   await falla('pedir un día guardado para otro', U.cli, `select solicitar_dias($1::jsonb)`, [datos(5, 5)])
   ok((await como(U.cli, `select count(*)::int n from agenda_publica(array[$1]::uuid[]) where estado='ocupado'`, [alb])).rows[0].n === 4, 'días: la agenda muestra ocupados los aprobados y los guardados')
@@ -1380,20 +1377,16 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('subir foto en carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('solicitudes',$1)`, [`${U.rep}/dias/b.webp`])
   ok(await cuantas(U.rep) === 1 && await cuantas(U.dueno) === 0, 'días: la foto no la ve el oficio hasta que se la mandan')
   await como(U.rep, `select cancelar_dias($1)`, [libre])
-  const st = (await como(U.cli, `select * from solicitar_dias($1::jsonb)`, [datos(45, 45, { contacto: { colonia_id: 'c10-1', nombre: 'Ana', pasaje: 'P3' } })])).rows[0]
-  await como(U.dueno, `select aprobar_dias($1)`, [st.id])
-  const ct = (await como(U.dueno, `select telefono, pasaje from solicitudes_dias_contacto where solicitud_id=$1`, [st.id])).rows[0]
-  ok(ct.telefono === null && ct.pasaje === 'P3', 'días: si no autoriza el teléfono, al aprobar el oficio ve la dirección pero no el número')
-  await como(U.cli, `select cancelar_dias($1)`, [st.id])
   await falla('mandar la foto de otro', U.cli, `select solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: [foto] })])
   await falla('mandar 5 fotos', U.rep, `select solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: Array(5).fill(foto) })])
   const cf = (await como(U.rep, `select * from solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: [foto] })])).rows[0]
   ok(cf.fotos.length === 1 && await cuantas(U.dueno) === 1 && await cuantas(U.cli) === 0, 'días: la foto la ve solo quien la mandó y el oficio que la recibió')
   // 044: chat de la solicitud
+  const num = async (u) => (await como(u, `select ver_telefono('dias',$1,$2) t`, [cf.id, alb])).rows[0].t
   const dice = (u, x) => como(u, `select enviar_mensaje_dias($1,$2)`, [cf.id, x]), leidos = async () => (await db.query(`select string_agg(rol, ',') r from mensajes_dias where leido_at is not null`)).rows[0].r
   const lee = async (u) => (await como(u, `select count(*)::int n from mensajes_dias where solicitud_id=$1`, [cf.id])).rows[0].n
   await dice(U.dueno, '¿Qué medidas tiene?'); await dice(U.rep, '6 por 2')
-  ok(await lee(U.rep) === 2 && await lee(U.dueno) === 2 && await lee(U.cli) === 0 && await contacto(cf.id) === 0, 'días: el chat lo leen solo los dos, y no abre el teléfono')
+  ok(await lee(U.rep) === 2 && await lee(U.dueno) === 2 && await lee(U.cli) === 0 && await num(U.dueno) === null, 'días: el chat lo leen solo los dos, y no abre el teléfono')
   await falla('chat de otra solicitud', U.cli, `select enviar_mensaje_dias($1,'hola')`, [cf.id])
   await como(U.cli, `select leer_chat_dias($1)`, [cf.id]); const l0 = await leidos()
   await como(U.rep, `select leer_chat_dias($1)`, [cf.id])
@@ -1409,6 +1402,21 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await como(U.dueno, `select enviar_mensaje_dias($1, null, $2, 500)`, [cf.id, voz])
   ok(await oye(U.rep, voz) === 1 && await oye(U.cli, voz) === 0 && (await db.query(`select duracion_s d from mensajes_dias where audio_path=$1`, [voz])).rows[0].d === 60, 'días: la nota de voz la oyen solo los dos')
   await falla('escribir directo en el chat', U.dueno, `insert into mensajes_dias(solicitud_id, autor_id, rol, texto) values ($1,$2,'cliente','x')`, [cf.id, U.dueno])
+  // 045: el teléfono solo con permiso, para ese negocio y con registro
+  await como(U.dueno, `select aprobar_dias($1)`, [cf.id])
+  await falla('leer el teléfono de la tabla', U.dueno, `select telefono from solicitudes_dias_contacto where solicitud_id=$1`, [cf.id])
+  await falla('leer el teléfono de un trabajo', U.dueno, `select telefono from trabajos_contacto`)
+  ok(await num(U.dueno) === null && (await como(U.dueno, `select pasaje p from solicitudes_dias_contacto where solicitud_id=$1`, [cf.id])).rows[0].p === 'P3', 'teléfono: al aprobar se ve la dirección, no el número')
+  await falla('un ajeno pide el número', U.cli, `select pedir_telefono('dias',$1,$2)`, [cf.id, alb])
+  await como(U.dueno, `select pedir_telefono('dias',$1,$2)`, [cf.id, alb])
+  await falla('el oficio se autoriza solo', U.dueno, `select autorizar_telefono('dias',$1,$2,true)`, [cf.id, alb])
+  ok(await num(U.dueno) === null, 'teléfono: pedirlo no lo muestra')
+  await como(U.rep, `select autorizar_telefono('dias',$1,$2,true)`, [cf.id, alb])
+  const reg = async () => (await db.query(`select * from permisos_telefono where ref_id=$1`, [cf.id])).rows[0]
+  ok(await num(U.dueno) === '7123-4567' && await num(U.cli) === null && (await reg()).pedido_por === U.dueno && (await reg()).visto_at !== null, 'teléfono: con permiso lo ve solo ese negocio, y queda registrado quién lo pidió')
+  await como(U.rep, `select autorizar_telefono('dias',$1,$2,false)`, [cf.id, alb])
+  ok(await num(U.dueno) === null, 'teléfono: el vecino puede quitar el permiso')
+  await falla('volver a pedir después de un no', U.dueno, `select pedir_telefono('dias',$1,$2)`, [cf.id, alb])
   await como(U.rep, `select cancelar_dias($1)`, [cf.id])
   await falla('chat de una solicitud cancelada', U.dueno, `select enviar_mensaje_dias($1,'hola')`, [cf.id])
   ok(await cuantas(U.dueno) === 0, 'días: si se cancela, el oficio ya no ve la foto')
@@ -1418,7 +1426,7 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await db.exec(leer('../revertir/045_revertir.sql')); await db.exec(leer('../revertir/044_revertir.sql')); await db.exec(leer('../revertir/043_revertir.sql')); await db.exec(leer('../revertir/042_revertir.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
   await db.exec(leer('../revertir/041_revertir.sql'))
   ok((await db.query(`select to_regclass('public.solicitudes_dias') t, (select count(*)::int from respaldo_041.solicitudes_dias) n`)).rows[0].n > 0 && !/días aprobados/.test((await db.query(`select prosrc from pg_proc where proname='pendientes_para_eliminar'`)).rows[0].prosrc), 'días: se puede deshacer sin perder las solicitudes')
-  await db.exec(leer('../migraciones/041_pedir_dias.sql')); for (const m of ['042_dias_sueltos', '043_fotos_solicitud', '043_fotos_solicitud', '044_chat_dias', '044_chat_dias', '045_telefono_opcional', '045_telefono_opcional']) await db.exec(leer(`../migraciones/${m}.sql`))
+  await db.exec(leer('../migraciones/041_pedir_dias.sql')); for (const m of ['042_dias_sueltos', '043_fotos_solicitud', '043_fotos_solicitud', '044_chat_dias', '044_chat_dias', '045_permiso_telefono', '045_permiso_telefono']) await db.exec(leer(`../migraciones/${m}.sql`))
   await como(U.dueno, `select aprobar_dias($1)`, [await pedir(U.cli, 30, 31)])
   ok((await db.query(`select count(*)::int n from agenda_oficios where solicitud_id is not null`)).rows[0].n >= 1, 'días: se puede volver a poner')
 }

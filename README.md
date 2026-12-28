@@ -116,7 +116,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `042_dias_sueltos.sql`: los días pedidos se guardan uno por uno (seguidos o salteados). Volver a desplegar: `supabase functions deploy avisar`.
   - `043_fotos_solicitud.sql`: fotos privadas al pedir días. Volver a desplegar: `supabase functions deploy eliminar-cuenta`.
   - `044_chat_dias.sql`: chat en la solicitud de días y notas de voz en los chats con maestros. Volver a desplegar: `supabase functions deploy avisar` y `eliminar-cuenta`.
-  - `045_telefono_opcional.sql`: el teléfono del vecino es opcional y se guarda solo si autoriza que lo llamen.
+  - `045_permiso_telefono.sql`: el teléfono del vecino no se muestra; el negocio lo pide y el vecino lo autoriza. Queda registrado.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

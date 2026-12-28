@@ -1,10 +1,10 @@
 /** El oficio ve lo que piden los vecinos cerca, da precio o pide ir a ver, y sigue lo pactado (migración 040). */
 import { useState } from 'react'
-import { Camera, Hammer, MapPin, Phone } from 'lucide-react'
+import { Camera, Hammer, MapPin } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { PARA_CUANDO, cuandoVisita, nombreOficio, soloTel, useAbrirChat } from '../lib/trabajos.js'
+import { PARA_CUANDO, cuandoVisita, nombreOficio, useAbrirChat } from '../lib/trabajos.js'
 import { direccionTexto, haceCuanto, hoyLocal, usd } from '../lib/formato.js'
 import MePiden, { sinLeer } from './MePiden.jsx'
 import { esAlquiler } from '../lib/negocio.js'
@@ -22,12 +22,12 @@ export default function Trabajos({ comercio }) {
   const d = useConsulta(async () => {
     const [subs, trabajos] = await Promise.all([
       q(supabase.from('comercio_subcategorias').select('subcategorias(slug)').eq('comercio_id', comercio.id)),
-      q(supabase.from('trabajos').select('*, colonias(corto), trabajos_contacto(*), propuestas(*), mensajes_trabajo(id, comercio_id, rol, leido_at)').neq('cliente_id', uid).order('created_at', { ascending: false }).limit(100)),
+      q(supabase.from('trabajos').select('*, colonias(corto), trabajos_contacto(nombre, pasaje, casa, referencia), propuestas(*), mensajes_trabajo(id, comercio_id, rol, leido_at)').neq('cliente_id', uid).order('created_at', { ascending: false }).limit(100)),
     ])
     const hago = subs.map((s) => s.subcategorias?.slug)
     return trabajos.map((t) => ({ ...t, mia: t.propuestas.find((p) => p.comercio_id === comercio.id) ?? null, nuevos: t.mensajes_trabajo.filter((m) => m.comercio_id === comercio.id && m.rol === 'cliente' && !m.leido_at).length, contacto: [t.trabajos_contacto].flat()[0] ?? null, hago: t.oficio === 'otro' || hago.includes(t.oficio) || hago.includes('manitas') }))
   }, [comercio.id, uid], { tablas: [{ tabla: 'trabajos' }, { tabla: 'propuestas', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_trabajo', filtro: `comercio_id=eq.${comercio.id}` }] })
-  const dias = useConsulta(async () => (await q(supabase.from('solicitudes_dias').select('*, colonias(corto), solicitudes_dias_contacto(*), mensajes_dias(id, rol, leido_at)').eq('comercio_id', comercio.id).neq('estado', 'cancelada').order('desde').limit(200)))
+  const dias = useConsulta(async () => (await q(supabase.from('solicitudes_dias').select('*, colonias(corto), solicitudes_dias_contacto(nombre, pasaje, casa, referencia), mensajes_dias(id, rol, leido_at)').eq('comercio_id', comercio.id).neq('estado', 'cancelada').order('desde').limit(200)))
     .filter((s) => s.estado !== 'aprobada' || s.hasta >= hoySV()), [comercio.id], { tablas: [{ tabla: 'solicitudes_dias', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_dias' }] })
   const piden = dias.data ?? []
   const porAprobar = piden.filter((s) => s.estado === 'pendiente' || sinLeer(s)).length
@@ -48,8 +48,8 @@ export default function Trabajos({ comercio }) {
       {vista === 'piden' && <ErrorCaja error={dias.error} onReintentar={dias.recargar} />}
       {vista === 'piden' ? (dias.cargando && !dias.data ? <Cargando /> : <MePiden comercio={comercio} solicitudes={piden} onCambio={dias.recargar} onChat={setChatDias} />) : d.cargando && !d.data ? <Cargando /> : !lista.length && <Vacio icono={Hammer} titulo={vista === 'cerca' ? 'No hay trabajos nuevos cerca' : 'Todavía no tenés trabajos'} texto={vista === 'cerca' ? 'Te avisamos cuando un vecino pida algo que vos hacés.' : 'Aquí quedan tus propuestas y lo que te acepten.'} />}
       {lista.map((t) => <Tarjeta key={t.id} t={t} onProponer={(tipo) => setProponer({ t, tipo, p: t.mia })} onRetirar={() => retirar(t.mia)} onChat={() => setChat(t)} />)}
-      {chat && <ChatTrabajo trabajo={chat} comercioId={comercio.id} rol="comercio" telefono={chat.contacto?.telefono} titulo={chat.contacto?.nombre ?? 'Chat con el vecino'} onCerrar={() => { setChat(null); d.recargar() }} />}
-      {chatDias && <ChatTrabajo trabajo={chatDias} rol="comercio" telefono={[chatDias.solicitudes_dias_contacto].flat()[0]?.telefono} titulo={chatDias.alias} onCerrar={() => { setChatDias(null); dias.recargar() }} />}
+      {chat && <ChatTrabajo trabajo={chat} comercioId={comercio.id} rol="comercio" titulo={chat.contacto?.nombre ?? 'Chat con el vecino'} onCerrar={() => { setChat(null); d.recargar() }} />}
+      {chatDias && <ChatTrabajo trabajo={chatDias} rol="comercio" titulo={chatDias.alias} onCerrar={() => { setChatDias(null); dias.recargar() }} />}
       {proponer && <Proponer comercio={comercio} {...proponer} onCerrar={() => setProponer(null)} onListo={() => { setProponer(null); setVista('mios'); d.recargar() }} />}
     </section>
   )
@@ -71,8 +71,7 @@ function Tarjeta({ t, onProponer, onRetirar, onChat }) {
         <div className="mt-3 rounded-xl bg-stone-50 p-3 text-[15px] ring-1 ring-stone-200">
           <p className="font-bold text-stone-900">{p.estado === 'aceptada' ? `${t.estado === 'terminado' ? 'Terminado' : 'Trato hecho'}: ${usd(p.total)}` : p.tipo === 'precio' ? `Mandaste ${usd(p.total)}. Falta que responda` : p.visita_ok ? `Te esperan el ${cuandoVisita(p.visita_at)}` : `Propusiste ir el ${cuandoVisita(p.visita_at)}. Falta que responda`}</p>
           {p.adelanto > 0 && p.estado === 'aceptada' && <p className="text-stone-600">Adelanto acordado: {usd(p.adelanto)}</p>}
-          {c && <><p className="mt-2 text-stone-800"><b>{c.nombre}</b> · {direccionTexto(c)}{c.referencia ? ` · ${c.referencia}` : ''}</p>
-            {c.telefono && <a href={`tel:${soloTel(c.telefono)}`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar {c.telefono}</a>}</>}
+          {c && <><p className="mt-2 text-stone-800"><b>{c.nombre}</b> · {direccionTexto(c)}{c.referencia ? ` · ${c.referencia}` : ''}</p></>}
         </div>
       )}
       {(t.estado === 'abierto' || p?.estado === 'aceptada') && <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" sinLeer={t.nuevos} onClick={onChat} />}

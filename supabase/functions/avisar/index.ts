@@ -272,6 +272,20 @@ Deno.serve(async (req) => {
       if (m.rol === 'comercio') return json({ enviados: await mandar([m.trabajos.cliente_id], { titulo: `💬 ${eq.nombre ?? 'Mensaje'}`, cuerpo: m.texto ?? VOZ, url: `/?ver=servicios&${hablar}`, etiqueta }) })
       return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: '💬 Mensaje del vecino', cuerpo: m.texto ?? VOZ, url: `/mostrador?ver=trabajos&${hablar}`, etiqueta }, eq) })
     }
+    // Piden ver el teléfono del vecino, o él lo autorizó (045)
+    if (cuerpo.tipo === 'telefono') {
+      const { data: t } = await db.from('permisos_telefono').select('*').eq('id', cuerpo.id).single()
+      if (!t) return json({ enviados: 0 })
+      const eq = await equipoDe(t.comercio_id)
+      const esCliente = t.cliente_id === uid
+      if (!esCliente && !eq.ids.includes(uid)) return json({ error: 'No es tuyo' }, 403)
+      if (!(await primeraVez(`tel:${t.id}:${t.estado}`))) return json({ enviados: 0 })
+      const chat = t.tipo === 'dias' ? `hablardias=${t.ref_id}` : `hablar=${t.ref_id}_${t.comercio_id}`
+      const etiqueta = `telefono-${t.id}`
+      if (!esCliente && t.estado === 'pedido') return json({ enviados: await mandar([t.cliente_id], { titulo: '📞 Piden permiso para llamarte', cuerpo: CORTO, detalle: eq.nombre, url: `/?ver=servicios&${chat}`, etiqueta }) })
+      if (esCliente && t.estado === 'autorizado' && t.pedido_por) return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: '📞 Ya podés llamarle', cuerpo: CORTO, url: `/mostrador?ver=trabajos&${chat}`, etiqueta }, eq) })
+      return json({ enviados: 0 })
+    }
     if (cuerpo.tipo === 'mensaje_dias') {
       const { data: m } = await db.from('mensajes_dias').select('*, solicitudes_dias(cliente_id, comercio_id, alias)').eq('id', cuerpo.id).single()
       if (!m || m.autor_id !== uid || Date.now() - new Date(m.created_at).getTime() > 5 * 60e3 || !(await primeraVez(`md:${m.id}`))) return json({ enviados: 0 })
