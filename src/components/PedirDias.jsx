@@ -17,34 +17,52 @@ import { FormUbicacion } from '../vecino/Ubicacion.jsx'
 const DIAS = 60
 
 /**
- * Tocar un día lo marca o lo desmarca. Deslizar de lado marca (o desmarca) solo los días por donde
- * pasa el dedo: lo decide el primer día tocado. Deslizar hacia arriba o abajo mueve la pantalla.
+ * Tocar un día lo marca o lo desmarca. Deslizar de lado marca (o desmarca, según el primer día) los
+ * días de ESA fila por donde pasa el dedo, nunca los de otra. Hacia arriba o abajo solo mueve la pantalla.
  */
 export function CalendarioDias({ dias, pedidos, valor, onChange }) {
   const gesto = useRef(null)
-  const recien = useRef(false) // tras deslizar, el "clic" que manda el teléfono no cuenta
+  const recien = useRef(false) // ya se marcó con el dedo: el "clic" que llega después no cuenta (teclado y lector de pantalla sí)
   const libres = new Set(dias.filter((d) => d.estado === 'libre').map((d) => d.fecha))
   const diaEn = (x, y) => document.elementFromPoint(x, y)?.closest('[data-dia]')?.dataset.dia
   const poner = (f, marcar) => { if (libres.has(f)) onChange((v) => { if (v.has(f) === marcar) return v; const n = new Set(v); if (marcar) n.add(f); else n.delete(f); return n }) }
-  const bajar = (e) => { const f = e.target.closest('[data-dia]')?.dataset.dia; recien.current = false; gesto.current = f ? { f, marcar: libres.has(f) ? !valor.has(f) : null, x: e.clientX, y: e.clientY, desliza: false } : null }
+  const bajar = (e) => {
+    const c = e.target.closest('[data-dia]'); recien.current = false
+    if (!c) { gesto.current = null; return }
+    const f = c.dataset.dia, r = c.getBoundingClientRect()
+    gesto.current = { f, marcar: libres.has(f) ? !valor.has(f) : null, x0: e.clientX, y0: e.clientY, x: e.clientX, fila: r.top + r.height / 2, desliza: false }
+  }
   const mover = (e) => {
     const g = gesto.current
     if (!g || (e.pointerType === 'mouse' && !e.buttons)) return
-    const pasos = Math.max(1, Math.ceil(Math.hypot(e.clientX - g.x, e.clientY - g.y) / 8))
+    if (!g.desliza) {
+      const dx = Math.abs(e.clientX - g.x0), dy = Math.abs(e.clientY - g.y0)
+      if (Math.max(dx, dy) < 12) return
+      if (dy >= dx) { gesto.current = null; return } // va para arriba o abajo: no marca nada
+      g.desliza = true; recien.current = true
+      if (g.marcar !== null) poner(g.f, g.marcar)
+    }
+    // Siempre sobre la fila donde empezó, aunque el dedo suba o baje
+    const pasos = Math.max(1, Math.ceil(Math.abs(e.clientX - g.x) / 8))
     for (let i = 1; i <= pasos; i++) {
-      const f = diaEn(g.x + ((e.clientX - g.x) * i) / pasos, g.y + ((e.clientY - g.y) * i) / pasos)
-      if (!f || (!g.desliza && f === g.f)) continue
-      if (!g.desliza) { g.desliza = true; recien.current = true; if (g.marcar !== null) poner(g.f, g.marcar) }
+      const f = diaEn(g.x + ((e.clientX - g.x) * i) / pasos, g.fila)
+      if (!f) continue
       if (g.marcar === null && libres.has(f)) g.marcar = !valor.has(f)
       if (g.marcar !== null) poner(f, g.marcar)
     }
-    g.x = e.clientX; g.y = e.clientY
+    g.x = e.clientX
+  }
+  // Al levantar el dedo sin deslizar se marca ese día (tras deslizar, el teléfono puede no mandar el clic)
+  const levantar = (e) => {
+    const g = gesto.current
+    if (g && !g.desliza && e.button === 0 && diaEn(e.clientX, e.clientY) === g.f) { recien.current = true; if (g.marcar !== null) poner(g.f, g.marcar) }
+    soltar()
   }
   const soltar = () => { gesto.current = null; if (recien.current) setTimeout(() => { recien.current = false }, 350) }
   return (
     <div>
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-stone-500">{DIAS_CORTOS.map((d) => <span key={d}>{d}</span>)}</div>
-      <div className="mt-1 grid touch-pan-y select-none grid-cols-7 gap-1" onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}>
+      <div className="mt-1 grid touch-pan-y select-none grid-cols-7 gap-1" onPointerDown={bajar} onPointerMove={mover} onPointerUp={levantar} onPointerCancel={soltar}>
         {Array.from({ length: diaSemana(dias[0].fecha) }, (_, i) => <span key={`v${i}`} />)}
         {dias.map((d, i) => {
           const n = Number(d.fecha.slice(8)), dentro = d.estado === 'libre' && valor.has(d.fecha)
@@ -52,9 +70,9 @@ export function CalendarioDias({ dias, pedidos, valor, onChange }) {
             <button key={d.fecha} type="button" data-dia={d.fecha} aria-disabled={d.estado !== 'libre'} aria-pressed={dentro} onClick={() => { if (!recien.current) poner(d.fecha, !valor.has(d.fecha)) }}
               aria-label={`${textoDias([d.fecha])}, ${d.estado === 'libre' ? (pedidos.has(d.fecha) ? 'libre, ya lo pidió alguien' : 'libre') : d.estado === 'ocupado' ? 'ocupado' : 'no trabaja'}`}
               className={cx('relative flex aspect-square flex-col items-center justify-center rounded-lg text-base font-bold leading-none',
-                dentro ? 'bg-vecinal-700 text-white' : d.estado === 'libre' ? 'bg-vecinal-100 text-vecinal-900' : d.estado === 'ocupado' ? 'bg-red-50 text-red-700 line-through' : 'bg-stone-100 text-stone-400')}>
+                dentro ? 'dia-marcado bg-vecinal-700 text-white' : d.estado === 'libre' ? 'bg-vecinal-100 text-vecinal-900' : d.estado === 'ocupado' ? 'bg-red-50 text-red-700 line-through' : 'bg-stone-100 text-stone-400')}>
               {(n === 1 || i === 0) && <span className="mb-0.5 text-[10px] font-semibold">{MESES[Number(d.fecha.slice(5, 7)) - 1].slice(0, 3)}</span>}{n}
-              {pedidos.has(d.fecha) && d.estado === 'libre' && <span className={cx('absolute bottom-1 h-1.5 w-1.5 rounded-full', dentro ? 'bg-white' : 'bg-comal-500')} />}
+              {pedidos.has(d.fecha) && d.estado === 'libre' && <span className={cx('absolute bottom-1 h-1.5 w-1.5 rounded-full', dentro ? 'bg-current' : 'bg-comal-500')} />}
             </button>
           )
         })}
@@ -73,7 +91,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const [marcados, setMarcados] = useState(() => new Set(solicitud?.prop_dias ?? solicitud?.dias ?? []))
   const [texto, setTexto] = useState(descripcion)
   const [tel, setTel] = useState(perfil?.telefono ?? '')
-  const [paso, setPaso] = useState('dias') // dias → direccion
+  const [paso, setPaso] = useState('dias') // dias → datos → direccion (solo al pedir por primera vez)
   const [enviando, setEnviando] = useState(false)
   const d = useConsulta(async () => {
     const [marcas, pedidos] = await Promise.all([supabase.rpc('agenda_publica', { p_comercios: [comercio.id], p_dias: DIAS }), supabase.rpc('dias_pedidos', { p_comercio: comercio.id })])
@@ -86,7 +104,12 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const dias = diasDeAgenda(comercio, (d.data?.marcas ?? []).filter((m) => !(m.estado === 'ocupado' && suyo(m.fecha))), DIAS)
   const nuevo = !s
   const elegidos = dias.filter((x) => x.estado === 'libre' && marcados.has(x.fecha)).map((x) => x.fecha)
-  const listo = elegidos.length > 0 && elegidos.length <= 30 && (!nuevo || (texto.trim().length >= 5 && soloTel(tel).length >= 8))
+  const falta = texto.trim().length < 5 ? 'Escribí qué necesitás' : soloTel(tel).length < 8 ? 'Escribí tu teléfono' : null
+  const seguir = () => {
+    if (!elegidos.length) return avisar('Tocá al menos un día', 'error')
+    if (elegidos.length > 30) return avisar('Se pueden pedir hasta 30 días', 'error')
+    return nuevo ? setPaso('datos') : enviar()
+  }
   const enviar = async (u = ubicacion) => {
     if (nuevo) {
       if (!(await pedirAutorizacion())) return
@@ -98,23 +121,29 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
       else await rpc(rol === 'negocio' ? 'proponer_dias' : 'cambiar_dias', { p_id: s.id, p_dias: elegidos })
       avisar(rol === 'negocio' ? 'Listo. Te avisamos si acepta' : 'Pedido. Te avisamos cuando te responda')
       onListo?.(); onCerrar()
-    } catch (e) { avisar(e.message, 'error'); setPaso('dias'); d.recargar() } finally { setEnviando(false) }
+    } catch (e) { avisar(e.message, 'error'); setPaso(nuevo && !/ocupado|pasó|trabaja|próximos/.test(e.message) ? 'datos' : 'dias'); d.recargar() } finally { setEnviando(false) }
   }
-  if (paso === 'direccion') return <Hoja abierta encima onCerrar={() => setPaso('dias')} titulo="¿Dónde es el trabajo?"><FormUbicacion inicial={ubicacion ?? { colonia_id: zona?.colonia_id }} textoBoton="Pedir los días" onGuardar={(u) => { const x = { ...ubicacion, ...u }; setUbicacion(x); enviar(x) }} /></Hoja>
+  if (paso === 'direccion') return <Hoja abierta encima onCerrar={() => setPaso('datos')} titulo="¿Dónde es el trabajo?"><FormUbicacion inicial={ubicacion ?? { colonia_id: zona?.colonia_id }} textoBoton="Pedir los días" onGuardar={(u) => { const x = { ...ubicacion, ...u }; setUbicacion(x); enviar(x) }} /></Hoja>
+  if (paso === 'datos') return (
+    <Hoja abierta encima onCerrar={onCerrar} titulo="Contale qué necesitás" pie={<Boton tamano="lg" className="w-full" cargando={enviando} onClick={() => (falta ? avisar(falta, 'error') : enviar())}>Pedir {elegidos.length === 1 ? 'este día' : 'estos días'}</Boton>}>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200"><p className="text-[15px] font-bold text-stone-800 first-letter:uppercase">{textoDias(elegidos)}</p>
+          <button type="button" onClick={() => setPaso('dias')} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Cambiar</button></div>
+        <Campo etiqueta="¿Qué necesitás?"><textarea rows={3} maxLength={500} className={inputClase} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. repellar una pared" /></Campo>
+        <Campo etiqueta="Tu teléfono"><input className={inputClase} inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="7000-0000" /></Campo>
+        <p className="text-sm text-stone-600">Todavía no es seguro: {comercio.nombre.split(' —')[0]} tiene que aprobarlo. Tu teléfono y tu dirección los ve cuando te aprueba.</p>
+      </div>
+    </Hoja>
+  )
   return (
     <Hoja abierta encima onCerrar={onCerrar} titulo={rol === 'negocio' ? `Otros días para ${s.alias}` : nuevo ? 'Elegí los días' : 'Elegí otros días'}
       pie={<div className="space-y-2"><p className="text-center text-[15px] font-bold text-stone-800">{elegidos.length ? `${elegidos.length} ${elegidos.length === 1 ? 'día' : 'días'}: ${textoDias(elegidos)}` : 'Tocá cada día que querés'}</p>
-        <Boton tamano="lg" className="w-full" disabled={!listo} cargando={enviando} onClick={() => enviar()}>{`${rol === 'negocio' ? 'Proponer' : 'Pedir'} ${elegidos.length === 1 ? 'este día' : 'estos días'}`}</Boton></div>}>
+        <Boton tamano="lg" className="w-full" cargando={enviando} onClick={seguir}>{nuevo ? 'Seguir' : `${rol === 'negocio' ? 'Proponer' : 'Pedir'} ${elegidos.length === 1 ? 'este día' : 'estos días'}`}</Boton></div>}>
       <div className="space-y-4">
-        <div className="flex min-h-[44px] items-center justify-between gap-3"><p className="text-[15px] text-stone-600">Tocá cada día, o deslizá el dedo de lado para marcar varios.</p>
+        <div className="flex min-h-[44px] items-center justify-between gap-3"><p className="text-[15px] text-stone-600">Tocá cada día, o deslizá el dedo de lado para marcar varios de una semana.</p>
           {elegidos.length > 1 && <button type="button" onClick={() => setMarcados(new Set())} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Quitar todos</button>}</div>
         <ErrorCaja error={d.error} onReintentar={d.recargar} />
         {d.cargando && !d.data ? <Cargando /> : <CalendarioDias dias={dias} pedidos={d.data?.pedidos ?? new Set()} valor={marcados} onChange={setMarcados} />}
-        {nuevo && <>
-          <Campo etiqueta="¿Qué necesitás?"><textarea rows={2} maxLength={500} className={inputClase} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. repellar una pared" /></Campo>
-          <Campo etiqueta="Tu teléfono"><input className={inputClase} inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="7000-0000" /></Campo>
-          <p className="text-sm text-stone-600">Todavía no es seguro: {comercio.nombre.split(' —')[0]} tiene que aprobarlo. Tu teléfono y tu dirección los ve cuando te aprueba.</p>
-        </>}
       </div>
     </Hoja>
   )

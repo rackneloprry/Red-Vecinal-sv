@@ -192,7 +192,7 @@ export function Aviso() {
   if (!toast) return null
   const error = toast.tipo === 'error'
   return (
-    <div key={toast.id} className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[70] flex justify-center px-4" role="status">
+    <div key={toast.id} className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[97] flex justify-center px-4" role="status">
       <div className={cx('flex max-w-md animate-fade-in items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg', error ? 'bg-red-600' : 'bg-stone-900')}>
         {error ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-vecinal-300" />}
         {toast.mensaje}
