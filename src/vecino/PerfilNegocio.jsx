@@ -219,10 +219,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
   const textoPedir = inmueble ? 'Ver lo que alquila' : flujo === 'agenda_citas' ? 'Hacer cita' : 'Ver productos y pedir'
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={comercio.nombre}
-      pie={oficio ? <div className="flex gap-2">
-        {!esMio && <Boton tamano="lg" className="flex-1" onClick={() => setContactar(true)}><MessageCircle className="h-5 w-5" /> Contactar</Boton>}
-        {productos.length > 0 && <Boton tamano="lg" variante="contorno" className="flex-1" onClick={() => setVerServicios(true)}><Tag className="h-5 w-5 shrink-0" /> <span className="text-base leading-tight">Ver servicios y precios</span></Boton>}
-      </div> : onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
+      pie={oficio ? (productos.length > 0 ? <Boton tamano="lg" variante="contorno" className="w-full" onClick={() => setVerServicios(true)}><Tag className="h-5 w-5" /> Ver servicios y precios</Boton> : null) : onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
       <div className="space-y-5">
         {comercio.logo_url
           ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} lupa className="block aspect-[16/10] w-full rounded-2xl ring-1 ring-stone-200" />
@@ -235,6 +232,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
           <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
           {resenasActivas && (comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
         </div>
+        {oficio && !esMio && <Boton variante="contorno" className="min-h-[48px] w-full text-base" onClick={() => setContactar(true)}><MessageCircle className="h-5 w-5" /> Contactar</Boton>}
         <Horario comercio={comercio} />
         {comercio.lo_especial && (
           <div className="flex gap-3 rounded-2xl bg-maiz-50 p-3.5 text-amber-950 ring-1 ring-maiz-200">
