@@ -48,8 +48,8 @@ export default function Trabajos({ comercio }) {
       {vista === 'piden' && <ErrorCaja error={dias.error} onReintentar={dias.recargar} />}
       {vista === 'piden' ? (dias.cargando && !dias.data ? <Cargando /> : <MePiden comercio={comercio} solicitudes={piden} onCambio={dias.recargar} onChat={setChatDias} />) : d.cargando && !d.data ? <Cargando /> : !lista.length && <Vacio icono={Hammer} titulo={vista === 'cerca' ? 'No hay trabajos nuevos cerca' : 'Todavía no tenés trabajos'} texto={vista === 'cerca' ? 'Te avisamos cuando un vecino pida algo que vos hacés.' : 'Aquí quedan tus propuestas y lo que te acepten.'} />}
       {lista.map((t) => <Tarjeta key={t.id} t={t} onProponer={(tipo) => setProponer({ t, tipo, p: t.mia })} onRetirar={() => retirar(t.mia)} onChat={() => setChat(t)} />)}
-      {chat && <ChatTrabajo trabajo={chat} comercioId={comercio.id} rol="comercio" titulo={chat.contacto?.nombre ?? 'Chat con el vecino'} onCerrar={() => { setChat(null); d.recargar() }} />}
-      {chatDias && <ChatTrabajo trabajo={chatDias} rol="comercio" titulo={chatDias.alias} onCerrar={() => { setChatDias(null); dias.recargar() }} />}
+      {chat && <ChatTrabajo trabajo={chat} comercioId={comercio.id} rol="comercio" telefono={chat.contacto?.telefono} titulo={chat.contacto?.nombre ?? 'Chat con el vecino'} onCerrar={() => { setChat(null); d.recargar() }} />}
+      {chatDias && <ChatTrabajo trabajo={chatDias} rol="comercio" telefono={[chatDias.solicitudes_dias_contacto].flat()[0]?.telefono} titulo={chatDias.alias} onCerrar={() => { setChatDias(null); dias.recargar() }} />}
       {proponer && <Proponer comercio={comercio} {...proponer} onCerrar={() => setProponer(null)} onListo={() => { setProponer(null); setVista('mios'); d.recargar() }} />}
     </section>
   )
@@ -75,7 +75,7 @@ function Tarjeta({ t, onProponer, onRetirar, onChat }) {
             <a href={`tel:${soloTel(c.telefono)}`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar {c.telefono}</a></>}
         </div>
       )}
-      {(t.estado === 'abierto' || p?.estado === 'aceptada') && <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" texto="Escribirle al vecino" sinLeer={t.nuevos} onClick={onChat} />}
+      {(t.estado === 'abierto' || p?.estado === 'aceptada') && <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" sinLeer={t.nuevos} onClick={onChat} />}
       {t.estado === 'abierto' && (
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Boton onClick={() => onProponer('precio')}>{mandada && p.tipo === 'precio' ? 'Cambiar precio' : 'Dar precio'}</Boton>

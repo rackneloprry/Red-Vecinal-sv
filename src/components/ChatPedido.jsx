@@ -69,7 +69,7 @@ export function BotonChat({ pedido, sinLeer = 0, onAbrir, className, compacto })
   )
 }
 
-function NotaDeVoz({ m, mio }) {
+export function NotaDeVoz({ m, mio }) {
   const [url, setUrl] = useState(null)
   const [sonando, setSonando] = useState(false)
   const [fallo, setFallo] = useState(false)
@@ -113,7 +113,7 @@ function tipoAudio() {
   return ''
 }
 
-function useGrabadora({ onListo, onError }) {
+export function useGrabadora({ onListo, onError }) {
   const [grabando, setGrabando] = useState(false)
   const [seg, setSeg] = useState(0)
   const rec = useRef(null)

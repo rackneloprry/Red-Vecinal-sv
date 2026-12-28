@@ -46,6 +46,11 @@ Deno.serve(async (req) => {
       if (!fot?.length) break
       await db.storage.from('solicitudes').remove(fot.map((x) => `${uid}/dias/${x.name}`))
     }
+    // Notas de voz que mandó en los chats
+    for (const tabla of ['mensajes_pedido', 'mensajes_trabajo', 'mensajes_dias']) {
+      const { data: voz } = await db.from(tabla).select('audio_path').eq('autor_id', uid).not('audio_path', 'is', null).limit(1000)
+      if (voz?.length) await db.storage.from('audios').remove(voz.map((x) => x.audio_path))
+    }
     const { error: e2 } = await db.auth.admin.deleteUser(uid)
     if (e2) return json({ error: 'No se pudo terminar de borrar la cuenta. Escribinos y lo hacemos.' }, 500)
     return json({ ok: true })

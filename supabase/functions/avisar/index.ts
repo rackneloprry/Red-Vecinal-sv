@@ -38,6 +38,7 @@ async function appServer() {
 // detalle: lo que se lee en la bandeja; en el teléfono el aviso va corto
 type Aviso = { titulo: string; cuerpo: string; url: string; etiqueta: string; detalle?: string }
 const CORTO = 'Tocá para verlo'
+const VOZ = '🎤 Nota de voz'
 
 // Con "negocio", el aviso es para quien atiende ese negocio: al tocarlo abre ese, no el último que usó.
 async function mandar(perfiles: (string | null | undefined)[], original: Aviso, negocio?: { id: string; nombre: string }) {
@@ -103,7 +104,7 @@ Deno.serve(async (req) => {
       if (!(await primeraVez(`m:${m.id}`))) return json({ enviados: 0 })
       const { data: p } = await db.from('pedidos').select('id, cliente_id, repartidor_id, comercio_id').eq('id', m.pedido_id).single()
       const eq = await equipoDe(p!.comercio_id)
-      const texto = m.texto ?? '🎤 Nota de voz'
+      const texto = m.texto ?? VOZ
       const base = { titulo: `💬 ${m.autor ?? 'Mensaje'}`, cuerpo: texto, etiqueta: `chat-${p!.id}` }
       let n = 0
       if (p!.cliente_id !== uid) n += await mandar([p!.cliente_id], { ...base, url: `/mis-pedidos?chat=${p!.id}` })
@@ -268,8 +269,8 @@ Deno.serve(async (req) => {
       const eq = await equipoDe(m.comercio_id)
       const hablar = `hablar=${m.trabajo_id}_${m.comercio_id}`
       const etiqueta = `chat-trabajo-${m.trabajo_id}-${m.comercio_id}`
-      if (m.rol === 'comercio') return json({ enviados: await mandar([m.trabajos.cliente_id], { titulo: `💬 ${eq.nombre ?? 'Mensaje'}`, cuerpo: m.texto, url: `/?ver=servicios&${hablar}`, etiqueta }) })
-      return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: '💬 Mensaje del vecino', cuerpo: m.texto, url: `/mostrador?ver=trabajos&${hablar}`, etiqueta }, eq) })
+      if (m.rol === 'comercio') return json({ enviados: await mandar([m.trabajos.cliente_id], { titulo: `💬 ${eq.nombre ?? 'Mensaje'}`, cuerpo: m.texto ?? VOZ, url: `/?ver=servicios&${hablar}`, etiqueta }) })
+      return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: '💬 Mensaje del vecino', cuerpo: m.texto ?? VOZ, url: `/mostrador?ver=trabajos&${hablar}`, etiqueta }, eq) })
     }
     if (cuerpo.tipo === 'mensaje_dias') {
       const { data: m } = await db.from('mensajes_dias').select('*, solicitudes_dias(cliente_id, comercio_id, alias)').eq('id', cuerpo.id).single()
@@ -278,8 +279,8 @@ Deno.serve(async (req) => {
       const eq = await equipoDe(s.comercio_id)
       const hablar = `hablardias=${m.solicitud_id}`
       const etiqueta = `chat-dias-${m.solicitud_id}`
-      if (m.rol === 'comercio') return json({ enviados: await mandar([s.cliente_id], { titulo: `💬 ${eq.nombre}`, cuerpo: m.texto, url: `/?ver=servicios&${hablar}`, etiqueta }) })
-      return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: `💬 ${s.alias}`, cuerpo: m.texto, url: `/mostrador?ver=trabajos&${hablar}`, etiqueta }, eq) })
+      if (m.rol === 'comercio') return json({ enviados: await mandar([s.cliente_id], { titulo: `💬 ${eq.nombre}`, cuerpo: m.texto ?? VOZ, url: `/?ver=servicios&${hablar}`, etiqueta }) })
+      return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: `💬 ${s.alias}`, cuerpo: m.texto ?? VOZ, url: `/mostrador?ver=trabajos&${hablar}`, etiqueta }, eq) })
     }
     // Días pedidos a un oficio (041)
     if (cuerpo.tipo === 'dias') {

@@ -1291,6 +1291,9 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   ok((await db.query(`select count(*)::int n from mensajes_trabajo where leido_at is not null`)).rows[0].n === 0, 'trabajo: un ajeno no marca leído')
   await como(U.cli, `select leer_chat_trabajo($1,$2)`, [t.id, alb])
   ok((await db.query(`select string_agg(rol, ',') r from mensajes_trabajo where leido_at is not null`)).rows[0].r === 'comercio', 'trabajo: cada quien marca leído lo que recibe')
+  const vt = `trabajo/${t.id}/${alb}/${U.cli}-1.webm`
+  await como(U.cli, `insert into storage.objects(bucket_id,name) values ('audios',$1)`, [vt]); await como(U.cli, `select enviar_mensaje_trabajo($1,$2,null,$3,8)`, [t.id, alb, vt])
+  ok((await como(U.dueno, `select count(*)::int n from storage.objects where name=$1`, [vt])).rows[0].n === 1 && (await como(U.rep, `select count(*)::int n from storage.objects where name=$1`, [vt])).rows[0].n === 0, 'trabajo: la nota de voz la oyen solo el vecino y ese oficio')
   await falla('chat de otro oficio', U.rep, `select enviar_mensaje_trabajo($1,$2,'hola')`, [t.id, fon])
   await falla('chat con negocio ajeno', U.rep, `select enviar_mensaje_trabajo($1,$2,'hola')`, [t.id, alb])
   for (let i = 0; i < 3; i++) await msj(U.dueno, t.id, alb, `hola ${i}`)
@@ -1389,6 +1392,14 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   ok(l0 === null && await leidos() === 'comercio', 'días: cada quien marca leído solo lo que recibe')
   for (let i = 0; i < 4; i++) await dice(U.rep, `hola ${i}`)
   await falla('insistir sin respuesta', U.rep, `select enviar_mensaje_dias($1,'hola')`, [cf.id])
+  // Notas de voz
+  const voz = `dias/${cf.id}/${U.dueno}-1.webm`, oye = async (u, n) => (await como(u, `select count(*)::int n from storage.objects where bucket_id='audios' and name=$1`, [n])).rows[0].n
+  await como(U.dueno, `insert into storage.objects(bucket_id,name) values ('audios',$1)`, [voz])
+  await falla('audio en chat ajeno', U.cli, `insert into storage.objects(bucket_id,name) values ('audios',$1)`, [`dias/${cf.id}/${U.cli}-1.webm`])
+  await falla('audio a nombre de otro', U.rep, `insert into storage.objects(bucket_id,name) values ('audios',$1)`, [`dias/${cf.id}/${U.dueno}-2.webm`])
+  await falla('mandar el audio de otro', U.rep, `select enviar_mensaje_dias($1, null, $2, 5)`, [cf.id, voz])
+  await como(U.dueno, `select enviar_mensaje_dias($1, null, $2, 500)`, [cf.id, voz])
+  ok(await oye(U.rep, voz) === 1 && await oye(U.cli, voz) === 0 && (await db.query(`select duracion_s d from mensajes_dias where audio_path=$1`, [voz])).rows[0].d === 60, 'días: la nota de voz la oyen solo los dos')
   await falla('escribir directo en el chat', U.dueno, `insert into mensajes_dias(solicitud_id, autor_id, rol, texto) values ($1,$2,'cliente','x')`, [cf.id, U.dueno])
   await como(U.rep, `select cancelar_dias($1)`, [cf.id])
   await falla('chat de una solicitud cancelada', U.dueno, `select enviar_mensaje_dias($1,'hola')`, [cf.id])

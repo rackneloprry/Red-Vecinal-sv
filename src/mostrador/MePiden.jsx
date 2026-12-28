@@ -49,7 +49,7 @@ export default function MePiden({ comercio, solicitudes, onCambio, onChat }) {
             {c && s.estado !== 'pendiente' && s.aprobada_at && <>
               <p className="mt-2 text-[15px] text-stone-800"><b>{c.nombre}</b> · {direccionTexto(c)}{c.referencia ? ` · ${c.referencia}` : ''}</p>
               <a href={`tel:${soloTel(c.telefono)}`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar {c.telefono}</a></>}
-            <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" texto={`Escribirle a ${s.alias}`} sinLeer={sinLeer(s)} onClick={() => onChat(s)} />
+            <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" sinLeer={sinLeer(s)} onClick={() => onChat(s)} />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {s.estado === 'pendiente' && !paso && <Boton disabled={ocupado} onClick={() => confirmar(s)}>Aprobar</Boton>}
               <Boton variante="contorno" onClick={() => setOtros(s)}>{s.estado === 'aprobada' ? 'Mover días' : 'Proponer otros'}</Boton>

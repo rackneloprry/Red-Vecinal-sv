@@ -17,7 +17,7 @@ export default function MisDias() {
   const [otros, setOtros] = useState(null)
   const [cancelar, setCancelar] = useState(null)
   const d = useConsulta(async () => {
-    const f = await q(supabase.from('solicitudes_dias').select('*, comercios(id, nombre, dias_laborales), mensajes_dias(id, rol, leido_at)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(20))
+    const f = await q(supabase.from('solicitudes_dias').select('*, comercios(id, nombre, dias_laborales, telefono, telefono_contacto), solicitudes_dias_contacto(telefono), mensajes_dias(id, rol, leido_at)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(20))
     const hace3 = Date.now() - 3 * 864e5
     return f.filter((s) => (s.estado === 'cancelada' ? s.cancelada_por === 'negocio' && new Date(s.updated_at) > hace3 : s.estado !== 'aprobada' || s.hasta >= hoySV()))
   }, [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'solicitudes_dias', filtro: `cliente_id=eq.${uid}` }, { tabla: 'mensajes_dias' }] : [] })
@@ -54,7 +54,7 @@ export default function MisDias() {
           </article>
         )
       })}
-      {chat && <ChatTrabajo trabajo={chat} rol="cliente" titulo={chat.comercios?.nombre?.split(' —')[0] ?? 'Chat'} onCerrar={() => { setChat(null); d.recargar() }} />}
+      {chat && <ChatTrabajo trabajo={chat} rol="cliente" telefono={chat.comercios?.telefono_contacto || chat.comercios?.telefono} miTelefono={[chat.solicitudes_dias_contacto].flat()[0]?.telefono} titulo={chat.comercios?.nombre?.split(' —')[0] ?? 'Chat'} onCerrar={() => { setChat(null); d.recargar() }} />}
       {otros && <PedirDias comercio={otros.comercios} solicitud={otros} onCerrar={() => setOtros(null)} onListo={d.recargar} />}
       <Confirmar abierta={Boolean(cancelar)} peligro titulo="¿Cancelar tu solicitud?" texto="Esos días quedan libres para otra persona." textoOk="Sí, cancelar" onCancelar={() => setCancelar(null)}
         onOk={() => { const s = cancelar; setCancelar(null); hacer(() => rpc('cancelar_dias', { p_id: s.id }), 'Solicitud cancelada') }} />

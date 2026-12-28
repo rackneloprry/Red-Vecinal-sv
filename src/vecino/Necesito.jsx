@@ -1,6 +1,6 @@
 /** El vecino publica lo que necesita y los oficios le dan precio o piden ir a ver (migración 040). */
 import { useState } from 'react'
-import { CalendarCheck, ChevronDown, Hammer, Phone, Star } from 'lucide-react'
+import { CalendarCheck, ChevronDown, Hammer, Star } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -17,7 +17,7 @@ export default function Necesito() {
   const { sesion } = useApp()
   const uid = sesion?.user?.id
   const [nuevo, setNuevo] = useState(false)
-  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
+  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono, telefono_contacto, es_demo, dias_laborales)), trabajos_contacto(telefono), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre, telefono, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
   const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
   useAbrirChat(Boolean(mios.data), (tid, cid) => {
@@ -32,10 +32,16 @@ export default function Necesito() {
       </button>
       <MisDias />
       {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} onChat={(comercioId, nombre) => setChat({ trabajo: t, comercioId, nombre })} />)}
-      {chat && <ChatTrabajo {...chat} rol="cliente" titulo={chat.nombre ?? 'Chat'} onCerrar={() => { setChat(null); mios.recargar() }} />}
+      {chat && <ChatTrabajo trabajo={chat.trabajo} comercioId={chat.comercioId} telefono={telDe(chat)} miTelefono={[chat.trabajo.trabajos_contacto].flat()[0]?.telefono} rol="cliente" titulo={chat.nombre ?? 'Chat'} onCerrar={() => { setChat(null); mios.recargar() }} />}
       {nuevo && <Publicar onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); mios.recargar() }} />}
     </div>
   )
+}
+
+// Teléfono del oficio con el que se está hablando
+function telDe({ trabajo: t, comercioId }) {
+  const c = (t.propuestas.find((p) => p.comercio_id === comercioId) ?? t.mensajes_trabajo.find((m) => m.comercio_id === comercioId))?.comercios
+  return c?.telefono_contacto || c?.telefono
 }
 
 function Publicar({ onCerrar, onListo }) {
@@ -101,7 +107,6 @@ function MiTrabajo({ t, onCambio, onChat }) {
       {!props.length && !preguntan.length && <p className="mt-2 text-[15px] text-stone-600">Todavía nadie responde. Te avisamos cuando lleguen propuestas.</p>}
       <ul className="mt-2 space-y-2">
         {props.map((p) => {
-          const tel = soloTel(p.comercios?.telefono_contacto ?? p.comercios?.telefono)
           return (
             <li key={p.id} className="rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
               <button type="button" onClick={() => abrirPerfil(p.comercio_id)} className="flex min-h-[32px] w-full items-center gap-1 text-left font-black text-stone-900 underline underline-offset-2">{p.comercios?.nombre} <InsigniaDemo visible={p.comercios?.es_demo} /><Star className="h-4 w-4 text-stone-400" /></button>
@@ -115,7 +120,6 @@ function MiTrabajo({ t, onCambio, onChat }) {
                 {t.estado === 'pactado' && <Boton onClick={() => setDias(p.comercios)}>Elegir los días</Boton>}
                 {t.estado === 'abierto' && p.tipo === 'visita' && !p.visita_ok && <Boton onClick={() => responder(p, 'visita', 'Listo: ya tiene tu dirección y tu teléfono')}>Que venga</Boton>}
                 <BotonEscribir sinLeer={nuevos(p.comercio_id)} onClick={() => onChat(p.comercio_id, p.comercios?.nombre)} />
-                {tel && <a href={`tel:${tel}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Phone className="h-4 w-4" /> Llamar</a>}
                 {t.estado === 'abierto' && <button type="button" onClick={() => responder(p, 'rechazar', 'Listo, ya no te aparece')} className="min-h-[44px] px-2 text-sm font-bold text-stone-600 underline">No, gracias</button>}
               </div>
             </li>
