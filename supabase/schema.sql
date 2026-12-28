@@ -7089,11 +7089,11 @@ language sql stable security definer set search_path = public as $$
     a.distrito_id = b.distrito_id or a.grupo = b.grupo or b.id = any (a.vecinas)
     or (a.lat is not null and b.lat is not null and 111.2 * sqrt(power(a.lat - b.lat, 2) + power((a.lng - b.lng) * 0.972, 2)) <= 8)))
 $$;
--- ¿Este negocio hace ese oficio? 'otro' lo ven todos los oficios por obra
+-- ¿Este negocio hace ese oficio? 'otro' lo ven los de la categoría Oficios (no alquileres ni viajes)
 create or replace function public.hace_oficio(p_comercio uuid, p_oficio text) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from comercio_subcategorias cs join subcategorias s on s.id = cs.subcategoria_id
-    where cs.comercio_id = p_comercio and s.flujo = 'cotizacion_servicio' and (p_oficio = 'otro' or s.slug = p_oficio or s.slug = 'manitas'))
+    where cs.comercio_id = p_comercio and s.flujo = 'cotizacion_servicio' and (s.slug in (p_oficio, 'manitas') or (p_oficio = 'otro' and s.categoria_id = (select id from categorias where slug = 'oficios'))))
 $$;
 create or replace function public.puede_ver_trabajo(p_trabajo uuid) returns boolean
 language sql stable security definer set search_path = public as $$
