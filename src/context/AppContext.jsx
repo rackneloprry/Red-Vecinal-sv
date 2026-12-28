@@ -141,7 +141,7 @@ export function AppProvider({ children }) {
   const cuentaReal = Boolean(sesion && !esAnonimo)
 
   const cerrarSesion = useCallback(async () => {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' })
     setPerfil(null)
     const { data } = await supabase.auth.signInAnonymously()
     setSesion(data?.session ?? null)
