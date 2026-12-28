@@ -2,7 +2,7 @@
  * Panel del ambulante: activar "En ruta", marcar parada actual y recibir
  * solicitudes de parada en vivo.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Radio, MapPin, Check, X, CheckCheck, Power } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
@@ -10,10 +10,12 @@ import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { haceCuanto, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { desbloquearAudio, sonarTimbre, hablar } from '../lib/alertas.js'
+import VoyPasando from './VoyPasando.jsx'
+import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
 import { Boton, Cargando, ErrorCaja, Vacio, Interruptor, cx } from '../components/ui.jsx'
 
 export default function AmbulanteApp() {
-  const { sesion, coloniaPorId, avisar } = useApp()
+  const { sesion, coloniaPorId, cargarColonias, avisar } = useApp()
   const uid = sesion.user.id
   const [sonido, setSonido] = useState(false)
   const sonidoRef = useRef(false)
@@ -21,6 +23,7 @@ export default function AmbulanteApp() {
   const rutas = useConsulta(() => q(supabase.from('rutas_ambulantes').select('*').eq('owner_id', uid).eq('estado_aprobacion', 'activo')), [uid],
     { tablas: [{ tabla: 'rutas_ambulantes', filtro: `owner_id=eq.${uid}` }] })
   const ruta = rutas.data?.[0]
+  useEffect(() => { if (ruta) cargarColonias(ruta.colonias).catch(() => {}) }, [ruta, cargarColonias])
   const sols = useConsulta(
     () => (ruta ? q(supabase.from('solicitudes_parada').select('*').eq('ruta_id', ruta.id).gte('created_at', new Date(Date.now() - 86400000).toISOString()).order('created_at', { ascending: false })) : []),
     [ruta?.id], {
@@ -42,6 +45,8 @@ export default function AmbulanteApp() {
         <ErrorCaja error={rutas.error} onReintentar={rutas.recargar} />
         {!ruta ? <Vacio icono={MapPin} titulo="Tu ruta aún no está aprobada" texto="Registrala desde Mi cuenta. El coordinador verificará tu aval." /> : (
           <>
+            <AvisoActivarAvisos para="ambulante" />
+            <VoyPasando ruta={ruta} onCambio={rutas.recargar} />
             <div className={cx('rounded-2xl p-4 ring-1', ruta.en_ruta ? 'bg-vecinal-600 text-white ring-vecinal-600' : 'bg-white ring-stone-200')}>
               <Interruptor id="enruta" claro={ruta.en_ruta} activo={ruta.en_ruta} onChange={(v) => actualizarRuta({ en_ruta: v, parada_actual: v ? ruta.parada_actual ?? ruta.paradas[0] ?? null : null })}
                 etiqueta={<span className="flex items-center gap-1.5 text-base font-bold"><Radio className={cx('h-5 w-5', ruta.en_ruta && 'animate-pulse')} />{ruta.en_ruta ? 'Estoy en ruta' : 'Activar “En ruta ahora”'}</span>} />

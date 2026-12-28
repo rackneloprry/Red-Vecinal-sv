@@ -8,15 +8,17 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { usd } from '../lib/formato.js'
-import { SUBS_PREPARA } from '../lib/negocio.js'
+import { SUBS_PREPARA, flujoDe } from '../lib/negocio.js'
+import { plantillaDe } from '../lib/plantillas.js'
+import ListaInicial from './ListaInicial.jsx'
 import { Boton, Hoja, Campo, inputClase, SubirFoto, ErrorCaja, Cargando, Vacio, Interruptor, Segmentado, Confirmar, cx } from '../components/ui.jsx'
 
 function FormProducto({ comercio, producto, onCerrar }) {
-  const { avisar } = useApp()
+  const { avisar, taxonomia } = useApp()
   const nuevo = !producto
   const [f, setF] = useState({
     nombre: producto?.nombre ?? '', descripcion: producto?.descripcion ?? '', precio: producto?.precio ?? '',
-    tipo: producto?.tipo ?? (comercio.categoria === 'servicios' ? 'servicio' : 'producto'),
+    tipo: producto?.tipo ?? (['agenda_citas', 'cotizacion_servicio'].includes(flujoDe(taxonomia, comercio)) ? 'servicio' : 'producto'),
     duracion_min: producto?.duracion_min ?? 30, ilimitado: producto ? producto.stock == null : true, stock: producto?.stock ?? 20,
     es_combo: producto?.es_combo ?? false, incluye_envio_gratis: producto?.incluye_envio_gratis ?? false, activo: producto?.activo ?? true,
     orden: producto?.orden ?? 0,
@@ -95,6 +97,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
 export default function Inventario({ comercio }) {
   const { avisar } = useApp()
   const [editar, setEditar] = useState(null)
+  const [lista, setLista] = useState(false)
   const prods = useConsulta(() => q(supabase.from('productos_servicios').select('*').eq('comercio_id', comercio.id).order('orden').order('nombre')), [comercio.id],
     { tablas: [{ tabla: 'productos_servicios', filtro: `comercio_id=eq.${comercio.id}` }] })
 
@@ -105,6 +108,10 @@ export default function Inventario({ comercio }) {
   return (
     <div className="space-y-3">
       <Boton tamano="lg" className="w-full" onClick={() => setEditar('nuevo')}><Plus className="h-5 w-5" /> Agregar producto o servicio</Boton>
+      {prods.data && prods.data.length < 5 && plantillaDe(comercio.subcategoria).length > 0 && (
+        <button type="button" onClick={() => setLista(true)} className="w-full rounded-2xl bg-maiz-100 p-4 text-left text-amber-950"><span className="block text-lg font-black">Empezá con una lista ya hecha</span><span className="text-base">Lo típico de tu negocio: vos solo ponés los precios.</span></button>
+      )}
+      {lista && <ListaInicial comercio={comercio} yaTiene={(prods.data ?? []).map((p) => p.nombre.toLowerCase())} onCerrar={() => { setLista(false); prods.recargar() }} />}
       <ErrorCaja error={prods.error} onReintentar={prods.recargar} />
       {prods.cargando && !prods.data ? <Cargando /> : prods.data?.length === 0 ? <Vacio icono={Package} titulo="Todavía no tenés productos" texto="Agregá tu primer producto para que los vecinos te puedan pedir." /> : (
         <ul className="space-y-2">

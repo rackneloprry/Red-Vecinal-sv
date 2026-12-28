@@ -178,6 +178,48 @@ Deno.serve(async (req) => {
       }
       return json({ enviados: n })
     }
+    // "Ya hay…" y "Voy pasando": a quien tocó Avisame. Máximo 2 por negocio al día, de 5 AM a 9 PM.
+    // Al entrar el ambulante a una zona también avisa a quien apartó ahí.
+    if (cuerpo.tipo === 'anuncio') {
+      const { data: a } = await db.from('anuncios').select('*, comercios(nombre), rutas_ambulantes(nombre, owner_id)').eq('id', cuerpo.id).single()
+      if (!a || a.estado !== 'activo') return json({ enviados: 0 })
+      const mio = a.ruta_id ? a.rutas_ambulantes?.owner_id === uid : (await equipoDe(a.comercio_id)).ids.includes(uid)
+      if (!mio) return json({ error: 'No es tuyo' }, 403)
+      const negocio = a.ruta_id ?? a.comercio_id
+      const nombre = a.comercios?.nombre ?? a.rutas_ambulantes?.nombre ?? 'Red Vecinal'
+      let n = 0
+      if (a.ruta_id) {
+        const { data: aps } = await db.from('apartados').select('id, cliente_id, producto, cantidad').eq('ruta_id', a.ruta_id).eq('estado', 'apartado').eq('colonia_id', a.zona)
+        for (const x of aps ?? []) if (await primeraVez(`ac:${x.id}`)) n += await mandar([x.cliente_id], { titulo: `📍 ${nombre} ya está en tu zona`, cuerpo: `Lleva lo que apartaste: ${x.cantidad} ${x.producto}`, url: '/', etiqueta: `apartado-${x.id}` })
+      }
+      const hora = Number(new Date().toLocaleTimeString('en-GB', { timeZone: 'America/El_Salvador', hour: '2-digit', hour12: false }).slice(0, 2)) % 24
+      if (hora < 5 || hora >= 21) return json({ enviados: n })
+      const { data: seg } = await db.from('seguidores').select('perfil_id').eq('negocio_id', negocio)
+      let ids = (seg ?? []).map((x) => x.perfil_id).filter((x) => x !== uid)
+      if (a.ruta_id && ids.length) {
+        const { data: per } = await db.from('perfiles').select('id').in('id', ids).eq('colonia_id', a.zona)
+        ids = (per ?? []).map((x) => x.id)
+      }
+      if (!ids.length) return json({ enviados: n })
+      const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/El_Salvador' })
+      // Los negocios: 2 al día. El ambulante: 1 por zona al día
+      const cupo = a.ruta_id ? await primeraVez(`an:${negocio}:${dia}:${a.zona}`) : (await primeraVez(`an:${negocio}:${dia}:1`)) || (await primeraVez(`an:${negocio}:${dia}:2`))
+      if (!cupo) return json({ enviados: n })
+      const texto: Record<string, string> = { recien_hecho: `${a.producto} recién hecho`, ya_hay: `Ya hay ${a.producto}`, encargo: `${a.producto} por encargo`, espacio_libre: `Espacio libre: ${a.producto}`, voy_pasando: `${a.producto}, pasando ahora por tu zona` }
+      n += await mandar(ids, { titulo: `📣 ${nombre}`, cuerpo: texto[a.tipo] ?? a.producto, url: '/', etiqueta: `anuncio-${negocio}` })
+      return json({ enviados: n })
+    }
+    if (cuerpo.tipo === 'apartado') {
+      const { data: x } = await db.from('apartados').select('*, rutas_ambulantes(nombre, owner_id)').eq('id', cuerpo.id).single()
+      if (!x) return json({ enviados: 0 })
+      const dueno = x.rutas_ambulantes?.owner_id
+      if (uid !== dueno && uid !== x.cliente_id) return json({ error: 'No es tuyo' }, 403)
+      if (!(await primeraVez(`ap:${x.id}:${x.estado}`))) return json({ enviados: 0 })
+      if (x.estado === 'apartado' && uid === x.cliente_id) return json({ enviados: await mandar([dueno], { titulo: '🙋 Te apartaron', cuerpo: `${x.cantidad} ${x.producto} · ${x.cliente_nombre || 'Un vecino'}`, url: '/ambulante', etiqueta: `apartado-${x.id}` }) })
+      if (x.estado === 'cancelado' && uid === x.cliente_id) return json({ enviados: await mandar([dueno], { titulo: 'Cancelaron un apartado', cuerpo: `${x.cantidad} ${x.producto}`, url: '/ambulante', etiqueta: `apartado-${x.id}` }) })
+      if (x.estado === 'no_llego' && uid === dueno) return json({ enviados: await mandar([x.cliente_id], { titulo: `${x.rutas_ambulantes?.nombre ?? 'El vendedor'} hoy no llega a tu zona`, cuerpo: `Ya no esperés tus ${x.cantidad} ${x.producto}.`, url: '/', etiqueta: `apartado-${x.id}` }) })
+      return json({ enviados: 0 })
+    }
     return json({ error: 'Tipo no válido' }, 400)
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500)

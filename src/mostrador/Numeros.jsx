@@ -27,17 +27,20 @@ function Estadisticas({ comercio }) {
   const [periodo, setPeriodo] = useState('hoy')
   const desde = localAIso(hoyLocal(periodo === 'hoy' ? 0 : -6), '00:00')
   const datos = useConsulta(async () => {
-    const [pedidos, movimientos] = await Promise.all([
+    const [pedidos, movimientos, turnos] = await Promise.all([
       q(supabase.from('pedidos').select('*, pedido_items(*)').eq('comercio_id', comercio.id).gte('created_at', desde).order('created_at')),
       q(supabase.from('movimientos_fiado').select('tipo, monto, metodo_abono, created_at, cuentas_fiado!inner(comercio_id)').eq('cuentas_fiado.comercio_id', comercio.id).gte('created_at', desde)),
+      q(supabase.from('citas').select('servicio_nombre, precio, estado').eq('comercio_id', comercio.id).gte('fecha', hoyLocal(periodo === 'hoy' ? 0 : -6)).lte('fecha', hoyLocal(0))),
     ])
-    return { pedidos, movimientos }
-  }, [comercio.id, desde], { tablas: [{ tabla: 'pedidos', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'movimientos_fiado' }] })
+    return { pedidos, movimientos, turnos }
+  }, [comercio.id, desde], { tablas: [{ tabla: 'pedidos', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'citas', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'movimientos_fiado' }] })
 
   const s = useMemo(() => {
     const todos = datos.data?.pedidos ?? []
     const movs = datos.data?.movimientos ?? []
     const ent = todos.filter((p) => p.estado === 'entregado')
+    const hechos = (datos.data?.turnos ?? []).filter((t) => t.estado === 'completada')
+    const ventaTurnos = hechos.reduce((a, t) => a + Number(t.precio ?? 0), 0)
     const sum = (arr, k) => arr.reduce((a, p) => a + Number(p[k] ?? 0), 0)
     const ef = ent.filter((p) => p.metodo_pago === 'efectivo')
     const tr = ent.filter((p) => p.metodo_pago === 'transferencia')
@@ -54,8 +57,9 @@ function Estadisticas({ comercio }) {
     const max = Math.max(...horas)
     const prods = {}
     for (const p of ent) for (const i of p.pedido_items ?? []) { prods[i.nombre] ??= { n: i.nombre, c: 0, m: 0 }; prods[i.nombre].c += i.cantidad; prods[i.nombre].m += Number(i.subtotal) }
+    for (const t of hechos) { prods[t.servicio_nombre] ??= { n: t.servicio_nombre, c: 0, m: 0 }; prods[t.servicio_nombre].c += 1; prods[t.servicio_nombre].m += Number(t.precio ?? 0) }
     return {
-      total: sum(ent, 'subtotal'), pedidos: ent.length, cancelados: todos.filter((p) => p.estado === 'cancelado').length, abiertos: todos.filter((p) => !['entregado', 'cancelado'].includes(p.estado)).length,
+      turnos: hechos.length, ventaTurnos, total: sum(ent, 'subtotal') + ventaTurnos, pedidos: ent.length, cancelados: todos.filter((p) => p.estado === 'cancelado').length, abiertos: todos.filter((p) => !['entregado', 'cancelado'].includes(p.estado)).length,
       efectivo: sum(ef, 'total'), transferencia: sum(tr, 'total'), subsidios: sum(ent, 'subsidio_envio_comercio'),
       // Fiado: ventas = cargos (app + presenciales) menos anulaciones; abonos = dinero que entró de la calle
       ventasFiado: sumaMov(['cargo_pedido', 'cargo_manual']) - sumaMov(['anulacion']),
@@ -71,7 +75,7 @@ function Estadisticas({ comercio }) {
       <Segmentado valor={periodo} onChange={setPeriodo} opciones={[{ id: 'hoy', nombre: 'Hoy' }, { id: 'semana', nombre: 'Últimos 7 días' }]} />
       <ErrorCaja error={datos.error} onReintentar={datos.recargar} />
       <div className="grid grid-cols-2 gap-2">
-        <Kpi icono={TrendingUp} etiqueta="Total vendido" valor={usd(s.total)} nota={`${s.pedidos} entregados · ${s.abiertos} en curso · ${s.cancelados} cancelados`} tono="bg-vecinal-50" />
+        <Kpi icono={TrendingUp} etiqueta="Total vendido" valor={usd(s.total)} nota={`${s.pedidos} entregados · ${s.abiertos} en curso · ${s.cancelados} cancelados${s.turnos ? ` · ${s.turnos} turnos (${usd(s.ventaTurnos)})` : ''}`} tono="bg-vecinal-50" />
         <Kpi icono={Clock} etiqueta="Hora pico" valor={s.pico != null ? rango(s.pico).split(' - ')[0] : '—'} nota={s.pico != null ? rango(s.pico) : 'Sin pedidos'} />
       </div>
       <h3 className="pt-1 text-xs font-bold uppercase tracking-wide text-stone-500">Dinero vs fiado</h3>
@@ -98,7 +102,7 @@ function Estadisticas({ comercio }) {
         <div className="mt-1 flex justify-between text-[10px] text-stone-400"><span>5 AM</span><span>11 AM</span><span>5 PM</span><span>10 PM</span></div>
       </div>
       <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
-        <p className="text-sm font-bold">Productos más pedidos</p>
+        <p className="text-sm font-bold">Lo más pedido</p>
         {s.top.length === 0 ? <p className="mt-2 text-sm text-stone-500">Aún sin ventas entregadas en este período.</p> : (
           <ol className="mt-2 space-y-2">{s.top.map((p, i) => (
             <li key={p.n} className="flex items-center gap-3 text-sm"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-vecinal-100 text-xs font-bold text-vecinal-800">{i + 1}</span><span className="flex-1">{p.n}</span><span className="text-xs text-stone-500"><b className="text-stone-800">{p.c}</b> u. · {usd(p.m)}</span></li>

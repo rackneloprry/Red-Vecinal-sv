@@ -1149,3 +1149,56 @@ const perfs = V.slice(0, 6)
 for (const [i, v] of perfs.entries()) await db.exec(`with c as (insert into cuentas_fiado(comercio_id,cliente_id,estado,frecuencia_pago,limite_credito,saldo_actual) values ('${com}','${v}','activo','semanal',20,${i < 4 ? 0 : 5}) returning id) insert into movimientos_fiado(cuenta_fiado_id,tipo,monto,metodo_abono,saldo_resultante,created_at) select id,'cargo_manual',10,null,10, now() - interval '30 days' from c union all select id,'abono',${i < 4 ? 10 : 5},'efectivo',${i < 4 ? 0 : 5}, now() - interval '20 days' from c`)
 const fi2 = (await como(U.admin, `select admin_fiado_totales(true) r`)).rows[0].r
 ok(fi2.suficiente && fi2.al_dia > 0 && fi2.al_dia < 1 && fi2.pagado > 0.5 && fi2.dias_primer_abono === 10, `fiado en totales: ${JSON.stringify(fi2)}`)
+
+// ── 036 · Disponible ahora y Apartar ──
+{
+await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+const AMB = '00000000-0000-0000-0000-00000000a001', VEC = '00000000-0000-0000-0000-00000000a002', VEC2 = '00000000-0000-0000-0000-00000000a003'
+await db.exec(`insert into auth.users(id,email,is_anonymous) values ('${AMB}','amb@x.sv',false),('${VEC}','v1@x.sv',false),('${VEC2}','v2@x.sv',false)`)
+const Z = (await db.query(`select id from colonias order by orden, id limit 3`)).rows.map((x) => x.id)
+const RUT = (await db.query(`insert into rutas_ambulantes(owner_id,nombre,oficio,avalado_por,colonias,hora_inicio,hora_fin,estado_aprobacion) values ('${AMB}','Tamales Chepe','Tamales','Tienda',$1,'06:00','18:00','activo') returning id`, [Z])).rows[0].id
+const pub = (uid, p) => como(uid, `select * from publicar_anuncio($1::jsonb)`, [JSON.stringify(p)])
+const dir = (z) => JSON.stringify({ colonia_id: z, pasaje: 'Pasaje 1', casa: '12', nombre: 'Ana' })
+await falla('otro no anuncia en la ruta', VEC, `select publicar_anuncio($1::jsonb)`, [JSON.stringify({ ruta_id: RUT, producto: 'Tamales', cantidad: 5, zonas: Z })])
+const an = (await pub(AMB, { ruta_id: RUT, producto: 'Tamales', precio: 0.75, cantidad: 40, max_persona: 6, zonas: [Z[0], Z[1], Z[2]] })).rows[0]
+ok(an.zona === Z[0] && an.cantidad === 40 && (await db.query(`select en_ruta from rutas_ambulantes where id=$1`, [RUT])).rows[0].en_ruta, 'el ambulante sale con 40 y queda en ruta')
+await falla('apartar sin consentimiento', VEC, `select apartar($1,2,$2::jsonb)`, [an.id, dir(Z[2])])
+for (const v of [VEC, VEC2]) await como(v, `select autorizar('datos','v1')`)
+const ap = (await como(VEC, `select * from apartar($1,4,$2::jsonb)`, [an.id, dir(Z[2])])).rows[0]
+const queda = async () => (await db.query(`select cantidad from anuncios where id=$1`, [an.id])).rows[0].cantidad
+ok(await queda() === 36, 'apartar 4 desde otra zona baja lo disponible a 36')
+await falla('pasa del máximo por persona', VEC, `select apartar($1,3,$2::jsonb)`, [an.id, dir(Z[2])])
+await falla('apartar en una zona fuera del recorrido', VEC2, `select apartar($1,1,$2::jsonb)`, [an.id, dir('no-existe')])
+await como(AMB, `select ajustar_anuncio($1,-35)`, [an.id])
+await falla('no se aparta más de lo que queda', VEC2, `select apartar($1,2,$2::jsonb)`, [an.id, dir(Z[1])])
+ok((await como(VEC2, `select count(*)::int n from apartados`)).rows[0].n === 0, 'un vecino no ve lo que apartó otro')
+await como(AMB, `select mover_ruta($1,$2)`, [RUT, Z[1]])
+await falla('ya pasó por esa zona', VEC2, `select apartar($1,1,$2::jsonb)`, [an.id, dir(Z[0])])
+await falla('el vecino no marca entregado', VEC, `select resolver_apartado($1,'entregado')`, [ap.id])
+await como(AMB, `select resolver_apartado($1,'no_salio')`, [ap.id])
+ok(await queda() === 5, 'si no salió, vuelve a la venta (1 + 4)')
+const ap2 = (await como(VEC2, `select * from apartar($1,2,$2::jsonb)`, [an.id, dir(Z[2])])).rows[0]
+await falla('no quita la zona donde está', AMB, `select no_llego($1,$2)`, [RUT, Z[1]])
+const nl = (await como(AMB, `select no_llego($1,$2) r`, [RUT, Z[2]])).rows[0].r
+ok(nl.length === 1 && await queda() === 5, 'hoy no llego: avisa y devuelve lo apartado')
+const ap3 = (await como(VEC2, `select * from apartar($1,2,$2::jsonb)`, [an.id, dir(Z[1])])).rows[0]
+await como(AMB, `select resolver_apartado($1,'entregado')`, [ap3.id])
+ok(await queda() === 3, 'lo entregado no vuelve a la venta')
+await db.exec(`insert into apartados(anuncio_id,ruta_id,cliente_id,producto,cantidad,colonia_id,pasaje,estado) values ('${an.id}','${RUT}','${VEC}','x',1,'${Z[1]}','p','no_salio')`)
+await falla('dos veces no salió: no aparta', VEC, `select apartar($1,1,$2::jsonb)`, [an.id, dir(Z[1])])
+await como(AMB, `select no_llego($1)`, [RUT])
+ok((await como(VEC2, `select count(*)::int n from anuncios where ruta_id=$1`, [RUT])).rows[0].n === 0, 'terminé por hoy: el anuncio se quita')
+await falla('medicamentos en anuncios', U.dueno, `select publicar_anuncio($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo: 'ya_hay', producto: 'Panadol' })])
+await falla('encargo sin fecha', U.dueno, `select publicar_anuncio($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo: 'encargo', producto: 'Tamales' })])
+const ya = (await pub(U.dueno, { comercio_id: com, tipo: 'recien_hecho', producto: 'Pan francés' })).rows[0]
+await pub(U.dueno, { comercio_id: com, tipo: 'ya_hay', producto: 'pan francés' })
+ok((await db.query(`select count(*)::int n from anuncios where comercio_id=$1 and estado='activo'`, [com])).rows[0].n === 1, 'volver a anunciar lo mismo reemplaza el anterior')
+await falla('nadie escribe anuncios directo', U.dueno, `update anuncios set termina_at = now() + interval '9 days'`)
+await db.exec(`update anuncios set termina_at = now() - interval '1 minute' where comercio_id='${com}'`)
+ok((await como(VEC2, `select count(*)::int n from anuncios`)).rows[0].n === 0, 'el anuncio vencido ya no se ve')
+await como(VEC, `insert into seguidores(perfil_id,negocio_id) values ('${VEC}','${com}')`)
+ok((await como(VEC2, `select count(*)::int n from seguidores`)).rows[0].n === 0, 'nadie ve a quién sigue otro')
+const ov = (await como(U.admin, `select admin_otras_ventas(30) r`)).rows[0].r
+ok(ov.apartados.entregados === 1 && Number(ov.apartados.ventas) === 1.5 && ov.turnos.total >= 0, 'turnos y apartados cuentan como ventas en Inteligencia')
+await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`)
+}

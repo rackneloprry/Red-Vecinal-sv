@@ -5,19 +5,21 @@
  * hasta "Cerrar turno" o hasta el fin del horario del negocio; se puede extender.
  */
 import { PoliticaCancelacion } from './Cancelaciones.jsx'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { KeyRound, ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus } from 'lucide-react'
+import { KeyRound, ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus, Users, Menu } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { desbloquearAudio, mantenerPantalla, reactivarPantallaAlVolver, sonarTimbre, hablar, callar } from '../lib/alertas.js'
-import { Boton, Cargando, ErrorCaja, Vacio, Confirmar, cx } from '../components/ui.jsx'
+import { Boton, Cargando, ErrorCaja, Hoja, Vacio, Confirmar, cx } from '../components/ui.jsx'
 import { finDeTurno } from '../lib/horario.js'
 import { hora } from '../lib/formato.js'
 import Tablero from './Tablero.jsx'
 import Inventario from './Inventario.jsx'
+import Anunciar from './Anunciar.jsx'
+import Clientas from './Clientas.jsx'
 import Agenda from './Agenda.jsx'
 import Ajustes from './Ajustes.jsx'
 import Invitar from './Invitar.jsx'
@@ -50,6 +52,7 @@ export default function MostradorApp() {
   const [voz, setVoz] = useState(() => leerPref('mostrador:voz', true))
   const [, setPantalla] = useState(false)
   const [registrar, setRegistrar] = useState(false)
+  const [mas, setMas] = useState(false)
 
   // Negocios propios + negocios donde trabaja como empleado (marcados con _empleo)
   const mios = useConsulta(async () => {
@@ -65,7 +68,20 @@ export default function MostradorApp() {
   const flujoActual = comercio ? flujoDe(taxonomia, comercio) : null
   // Alquiler de casas/cuartos/locales: abre en "Mis alquileres" (no hay pedidos ni turno)
   const inmueble = esInmueble(comercio)
-  useEffect(() => { setSeccion(inmueble ? 'alquileres' : flujoActual === 'cotizacion_servicio' ? 'dias' : 'pedidos') }, [comercio?.id, flujoActual, inmueble])
+  useEffect(() => { setSeccion(inmueble ? 'alquileres' : flujoActual === 'cotizacion_servicio' ? 'dias' : flujoActual === 'agenda_citas' ? 'agenda' : 'pedidos') }, [comercio?.id, flujoActual, inmueble])
+
+  // Pedidos sin atender: insignia y timbre aunque esté viendo otra pantalla
+  const enPedidos = useRef(false)
+  enPedidos.current = seccion === 'pedidos'
+  const nuevos = useConsulta(
+    async () => (comercio ? (await supabase.from('pedidos').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id).eq('estado', 'recibido')).count ?? 0 : 0),
+    [comercio?.id], { activo: Boolean(comercio), tablas: comercio ? [{ tabla: 'pedidos', filtro: `comercio_id=eq.${comercio.id}` }] : [],
+      onCambio: (p) => { if (p.eventType === 'INSERT' && turno && !enPedidos.current) sonarTimbre(3) } },
+  )
+  const sinProductos = useConsulta(
+    async () => (comercio ? (await supabase.from('productos_servicios').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id)).count === 0 : false),
+    [comercio?.id, seccion], { activo: Boolean(comercio) },
+  )
 
   // Solicitudes de fiado pendientes (insignia en la barra inferior)
   const solicitudesFiado = useConsulta(
@@ -162,9 +178,10 @@ export default function MostradorApp() {
     )
   }
 
-  const esOficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio'
+  const esOficio = flujoActual === 'cotizacion_servicio'
+  const conTurnos = flujoActual === 'agenda_citas'
   const empleo = comercio._empleo   // si atiende como empleado: solo lo del día a día
-  const elegir = (id) => { setComercioId(id); guardarPref('mostrador:comercio', id); setSeccion('pedidos') }
+  const elegir = (id) => { setComercioId(id); guardarPref('mostrador:comercio', id); if (id === comercio.id) setSeccion('pedidos') }
   // Los otros negocios abiertos de la misma persona también suenan (ver OtrosNegocios)
   const otrosAbiertos = activos.filter((c) => c.id !== comercio.id && c.estado_tienda !== 'cerrado')
   const SECCIONES = inmueble ? [
@@ -174,17 +191,19 @@ export default function MostradorApp() {
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
     ...(empleo.inventario ? [{ id: 'productos', n: 'Inventario', i: Package }] : []),
     { id: 'agenda', n: 'Turnos', i: CalendarDays },
-  ] : [
+  ] : porFlujo([
     ...(esOficio ? [{ id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
-    { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
-    { id: 'productos', n: 'Inventario', i: Package },
+    { id: 'pedidos', n: 'Pedidos', i: ClipboardList, badge: nuevos.data },
+    { id: 'productos', n: conTurnos || esOficio ? 'Servicios' : 'Productos', i: Package },
     { id: 'agenda', n: 'Turnos', i: CalendarDays },
+    { id: 'clientas', n: 'Clientes', i: Users },
     { id: 'fiado', n: 'Fiado', i: BookOpen, badge: solicitudesFiado.data },
     { id: 'surtir', n: 'Comprar', i: Truck, badge: respuestasProv.data },
     { id: 'numeros', n: 'Números', i: BarChart3 },
     { id: 'invitar', n: 'Invitar', i: UserPlus },
     { id: 'ajustes', n: 'Ajustes', i: Settings },
-  ]
+  ], flujoActual)
+  const barra = SECCIONES.filter((s) => !s.mas), resto = SECCIONES.filter((s) => s.mas)
 
   return (
     <div className="mx-auto min-h-dvh max-w-2xl bg-stone-100">
@@ -239,6 +258,13 @@ export default function MostradorApp() {
         {!inmueble && <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
         {!inmueble && <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
         {seccion === 'dias' && esOficio && !empleo && <AgendaOficio key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
+        {!inmueble && ['pedidos', 'agenda', 'dias'].includes(seccion) && (
+          <div className="mb-3 space-y-3">
+            {sinProductos.data === true && !empleo && !esOficio && <button type="button" onClick={() => setSeccion('productos')} className="w-full rounded-2xl bg-maiz-100 p-4 text-left text-amber-950"><span className="block text-lg font-black">Los vecinos todavía no te pueden pedir</span><span className="text-base">Te falta decir qué ofrecés y a qué precio. Tocá aquí: ya te dejamos una lista.</span></button>}
+            <Anunciar key={`an-${comercio.id}`} comercio={comercio} />
+          </div>
+        )}
+        {!empleo && seccion === 'clientas' && <Clientas key={`cl-${comercio.id}`} comercio={comercio} />}
         {seccion === 'pedidos' && <Tablero comercio={comercio} turnoAbierto={turno} voz={voz} onActualizar={actualizar} esDueno={!empleo} />}
         {seccion === 'productos' && (!empleo || empleo.inventario) && <Inventario comercio={comercio} />}
         {seccion === 'agenda' && <Agenda comercio={comercio} onActualizar={actualizar} turnoAbierto={turno} esDueno={!empleo} />}
@@ -259,17 +285,45 @@ export default function MostradorApp() {
       </main>
       {registrar && <RegistrarComercio onCerrar={() => setRegistrar(false)} onListo={() => { setRegistrar(false); mios.recargar() }} />}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${SECCIONES.length}, minmax(0, 1fr))` }}>
-          {SECCIONES.map((s) => (
+        <div className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${barra.length + (resto.length ? 1 : 0)}, minmax(0, 1fr))` }}>
+          {barra.map((s) => (
             <button key={s.id} type="button" onClick={() => setSeccion(s.id)} className={cx('relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[10px] font-bold sm:text-[11px]', seccion === s.id ? 'text-vecinal-700' : 'text-stone-500')}>
               <s.i className="h-5 w-5" />{s.n}
               {s.badge > 0 && <span className="absolute right-1 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-comal-500 px-1 text-[10px] text-white">{s.badge}</span>}
             </button>
           ))}
+          {resto.length > 0 && (
+            <button type="button" onClick={() => setMas(true)} className={cx('relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[10px] font-bold sm:text-[11px]', resto.some((s) => s.id === seccion) ? 'text-vecinal-700' : 'text-stone-500')}>
+              <Menu className="h-5 w-5" />Más
+              {resto.some((s) => s.badge > 0) && <span className="absolute right-3 top-1.5 h-2.5 w-2.5 rounded-full bg-comal-500" />}
+            </button>
+          )}
         </div>
       </nav>
+      <Hoja abierta={mas} onCerrar={() => setMas(false)} titulo="Más">
+        <div className="grid grid-cols-2 gap-2">
+          {resto.map((s) => (
+            <button key={s.id} type="button" onClick={() => { setSeccion(s.id); setMas(false) }} className="flex min-h-[64px] items-center gap-3 rounded-2xl bg-white px-4 text-left text-base font-bold text-stone-900 ring-1 ring-stone-200">
+              <s.i className="h-6 w-6 text-vecinal-700" /><span className="flex-1">{s.n}</span>{s.badge > 0 && <span className="rounded-full bg-comal-500 px-2 py-0.5 text-xs text-white">{s.badge}</span>}
+            </button>
+          ))}
+        </div>
+      </Hoja>
     </div>
   )
+}
+
+/** Lo que cada tipo de negocio usa a diario va en la barra; lo demás queda en "Más". */
+const DIARIO = {
+  agenda_citas: ['agenda', 'productos', 'clientas', 'numeros'],
+  cotizacion_servicio: ['dias', 'pedidos', 'productos', 'numeros'],
+  encargo: ['pedidos', 'productos', 'fiado', 'numeros'],
+  carrito_productos: ['pedidos', 'productos', 'fiado', 'surtir', 'numeros'],
+}
+function porFlujo(secciones, flujo) {
+  const orden = DIARIO[flujo] ?? DIARIO.carrito_productos
+  const pos = (s) => { const i = orden.indexOf(s.id); return i < 0 ? 99 : i }
+  return secciones.map((s) => ({ ...s, mas: !orden.includes(s.id) })).sort((a, b) => pos(a) - pos(b))
 }
 
 /** El empleado puede dejar de atender un negocio (por ejemplo, si ya no trabaja ahí). */

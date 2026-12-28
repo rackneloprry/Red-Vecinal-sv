@@ -214,6 +214,18 @@ function Accesos({ dias }) {
   )
 }
 
+function OtrasVentas({ dias, demo = false, comercio = null }) {
+  const o = useConsulta(() => rpc('admin_otras_ventas', { p_dias: dias, p_demo: demo, p_comercio: comercio }), [dias, demo, comercio])
+  const d = o.data
+  if (!d || (!d.turnos.total && !d.apartados?.total)) return null
+  return (
+    <Seccion titulo="Ventas fuera de pedidos" nota="Se suman aparte de las ventas entregadas">
+      {d.turnos.total > 0 && <p className="text-sm text-stone-700"><b className="text-lg text-stone-900">{usd(d.turnos.ventas)}</b> en turnos · {d.turnos.completados} completados de {d.turnos.total} · {d.turnos.cancelados} cancelados</p>}
+      {d.apartados?.total > 0 && <p className="mt-1 text-sm text-stone-700"><b className="text-lg text-stone-900">{usd(d.apartados.ventas)}</b> de ambulantes por apartado · {d.apartados.entregados} entregados de {d.apartados.total} · {d.apartados.no_salio} no salieron · {d.apartados.no_llego} sin llegar</p>}
+    </Seccion>
+  )
+}
+
 function Panorama({ d, dias, onNegocio }) {
   const [todas, setTodas] = useState(false)
   const ops = oportunidades(d)
@@ -222,6 +234,7 @@ function Panorama({ d, dias, onNegocio }) {
   return (
     <>
       <Resumen r={d.resumen} previo={d.previo} minimo={d.minimo} />
+      <OtrasVentas dias={dias} demo={d.demo} />
       <Accesos dias={dias} />
       <Seccion titulo="Oportunidades">
         {ops.length ? <ul className="space-y-2">{ops.map((t) => <li key={t} className="flex gap-2 text-sm text-stone-800"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />{t}</li>)}</ul>
@@ -266,6 +279,7 @@ export function FichaNegocio({ id, onCerrar }) {
           <>
             <p className="text-sm text-stone-600">{d.rubro} · {d.zona} · {d.estado}{d.es_demo ? ' · DEMO' : ''}</p>
             <Resumen r={d.resumen} previo={d.previo} minimo={d.minimo} />
+            <OtrasVentas dias={dias} demo comercio={id} />
             <Seccion titulo="Contra su rubro">
               {d.rubro_mediana ? (
                 <table className="w-full text-sm text-stone-800"><thead><tr className="text-left text-xs text-stone-500"><th /><th>Este</th><th>Mediana de {d.rubro_mediana.negocios}</th></tr></thead><tbody>
