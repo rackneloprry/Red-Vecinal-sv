@@ -40,6 +40,12 @@ Deno.serve(async (req) => {
       if (!fot?.length) break
       await db.storage.from('imagenes-red').remove(fot.map((x) => `${uid}/trabajos/${x.name}`))
     }
+    // Fotos que mandó al pedir días a un oficio
+    for (let i = 0; i < 20; i++) {
+      const { data: fot } = await db.storage.from('solicitudes').list(`${uid}/dias`, { limit: 100 })
+      if (!fot?.length) break
+      await db.storage.from('solicitudes').remove(fot.map((x) => `${uid}/dias/${x.name}`))
+    }
     const { error: e2 } = await db.auth.admin.deleteUser(uid)
     if (e2) return json({ error: 'No se pudo terminar de borrar la cuenta. Escribinos y lo hacemos.' }, 500)
     return json({ ok: true })

@@ -12,6 +12,7 @@ import { DIAS_CORTOS, MESES, diaSemana, diasDeAgenda, textoDias } from '../lib/a
 import { direccionCompleta } from '../lib/formato.js'
 import { soloTel } from '../lib/trabajos.js'
 import { Boton, Campo, Cargando, ErrorCaja, Hoja, inputClase, cx } from './ui.jsx'
+import { SubirFotos } from './FotosPrivadas.jsx'
 import { FormUbicacion } from '../vecino/Ubicacion.jsx'
 
 const DIAS = 60
@@ -101,6 +102,7 @@ export function useAgenda(comercio, suyo) {
 export default function PedirDias({ comercio, solicitud, rol = 'cliente', descripcion = '', inicial = [], onCerrar, onListo }) {
   const { avisar, perfil, ubicacion, setUbicacion, zona } = useApp()
   const [marcados, setMarcados] = useState(() => new Set(solicitud?.prop_dias ?? solicitud?.dias ?? inicial))
+  const [fotos, setFotos] = useState([])
   const [texto, setTexto] = useState(descripcion)
   const [tel, setTel] = useState(perfil?.telefono ?? '')
   const [paso, setPaso] = useState(inicial.length ? 'datos' : 'dias') // dias → datos → direccion (solo al pedir por primera vez)
@@ -124,7 +126,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
     }
     setEnviando(true)
     try {
-      if (nuevo) await rpc('solicitar_dias', { p: { comercio_id: comercio.id, dias: elegidos, descripcion: texto, contacto: { ...u, nombre: u.nombre || perfil?.nombre, telefono: tel } } })
+      if (nuevo) await rpc('solicitar_dias', { p: { comercio_id: comercio.id, dias: elegidos, descripcion: texto, fotos: fotos.map((f) => f.ruta), contacto: { ...u, nombre: u.nombre || perfil?.nombre, telefono: tel } } })
       else await rpc(rol === 'negocio' ? 'proponer_dias' : 'cambiar_dias', { p_id: s.id, p_dias: elegidos })
       avisar(rol === 'negocio' ? 'Listo. Te avisamos si acepta' : 'Pedido. Te avisamos cuando te responda')
       onListo?.(); onCerrar()
@@ -137,6 +139,8 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
         <div className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200"><p className="text-[15px] font-bold text-stone-800 first-letter:uppercase">{textoDias(elegidos)}</p>
           <button type="button" onClick={() => setPaso('dias')} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Cambiar</button></div>
         <Campo etiqueta="¿Qué necesitás?"><textarea rows={3} maxLength={500} className={inputClase} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. repellar una pared" /></Campo>
+        <div><p className="mb-1 text-sm font-semibold text-stone-700">Fotos (opcional)</p><SubirFotos valor={fotos} onChange={setFotos} />
+          <p className="mt-1 text-xs text-stone-500">Solo las ve {quien}.</p></div>
         <Campo etiqueta="Tu teléfono"><input className={inputClase} inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="7000-0000" /></Campo>
         <p className="text-sm text-stone-600">Todavía no es seguro: {quien} tiene que aprobarlo. Tu teléfono y tu dirección los ve cuando te aprueba.</p>
       </div>

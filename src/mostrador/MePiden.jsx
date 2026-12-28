@@ -7,6 +7,7 @@ import { hoySV, textoDias } from '../lib/agendaDias.js'
 import { soloTel } from '../lib/trabajos.js'
 import { direccionTexto, haceCuanto } from '../lib/formato.js'
 import { Boton, Campo, Confirmar, Hoja, Vacio, inputClase, cx } from '../components/ui.jsx'
+import { VerFotos } from '../components/FotosPrivadas.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 
 const ORDEN = { pendiente: 0, propuesta: 1, aprobada: 2 }
@@ -40,6 +41,7 @@ export default function MePiden({ comercio, solicitudes, onCambio }) {
             <p className="text-lg font-black leading-snug text-stone-900 first-letter:uppercase">{s.estado === 'propuesta' ? (s.prop_dias ? textoDias(s.prop_dias) : 'Va a elegir otros días') : textoDias(s.dias)}</p>
             <p className="mt-1 whitespace-pre-line text-base text-stone-800">{s.descripcion}</p>
             <p className="mt-1 flex items-center gap-1 text-sm text-stone-500"><MapPin className="h-4 w-4" /> {s.colonias?.corto} · {haceCuanto(s.created_at)}</p>
+            <VerFotos rutas={s.fotos} />
             {tambien.length > 0 && <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-maiz-50 p-2.5 text-[15px] font-bold text-stone-800 ring-1 ring-maiz-200"><Users className="h-5 w-5 shrink-0" /> También {tambien.length === 1 ? 'quiere' : 'quieren'} esos días: {tambien.map((x) => x.alias).join(', ')}</p>}
             {c && s.estado !== 'pendiente' && s.aprobada_at && <>
               <p className="mt-2 text-[15px] text-stone-800"><b>{c.nombre}</b> · {direccionTexto(c)}{c.referencia ? ` · ${c.referencia}` : ''}</p>

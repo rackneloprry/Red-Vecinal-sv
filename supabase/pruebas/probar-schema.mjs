@@ -1368,13 +1368,25 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   ok((await ocup()).split(',').filter((f) => f >= D(20)).join() === [D(20), D(23)].join(), 'días: se ocupan solo los días marcados, no los de en medio')
   ok((await ver(libre)).estado === 'pendiente' && vd.estado === 'propuesta' && vd.p.join() === rng(24, 25).join(), 'días: el que no choca sigue igual; al otro se le ofrecen los siguientes libres sin quitarle el suyo a nadie')
   ok((await db.query(`select dias::text[] d, desde::text a, hasta::text b from solicitudes_dias where id=$1`, [c])).rows[0].d.join() === [D(20), D(23)].join(), 'días: quedan en orden y sin repetir')
+  // 043: fotos privadas en la solicitud
+  const foto = `${U.rep}/dias/a.webp`, cuantas = async (u) => (await como(u, `select count(*)::int n from storage.objects where bucket_id='solicitudes' and name=$1`, [foto])).rows[0].n
+  await como(U.rep, `insert into storage.objects(bucket_id,name) values ('solicitudes',$1)`, [foto])
+  await falla('subir foto en carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('solicitudes',$1)`, [`${U.rep}/dias/b.webp`])
+  ok(await cuantas(U.rep) === 1 && await cuantas(U.dueno) === 0, 'días: la foto no la ve el oficio hasta que se la mandan')
+  await como(U.rep, `select cancelar_dias($1)`, [libre])
+  await falla('mandar la foto de otro', U.cli, `select solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: [foto] })])
+  await falla('mandar 5 fotos', U.rep, `select solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: Array(5).fill(foto) })])
+  const cf = (await como(U.rep, `select * from solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: [foto] })])).rows[0]
+  ok(cf.fotos.length === 1 && await cuantas(U.dueno) === 1 && await cuantas(U.cli) === 0, 'días: la foto la ve solo quien la mandó y el oficio que la recibió')
+  await como(U.rep, `select cancelar_dias($1)`, [cf.id])
+  ok(await cuantas(U.dueno) === 0, 'días: si se cancela, el oficio ya no ve la foto')
   await falla('usar la función interna', U.cli, `select ocupar_dias($1)`, [d2])
   await falla('escribir directo', U.cli, `update solicitudes_dias set estado='aprobada'`)
   const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
-  await db.exec(leer('../revertir/042_revertir.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
+  await db.exec(leer('../revertir/043_revertir.sql')); await db.exec(leer('../revertir/042_revertir.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
   await db.exec(leer('../revertir/041_revertir.sql'))
   ok((await db.query(`select to_regclass('public.solicitudes_dias') t, (select count(*)::int from respaldo_041.solicitudes_dias) n`)).rows[0].n > 0 && !/días aprobados/.test((await db.query(`select prosrc from pg_proc where proname='pendientes_para_eliminar'`)).rows[0].prosrc), 'días: se puede deshacer sin perder las solicitudes')
-  await db.exec(leer('../migraciones/041_pedir_dias.sql')); await db.exec(leer('../migraciones/042_dias_sueltos.sql')); await db.exec(leer('../migraciones/042_dias_sueltos.sql'))
+  await db.exec(leer('../migraciones/041_pedir_dias.sql')); for (const m of ['042_dias_sueltos', '043_fotos_solicitud', '043_fotos_solicitud']) await db.exec(leer(`../migraciones/${m}.sql`))
   await como(U.dueno, `select aprobar_dias($1)`, [await pedir(U.cli, 30, 31)])
   ok((await db.query(`select count(*)::int n from agenda_oficios where solicitud_id is not null`)).rows[0].n >= 1, 'días: se puede volver a poner')
 }

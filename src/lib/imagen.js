@@ -89,3 +89,11 @@ export async function verComprobante(ruta) {
   if (error) throw new Error('No se pudo abrir el comprobante')
   return data.signedUrl
 }
+
+/** Direcciones temporales (1 hora) de las fotos privadas de una solicitud. */
+export async function verFotosSolicitud(rutas) {
+  if (!rutas?.length) return []
+  const { data, error } = await supabase.storage.from('solicitudes').createSignedUrls(rutas, 3600)
+  if (error) throw new Error('No se pudieron abrir las fotos')
+  return data.map((x) => x.signedUrl).filter(Boolean)
+}
