@@ -1521,6 +1521,12 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   const c2 = (await como(U.dueno, `select id from consultas where cliente_id=$1`, [U.otro])).rows[0].id
   ok((await db.query(`select count(*)::int n from mensajes_consulta where consulta_id=$1 and es_llamada`, [c2])).rows[0].n === 3, 'llamada: la perdida queda en el chat')
   await como(U.otro, `select preguntar($1,'Es urgente, tengo una fuga')`, [of.id]); ok(true, 'llamada: después de llamar todavía puede preguntar')
+  // Pide días después de preguntar: queda una sola conversación
+  const antes = (await db.query(`select count(*)::int n from mensajes_consulta where consulta_id=$1`, [cid])).rows[0].n
+  const sol = (await db.query(`insert into solicitudes_dias(cliente_id,comercio_id,alias,colonia_id,descripcion,dias,desde,hasta) values ($1,$2,'Ana','c10-1','Repellar pared',array[hoy_sv()+20],hoy_sv()+20,hoy_sv()+20) returning id`, [U.cli, of.id])).rows[0].id
+  const pas = (await como(U.dueno, `select texto from mensajes_dias where solicitud_id=$1 order by created_at`, [sol])).rows
+  ok(antes > 0 && pas.length === antes && pas[0].texto === '¿Hace trabajos los domingos?' && !(await db.query(`select 1 from mensajes_consulta where consulta_id=$1`, [cid])).rows.length, 'contactar: la pregunta pasa a la solicitud')
+  ok((await db.query(`select count(*)::int n from mensajes_consulta where consulta_id=$1`, [c2])).rows[0].n === 4, 'contactar: las de otros vecinos no se mueven')
   await como(U.dueno, `update comercios set recibe_llamadas=false where id=$1`, [of.id])
   await falla('llamar a quien no recibe', U.cli, `select iniciar_llamada('consulta',$1,$2,$3)`, [cid, of.id, SDP])
   await falla('oficio ajeno llama', U.rep, `select iniciar_llamada('consulta',$1,$2,$3)`, [cid, of.id, SDP])

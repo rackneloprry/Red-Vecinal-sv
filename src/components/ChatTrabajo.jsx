@@ -15,6 +15,13 @@ const RAPIDAS = {
   cliente: ['¿Cuánto me cobra?', '¿Cuándo puede venir?', '¿Incluye los materiales?', 'Gracias 🙏'],
 }
 
+/** Lo último que dijo el otro y no se ha contestado, justo antes del botón de responder. */
+export function PorContestar({ mensajes, rol }) {
+  const m = [...mensajes].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]
+  if (!m || m.rol === rol) return null
+  return <p className="mt-3 line-clamp-3 w-full whitespace-pre-line rounded-xl bg-sky-50 px-3 py-2 text-base font-semibold text-sky-950 ring-1 ring-sky-200">{m.audio_path ? '🎤 Nota de voz' : m.texto}</p>
+}
+
 /** "Responder" si lo último lo dijo el otro, o si todavía no hay mensajes y su solicitud trae una pregunta. */
 export function textoContactar(mensajes, rol, descripcion = '') {
   const ultimo = [...mensajes].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]

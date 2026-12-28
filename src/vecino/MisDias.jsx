@@ -8,7 +8,7 @@ import { hoySV, textoDias } from '../lib/agendaDias.js'
 import { cuandoVisita, useAbrirChat } from '../lib/trabajos.js'
 import { Boton, Confirmar, cx } from '../components/ui.jsx'
 import { VerFotos } from '../components/FotosPrivadas.jsx'
-import ChatTrabajo, { BotonEscribir, textoContactar } from '../components/ChatTrabajo.jsx'
+import ChatTrabajo, { BotonEscribir, PorContestar, textoContactar } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 
 export default function MisDias() {
@@ -17,7 +17,7 @@ export default function MisDias() {
   const [otros, setOtros] = useState(null)
   const [cancelar, setCancelar] = useState(null)
   const d = useConsulta(async () => {
-    const f = await q(supabase.from('solicitudes_dias').select('*, comercios(id, nombre, dias_laborales, telefono_contacto), mensajes_dias(id, rol, leido_at, created_at)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(20))
+    const f = await q(supabase.from('solicitudes_dias').select('*, comercios(id, nombre, dias_laborales, telefono_contacto), mensajes_dias(id, rol, texto, audio_path, leido_at, created_at)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(20))
     const hace3 = Date.now() - 3 * 864e5
     return f.filter((s) => (s.estado === 'cancelada' ? s.cancelada_por === 'negocio' && new Date(s.updated_at) > hace3 : s.estado !== 'aprobada' || s.hasta >= hoySV()))
   }, [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'solicitudes_dias', filtro: `cliente_id=eq.${uid}` }, { tabla: 'mensajes_dias' }] : [] })
@@ -45,6 +45,7 @@ export default function MisDias() {
             {s.estado === 'propuesta' && s.aprobada_at && <p className="mt-1 text-sm text-stone-600">Mientras no respondás, seguís con {textoDias(s.dias)}.</p>}
             {s.estado === 'cancelada' ? <p className="mt-1 text-[15px] text-stone-700">{s.motivo ? `${s.motivo}. ` : ''}Podés publicar lo que necesitás y otros te mandan precio.</p> : (
               <div className="mt-3 flex flex-wrap items-center gap-2">
+                <PorContestar mensajes={s.mensajes_dias} rol="cliente" />
                 {s.estado === 'propuesta' && s.prop_dias && <Boton onClick={() => hacer(() => rpc('aceptar_dias', { p_id: s.id }), 'Listo, esos días son tuyos')}>Acepto esos días</Boton>}
                 <BotonEscribir texto={textoContactar(s.mensajes_dias, 'cliente')} sinLeer={s.mensajes_dias.filter((m) => m.rol === 'comercio' && !m.leido_at).length} onClick={() => setChat(s)} />
                 <Boton variante="contorno" onClick={() => setOtros(s)}>{s.estado === 'propuesta' || paso ? 'Elegir otros' : 'Cambiar días'}</Boton>

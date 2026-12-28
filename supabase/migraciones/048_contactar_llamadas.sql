@@ -139,6 +139,23 @@ language sql security definer set search_path = public as $$
   update mensajes_consulta set leido_at = now() where consulta_id = p_consulta and leido_at is null and rol <> rol_en_consulta(p_consulta)
 $$;
 
+-- Una sola conversación: si después de preguntar pide días, la pregunta y lo hablado pasan al chat de esa solicitud
+create or replace function public.pregunta_a_solicitud() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  select id into v_id from consultas where comercio_id = new.comercio_id and cliente_id = new.cliente_id for update;
+  if v_id is null then return new; end if;
+  insert into mensajes_dias(solicitud_id, autor_id, rol, texto, audio_path, duracion_s, leido_at, created_at)
+    select new.id, autor_id, rol, texto, audio_path, duracion_s, leido_at, created_at from mensajes_consulta where consulta_id = v_id and created_at > now() - interval '30 days';
+  delete from mensajes_consulta where consulta_id = v_id;
+  update consultas set respondida_at = null where id = v_id;
+  return new;
+end $$;
+revoke execute on function public.pregunta_a_solicitud() from public, anon, authenticated;
+drop trigger if exists pregunta_a_solicitud on public.solicitudes_dias;
+create trigger pregunta_a_solicitud after insert on public.solicitudes_dias for each row execute function public.pregunta_a_solicitud();
+
 -- ---------- Llamadas ----------
 create or replace function public.iniciar_llamada(p_tipo text, p_ref uuid, p_comercio uuid, p_oferta text) returns public.llamadas
 language plpgsql security definer set search_path = public as $$

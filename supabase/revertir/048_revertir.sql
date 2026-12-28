@@ -1,4 +1,6 @@
 -- Deshace la 048: quita las preguntas, su chat y las llamadas dentro de la app.
+drop trigger if exists pregunta_a_solicitud on public.solicitudes_dias;
+drop function if exists public.pregunta_a_solicitud() cascade;
 drop function if exists public.terminar_llamada(uuid), public.contestar_llamada(uuid, text), public.llamada_entrante(), public.iniciar_llamada(text, uuid, uuid, text),
   public.leer_chat_consulta(uuid), public.preguntar(uuid, text), public.enviar_mensaje_consulta(uuid, text, text, int), public.consulta_con(uuid);
 create or replace function public.puede_audio_chat(p_ruta text) returns boolean
