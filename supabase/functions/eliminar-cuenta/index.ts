@@ -28,6 +28,12 @@ Deno.serve(async (req) => {
     const { data: fotos, error } = await db.rpc('eliminar_datos_de', { p_uid: uid })
     if (error) return json({ error: error.message }, 409)
     if (Array.isArray(fotos) && fotos.length) await db.storage.from('identidad').remove(fotos)
+    // Comprobantes de pago: carpeta privada de esta persona
+    for (let i = 0; i < 20; i++) {
+      const { data: comp } = await db.storage.from('comprobantes').list(`${uid}/pago`, { limit: 100 })
+      if (!comp?.length) break
+      await db.storage.from('comprobantes').remove(comp.map((x) => `${uid}/pago/${x.name}`))
+    }
     const { error: e2 } = await db.auth.admin.deleteUser(uid)
     if (e2) return json({ error: 'No se pudo terminar de borrar la cuenta. Escribinos y lo hacemos.' }, 500)
     return json({ ok: true })

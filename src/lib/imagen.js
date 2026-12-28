@@ -53,7 +53,7 @@ export async function comprimirImagen(archivo, maxLado = MAX_LADO) {
 }
 
 /**
- * Comprime y sube. carpeta: 'productos' | 'garaje' | 'comprobantes' | 'logos' | 'rutas'
+ * Comprime y sube. carpeta: 'productos' | 'garaje' | 'logos' | 'rutas'. Lo privado va por subirFotoPrivada.
  * Devuelve la URL pública.
  */
 export async function subirImagen(archivo, carpeta) {
@@ -70,13 +70,22 @@ export async function subirImagen(archivo, carpeta) {
 /**
  * Fotos de DUI: van al bucket PRIVADO "identidad" (solo el coordinador las ve y se
  * borran al decidir). Más resolución para que se lea el documento. Devuelve la ruta.
+ * Con bucket 'comprobantes': los ve quien los subió y el negocio del pedido.
  */
-export async function subirFotoPrivada(archivo, carpeta = 'dui') {
+export async function subirFotoPrivada(archivo, carpeta = 'dui', bucket = 'identidad') {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Necesitás una sesión para subir fotos')
   const { blob, tipo } = await comprimirImagen(archivo, 1400)
   const ruta = `${user.id}/${carpeta}/${crypto.randomUUID()}.${tipo === 'image/webp' ? 'webp' : 'jpg'}`
-  const { error } = await supabase.storage.from('identidad').upload(ruta, blob, { contentType: tipo, upsert: false })
+  const { error } = await supabase.storage.from(bucket).upload(ruta, blob, { contentType: tipo, upsert: false })
   if (error) throw new Error(`No se pudo subir la foto: ${error.message}`)
   return ruta
+}
+
+/** Dirección temporal (10 min) de un comprobante. Los pedidos viejos traen la dirección completa. */
+export async function verComprobante(ruta) {
+  if (!ruta || /^https?:/.test(ruta)) return ruta || null
+  const { data, error } = await supabase.storage.from('comprobantes').createSignedUrl(ruta, 600)
+  if (error) throw new Error('No se pudo abrir el comprobante')
+  return data.signedUrl
 }

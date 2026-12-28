@@ -268,7 +268,7 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
           ))}
         </div>
       )}
-      <p className="mb-3 text-center text-xs text-stone-500">Los números no se comparten. Este chat se cierra 2 horas después de entregar el pedido.</p>
+      <p className="mb-3 text-center text-xs text-stone-500">El número solo se muestra si tocás Llamar. Este chat se cierra 2 horas después de entregar el pedido.</p>
       <ErrorCaja error={msgs.error} onReintentar={msgs.recargar} />
       {msgs.cargando && !msgs.data ? <Cargando /> : (
         <div className="space-y-2">

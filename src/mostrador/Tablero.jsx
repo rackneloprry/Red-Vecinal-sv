@@ -2,8 +2,9 @@
  * Tablero KDS manos libres: Nuevos / Programados / En preparación / Listos.
  * Alerta sonora + lectura por voz al entrar un pedido (vía Realtime).
  */
+import { VerComprobante } from '../components/Comprobante.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bike, Footprints, ChefHat, CheckCircle2, PackageCheck, XCircle, Clock, Banknote, Smartphone, ShieldCheck, Store, Moon, Gauge, Image as ImageIcon, Undo2, MessageSquareWarning, PencilLine } from 'lucide-react'
+import { Bike, Footprints, ChefHat, CheckCircle2, PackageCheck, XCircle, Clock, Banknote, Smartphone, ShieldCheck, Store, Moon, Gauge, Image as Undo2, MessageSquareWarning, PencilLine } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
@@ -168,7 +169,7 @@ function Ticket({ p, onAccion, onCancelar, onPago, onRegresar, onSolicitud, onEd
           <Boton variante="contorno" onClick={() => { onPago(p, false); setVerComprobante(false) }}>No coincide</Boton>
           <Boton onClick={() => { onPago(p, true); setVerComprobante(false) }}><ShieldCheck className="h-4 w-4" /> Pago verificado</Boton>
         </div>}>
-        {p.comprobante_url ? <img src={p.comprobante_url} alt="Comprobante" className="w-full rounded-2xl ring-1 ring-stone-200" /> : <Vacio icono={ImageIcon} titulo="Sin comprobante" />}
+        {verComprobante && <VerComprobante ruta={p.comprobante_url} />}
         <p className="mt-3 text-center text-sm">Monto esperado: <b>{usd(p.total)}</b></p>
       </Hoja>
     </article>

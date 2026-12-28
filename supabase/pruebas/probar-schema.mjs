@@ -1217,3 +1217,21 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await db.exec(leer('../migraciones/036_disponible_ahora.sql'))
   ok((await db.query(`select count(*)::int n from anuncios`)).rows[0].n === 0, 'la 036 se puede volver a aplicar')
 }
+
+// 037: comprobantes privados
+{
+  const sube = (u, n) => como(u, `insert into storage.objects(bucket_id,name) values ('comprobantes',$1)`, [n])
+  const ve = async (u, n) => (await como(u, `select count(*)::int n from storage.objects where bucket_id='comprobantes' and name=$1`, [n])).rows[0].n
+  const mio = `${U.cli}/pago/a.webp`
+  await sube(U.cli, mio)
+  await falla('comprobante en carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('comprobantes',$1)`, [`${U.dueno}/pago/x.webp`])
+  ok(await ve(U.cli, mio) === 1 && await ve(U.dueno, mio) === 0 && await ve(U.rep, mio) === 0, 'comprobante: antes del pedido solo lo ve quien lo subió')
+  const { rows: [ped] } = await db.query(`select id, cliente_id, comercio_id from pedidos where cliente_id=$1 and comercio_id=$2 limit 1`, [U.cli, com])
+  await db.query(`update pedidos set comprobante_url=$1 where id=$2`, [mio, ped.id])
+  ok(await ve(U.dueno, mio) === 1 && await ve(U.rep, mio) === 0 && await ve(U.admin, mio) === 1, 'comprobante: lo ve el negocio de ese pedido y el coordinador, no el repartidor')
+  let paso = true
+  try { await db.query(`update pedidos set comprobante_url=$1 where id=$2`, [`${U.rep}/pago/z.webp`, ped.id]) } catch { paso = false }
+  ok(!paso, 'comprobante: no se puede poner el de otra persona')
+  await db.query(`update pedidos set comprobante_url='https://x.sv/viejo.webp' where id=$1`, [ped.id])
+  ok((await db.query(`select public from storage.buckets where id='comprobantes'`)).rows[0].public === false, 'comprobante: el espacio es privado y los pedidos viejos siguen sirviendo')
+}

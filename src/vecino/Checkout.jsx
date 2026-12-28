@@ -3,6 +3,7 @@
  * (lo antes posible / programado), envío gratis dinámico, efectivo con
  * cálculo de vuelto o transferencia con comprobante. El servidor valida todo.
  */
+import { SubirComprobante } from '../components/Comprobante.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus, Trash2, Footprints, Bike, AlertTriangle, Banknote, Smartphone, Copy, MapPin, Gift, CalendarClock, Zap, BookOpen } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
@@ -13,7 +14,7 @@ import { FormUbicacion } from './Ubicacion.jsx'
 import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon, disponibleFiado, flujoDe } from '../lib/negocio.js'
 import { useFiado } from './Fiado.jsx'
 import { copiarTexto } from '../lib/alertas.js'
-import { Hoja, Boton, ErrorCaja, SubirFoto, Campo, inputClase, EtiquetaProximidad, cx } from '../components/ui.jsx'
+import { Hoja, Boton, ErrorCaja, Campo, inputClase, EtiquetaProximidad, cx } from '../components/ui.jsx'
 
 function OpcionEntrega({ activa, onClick, icono: Icono, titulo, precio, eta, deshabilitada, nota }) {
   return (
@@ -265,7 +266,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
                   </button>
                 )}
               </div>
-              <SubirFoto valor={comprobante} onChange={setComprobante} carpeta="comprobantes" etiqueta="Subir foto del comprobante" />
+              <SubirComprobante valor={comprobante} onChange={setComprobante} />
             </div>
           )}
         </div>

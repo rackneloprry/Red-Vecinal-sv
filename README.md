@@ -108,6 +108,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `034_red.sql`: mapa de la Red (`admin_red`): relaciones entre zonas, comercios, productos, ambulantes e invitaciones; cada relación exige 3 clientes distintos (los cortes, 5).
   - `035_recorridos_fiado_medicamentos.sql`: recorridos por usuario con código mensual y registro de consultas (interno), fiado en totales desde 5 personas y bloqueo de medicamentos en el inventario.
   - `036_disponible_ahora.sql`: anuncios "Disponible ahora", "Apartar" con ambulantes, "Avisame" y ventas por turnos en Inteligencia. Volver a desplegar: `supabase functions deploy avisar`. Para deshacerla: `supabase/revertir/036_revertir.sql`.
+  - `037_comprobantes_privados.sql`: los comprobantes de transferencia van a un espacio privado (`comprobantes`). Volver a desplegar: `supabase functions deploy eliminar-cuenta`.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 
@@ -191,7 +192,7 @@ Para instalarla como app: en Android, Chrome → menú ⋮ → **Instalar app**.
 
 ## Seguridad y límites conocidos
 
-- **Comprobantes de pago.** Están en un bucket público con rutas UUID imposibles de adivinar. Si querés máxima privacidad, mové la carpeta `comprobantes/` a un bucket privado con URLs firmadas.
+- **Comprobantes de pago.** Bucket privado `comprobantes`: los abren quien pagó, el negocio de ese pedido y el coordinador, con direcciones que vencen en 10 minutos.
 - **Avisos.** Las alertas (sonido, voz, vibración) funcionan mientras la app está abierta. Las notificaciones push con la app cerrada no están incluidas. Para eso se necesita Web Push con VAPID y una Edge Function.
 - **Lectura por voz.** Usa `speechSynthesis` y depende de que el teléfono tenga una voz en español instalada.
 - **Pantalla encendida.** `wakeLock` funciona en Chrome Android y en Safari desde iOS 16.4.
