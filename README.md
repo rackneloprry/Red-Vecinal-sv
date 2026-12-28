@@ -113,6 +113,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `039_citas.sql`: los mensajes de la base dicen “cita” en vez de “turno”.
   - `040_trabajos.sql`: el vecino publica lo que necesita y los oficios dan precio, piden ir a ver o se escriben por chat. Volver a desplegar: `supabase functions deploy avisar` y `eliminar-cuenta`.
   - `041_pedir_dias.sql`: el vecino pide días a un oficio; él aprueba y a los demás les propone los siguientes. Volver a desplegar: `supabase functions deploy avisar`.
+  - `042_dias_sueltos.sql`: los días pedidos se guardan uno por uno (seguidos o salteados). Volver a desplegar: `supabase functions deploy avisar`.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

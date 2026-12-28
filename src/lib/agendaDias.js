@@ -59,10 +59,24 @@ export const enlaceWhatsApp = (tel, texto) => {
 
 const partes = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return { s: DIAS_LARGOS[d.getUTCDay()], n: d.getUTCDate(), m: MESES[d.getUTCMonth()] } }
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-/** "lunes 5 de enero" o "lunes 5 al miércoles 7 de enero" */
-export function textoRango(desde, hasta) {
-  if (!desde) return ''
-  const a = partes(desde), b = partes(hasta ?? desde)
-  if (desde === (hasta ?? desde)) return `${a.s} ${a.n} de ${a.m}`
-  return `${a.s} ${a.n}${a.m === b.m ? '' : ` de ${a.m}`} al ${b.s} ${b.n} de ${b.m}`
+/** Días marcados en palabras: "lunes 4 de enero", "lunes 4 al miércoles 6 y viernes 8 de enero" */
+export function textoDias(lista) {
+  const f = [...(lista ?? [])].sort()
+  if (!f.length) return ''
+  const tramos = []
+  for (const d of f) {
+    const t = tramos[tramos.length - 1]
+    if (t && sumarDias(t[1], 1) === d) t[1] = d
+    else tramos.push([d, d])
+  }
+  // Dos días seguidos se leen "lunes 4 y martes 5"; de tres en adelante, "al"
+  const piezas = tramos.flatMap(([a, b]) => (a === b ? [[a]] : sumarDias(a, 1) === b ? [[a], [b]] : [[a, b]]))
+  const mes = (iso) => partes(iso).m
+  const textos = piezas.map((x, i) => {
+    const a = partes(x[0]), fin = x[x.length - 1], b = partes(fin)
+    const sig = piezas[i + 1]?.[0]
+    const conMes = !sig || mes(sig) !== mes(fin) ? ` de ${b.m}` : ''
+    return x.length === 1 ? `${a.s} ${a.n}${conMes}` : `${a.s} ${a.n}${a.m === b.m ? '' : ` de ${a.m}`} al ${b.s} ${b.n}${conMes}`
+  })
+  return textos.length === 1 ? textos[0] : `${textos.slice(0, -1).join(', ')} y ${textos[textos.length - 1]}`
 }

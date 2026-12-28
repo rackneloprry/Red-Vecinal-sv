@@ -4,7 +4,7 @@ import { CalendarCheck, CalendarClock, CalendarX } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { hoySV, textoRango } from '../lib/agendaDias.js'
+import { hoySV, textoDias } from '../lib/agendaDias.js'
 import { cuandoVisita } from '../lib/trabajos.js'
 import { Boton, Confirmar, cx } from '../components/ui.jsx'
 import PedirDias from '../components/PedirDias.jsx'
@@ -34,13 +34,13 @@ export default function MisDias() {
           <article key={s.id} className={cx('rounded-2xl bg-white p-4 ring-1', tono)}>
             <p className="flex items-start gap-2 text-[15px] font-bold text-stone-700"><Icono className="h-5 w-5 shrink-0" /> {titulo}</p>
             <p className={cx('mt-1 text-lg font-black leading-snug first-letter:uppercase', s.estado === 'cancelada' ? 'text-stone-500 line-through' : 'text-stone-900')}>
-              {s.estado === 'propuesta' ? (s.prop_desde ? textoRango(s.prop_desde, s.prop_hasta) : 'Elegí otros días') : textoRango(s.desde, s.hasta)}</p>
+              {s.estado === 'propuesta' ? (s.prop_dias ? textoDias(s.prop_dias) : 'Elegí otros días') : textoDias(s.dias)}</p>
             <p className="line-clamp-2 text-[15px] text-stone-600">{s.descripcion}</p>
-            {s.estado === 'propuesta' && s.prop_desde && vence && <p className="mt-1 text-sm text-stone-600">Te los guardamos hasta el {cuandoVisita(s.guardado_hasta)}</p>}
-            {s.estado === 'propuesta' && s.aprobada_at && <p className="mt-1 text-sm text-stone-600">Mientras no respondás, seguís con {textoRango(s.desde, s.hasta)}.</p>}
+            {s.estado === 'propuesta' && s.prop_dias && vence && <p className="mt-1 text-sm text-stone-600">Te los guardamos hasta el {cuandoVisita(s.guardado_hasta)}</p>}
+            {s.estado === 'propuesta' && s.aprobada_at && <p className="mt-1 text-sm text-stone-600">Mientras no respondás, seguís con {textoDias(s.dias)}.</p>}
             {s.estado === 'cancelada' ? <p className="mt-1 text-[15px] text-stone-700">{s.motivo ? `${s.motivo}. ` : ''}Podés publicar lo que necesitás y otros te mandan precio.</p> : (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {s.estado === 'propuesta' && s.prop_desde && <Boton onClick={() => hacer(() => rpc('aceptar_dias', { p_id: s.id }), 'Listo, esos días son tuyos')}>Acepto esos días</Boton>}
+                {s.estado === 'propuesta' && s.prop_dias && <Boton onClick={() => hacer(() => rpc('aceptar_dias', { p_id: s.id }), 'Listo, esos días son tuyos')}>Acepto esos días</Boton>}
                 <Boton variante="contorno" onClick={() => setOtros(s)}>{s.estado === 'propuesta' || paso ? 'Elegir otros' : 'Cambiar días'}</Boton>
                 <button type="button" onClick={() => setCancelar(s)} className="min-h-[44px] px-2 text-sm font-bold text-stone-600 underline">Cancelar</button>
               </div>

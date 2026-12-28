@@ -279,21 +279,21 @@ Deno.serve(async (req) => {
       const esCliente = s.cliente_id === uid
       if (!esCliente && !eq.ids.includes(uid)) return json({ error: 'No es tuyo' }, 403)
       const dia = (f: string) => new Date(`${f}T12:00:00Z`).toLocaleDateString('es-SV', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
-      const rango = (a: string | null, b: string | null) => (!a ? 'Elegí otros días' : a === b ? dia(a) : `${dia(a)} al ${dia(b!)}`)
+      const cuales = (l: string[] | null) => (!l?.length ? 'Elegí otros días' : l.length === 1 ? dia(l[0]) : `${l.length} días, desde el ${dia(l[0])}`)
       const alVecino = (x: typeof s, titulo: string, detalle: string) => mandar([x.cliente_id], { titulo, cuerpo: CORTO, detalle: `${eq.nombre} · ${detalle}`, url: '/?ver=servicios', etiqueta: `dias-${x.id}` })
       let n = 0
       if (await primeraVez(`dias:${s.id}:${s.updated_at}`)) {
         if (esCliente) {
           const titulo = s.estado === 'pendiente' ? '📅 Nueva solicitud' : s.estado === 'aprobada' ? '✅ Aceptaron los días' : s.estado === 'cancelada' ? '❌ Solicitud cancelada' : null
-          if (titulo) n += await mandar(eq.ids.filter((x) => x !== uid), { titulo, cuerpo: CORTO, detalle: `${s.alias} · ${rango(s.desde, s.hasta)}`, url: '/mostrador?ver=trabajos', etiqueta: `dias-${s.id}` }, eq)
-        } else if (s.estado === 'aprobada') n += await alVecino(s, '✅ Aprobaron tus días', rango(s.desde, s.hasta))
-        else if (s.estado === 'propuesta') n += await alVecino(s, '📅 Te proponen otros días', rango(s.prop_desde, s.prop_hasta))
-        else if (s.estado === 'cancelada') n += await alVecino(s, '❌ No puede esos días', s.motivo || rango(s.desde, s.hasta))
+          if (titulo) n += await mandar(eq.ids.filter((x) => x !== uid), { titulo, cuerpo: CORTO, detalle: `${s.alias} · ${cuales(s.dias)}`, url: '/mostrador?ver=trabajos', etiqueta: `dias-${s.id}` }, eq)
+        } else if (s.estado === 'aprobada') n += await alVecino(s, '✅ Aprobaron tus días', cuales(s.dias))
+        else if (s.estado === 'propuesta') n += await alVecino(s, '📅 Te proponen otros días', cuales(s.prop_dias))
+        else if (s.estado === 'cancelada') n += await alVecino(s, '❌ No puede esos días', s.motivo || cuales(s.dias))
       }
       // A quienes se movió porque estos días se los llevó otro
       if (s.estado === 'aprobada') {
         const { data: mov } = await db.from('solicitudes_dias').select('*').eq('movida_por', s.id).eq('estado', 'propuesta')
-        for (const x of mov ?? []) if (await primeraVez(`dias:${x.id}:${x.updated_at}`)) n += await alVecino(x, '📅 Te proponen otros días', rango(x.prop_desde, x.prop_hasta))
+        for (const x of mov ?? []) if (await primeraVez(`dias:${x.id}:${x.updated_at}`)) n += await alVecino(x, '📅 Te proponen otros días', cuales(x.prop_dias))
       }
       return json({ enviados: n })
     }

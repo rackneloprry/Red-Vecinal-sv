@@ -3,14 +3,14 @@ import { useState } from 'react'
 import { CalendarDays, MapPin, Phone, Users } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
-import { hoySV, textoRango } from '../lib/agendaDias.js'
+import { hoySV, textoDias } from '../lib/agendaDias.js'
 import { soloTel } from '../lib/trabajos.js'
 import { direccionTexto, haceCuanto } from '../lib/formato.js'
 import { Boton, Campo, Confirmar, Hoja, Vacio, inputClase, cx } from '../components/ui.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 
 const ORDEN = { pendiente: 0, propuesta: 1, aprobada: 2 }
-const choca = (a, b) => a.id !== b.id && a.desde <= b.hasta && a.hasta >= b.desde
+const choca = (a, b) => a.id !== b.id && a.dias.some((f) => b.dias.includes(f))
 
 export default function MePiden({ comercio, solicitudes, onCambio }) {
   const { avisar } = useApp()
@@ -37,7 +37,7 @@ export default function MePiden({ comercio, solicitudes, onCambio }) {
         return (
           <article key={s.id} className={cx('rounded-2xl bg-white p-4 ring-1', s.estado === 'aprobada' ? 'ring-2 ring-vecinal-500' : 'ring-stone-200')}>
             <p className="text-sm font-bold text-vecinal-700">{s.estado === 'aprobada' ? 'Aprobado' : s.estado === 'propuesta' ? `Falta que ${s.alias} responda` : paso ? 'La fecha ya pasó' : `${s.alias} te pide`}</p>
-            <p className="text-lg font-black leading-snug text-stone-900 first-letter:uppercase">{s.estado === 'propuesta' ? (s.prop_desde ? textoRango(s.prop_desde, s.prop_hasta) : 'Va a elegir otros días') : textoRango(s.desde, s.hasta)}</p>
+            <p className="text-lg font-black leading-snug text-stone-900 first-letter:uppercase">{s.estado === 'propuesta' ? (s.prop_dias ? textoDias(s.prop_dias) : 'Va a elegir otros días') : textoDias(s.dias)}</p>
             <p className="mt-1 whitespace-pre-line text-base text-stone-800">{s.descripcion}</p>
             <p className="mt-1 flex items-center gap-1 text-sm text-stone-500"><MapPin className="h-4 w-4" /> {s.colonias?.corto} · {haceCuanto(s.created_at)}</p>
             {tambien.length > 0 && <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-maiz-50 p-2.5 text-[15px] font-bold text-stone-800 ring-1 ring-maiz-200"><Users className="h-5 w-5 shrink-0" /> También {tambien.length === 1 ? 'quiere' : 'quieren'} esos días: {tambien.map((x) => x.alias).join(', ')}</p>}
@@ -53,7 +53,7 @@ export default function MePiden({ comercio, solicitudes, onCambio }) {
         )
       })}
       <Confirmar abierta={Boolean(aprobar)} titulo={`¿Aprobar a ${aprobar?.s.alias ?? ''}?`} cargando={ocupado} textoOk="Aprobar"
-        texto={aprobar ? `${aprobar.mueve.map((m) => (m.desde ? `A ${m.alias} le ofrecemos: ${textoRango(m.desde, m.hasta)}.` : `A ${m.alias} le pedimos que elija otros días.`)).join(' ')} Puede aceptar, elegir otros o cancelar.` : ''}
+        texto={aprobar ? `${aprobar.mueve.map((m) => (m.dias ? `A ${m.alias} le ofrecemos: ${textoDias(m.dias)}.` : `A ${m.alias} le pedimos que elija otros días.`)).join(' ')} Puede aceptar, elegir otros o cancelar.` : ''}
         onCancelar={() => setAprobar(null)} onOk={() => { const { s } = aprobar; setAprobar(null); hacer(() => rpc('aprobar_dias', { p_id: s.id }), 'Aprobado. Ya está en tus días') }} />
       {otros && <PedirDias comercio={comercio} solicitud={otros} rol="negocio" onCerrar={() => setOtros(null)} onListo={onCambio} />}
       {cancelar && (
