@@ -7,7 +7,7 @@ import { Valoracion } from './Valoracion.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { subDe, subsDe, nombreRubro } from '../lib/negocio.js'
 import { CategoryIcon } from './CategoryIcon.jsx'
-import { cx } from './ui.jsx'
+import { InsigniaDemo, cx } from './ui.jsx'
 import { FotoAmpliable } from './VisorFoto.jsx'
 
 const TONOS = {
@@ -84,13 +84,15 @@ export function SinPublicar({ comercio }) {
   )
 }
 
-/** "★ 4.5 (12) · Horario, reseñas y contacto ›": abre el perfil del negocio. */
-export function BotonPerfil({ comercio, className }) {
+/** Nombre del negocio en su tarjeta: al tocarlo abre el perfil (horario, reseñas y contacto). */
+export function NombreNegocio({ comercio }) {
   const { abrirPerfil, resenasActivas } = useApp()
-  const conResenas = resenasActivas && comercio.num_resenas > 0
   return (
-    <button type="button" onClick={() => abrirPerfil(comercio.id)} className={cx('mt-1 inline-flex min-h-[36px] items-center gap-1.5 text-sm font-bold text-vecinal-700', className)}>
-      <Valoracion comercio={comercio} /> <span className="underline underline-offset-2">{conResenas ? 'Reseñas, horario y contacto' : 'Ver perfil, horario y contacto'}</span><ChevronRight className="h-4 w-4" />
-    </button>
+    <h3>
+      <button type="button" onClick={() => abrirPerfil(comercio.id)} aria-label={`Ver el perfil de ${comercio.nombre}`} className="-my-1.5 w-full py-1.5 text-left font-bold leading-tight text-stone-900 active:text-vecinal-700">
+        {comercio.nombre}<ChevronRight className="ml-0.5 inline h-4 w-4 align-[-2px] text-stone-400" /> <InsigniaDemo visible={comercio.es_demo} className="align-middle" />
+        {resenasActivas && comercio.num_resenas > 0 && <span className="mt-0.5 block text-sm"><Valoracion comercio={comercio} /></span>}
+      </button>
+    </h3>
   )
 }

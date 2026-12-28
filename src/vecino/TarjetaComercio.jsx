@@ -7,9 +7,9 @@ import { Plus, ChevronDown, ChevronUp, Clock, Bike, Footprints, AlertTriangle, G
 import { useApp } from '../context/AppContext.jsx'
 import { usd } from '../lib/formato.js'
 import { etaRecoger, etaDomicilio, insigniaEnvioGratis, NIVEL_FILA } from '../lib/negocio.js'
-import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio, SinPublicar, BotonPerfil } from '../components/Negocio.jsx'
+import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio, SinPublicar, NombreNegocio } from '../components/Negocio.jsx'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
-import { EstadoTienda, EtiquetaProximidad, cx, InsigniaDemo } from '../components/ui.jsx'
+import { EstadoTienda, EtiquetaProximidad, cx } from '../components/ui.jsx'
 import { BotonFiado } from './Fiado.jsx'
 import { QueNecesitas } from './Pedir.jsx'
 import { ordenarParaAhora } from '../lib/entender.js'
@@ -97,9 +97,8 @@ export default function TarjetaComercio({ comercio, productos, onAgregar, rankin
         <div className="flex gap-3">
           <LogoNegocio comercio={comercio} ampliable />
           <div className="min-w-0 flex-1">
-            <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
+            <NombreNegocio comercio={comercio} />
             <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /> · {comercio.pasaje}</p>
-            <BotonPerfil comercio={comercio} />
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <EtiquetaMio comercio={comercio} />
               <EstadoTienda comercio={comercio} />

@@ -15,9 +15,9 @@ import RecomendarNegocio from './RecomendarNegocio.jsx'
 import NegociosLejanos, { useNegociosLejanos } from './NegociosLejanos.jsx'
 import { TarjetaAlquiler } from './Alquileres.jsx'
 import { BotonFiado } from './Fiado.jsx'
-import { Chips, Vacio, Boton, EtiquetaProximidad, EstadoTienda, InsigniaDemo, cx } from '../components/ui.jsx'
+import { Chips, Vacio, Boton, EtiquetaProximidad, EstadoTienda, cx } from '../components/ui.jsx'
 import { insigniaEnvioGratis, flujoDe, esInmueble } from '../lib/negocio.js'
-import { LogoNegocio, NombreRubro, SinPublicar, BotonPerfil } from '../components/Negocio.jsx'
+import { LogoNegocio, NombreRubro, SinPublicar, NombreNegocio } from '../components/Negocio.jsx'
 import { useFiltrosTaxonomia } from './filtros.js'
 import Necesito from './Necesito.jsx'
 import { TarjetaOficio } from './Oficios.jsx'
@@ -39,9 +39,8 @@ function TarjetaServicio({ comercio, productos, onAgregar, onAgendar }) {
       <div className="flex gap-3">
         <LogoNegocio comercio={comercio} tono="violeta" ampliable />
         <div className="min-w-0 flex-1">
-          <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
+          <NombreNegocio comercio={comercio} />
           <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /></p>
-          <BotonPerfil comercio={comercio} />
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <EstadoTienda comercio={comercio} />
             <EtiquetaProximidad anillo={comercio.anillo} coloniaId={comercio.colonia_id} conEnvio={articulos.length > 0} />

@@ -9,9 +9,9 @@ import { Phone, MessageCircle, CalendarDays, BadgeDollarSign, Clock } from 'luci
 import { useApp } from '../context/AppContext.jsx'
 import { esAlquiler } from '../lib/negocio.js'
 import { disponibilidad, textoDisponibilidad, DIAS_CORTOS, diaSemana, enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
-import { Boton, Hoja, EtiquetaProximidad, InsigniaDemo, cx } from '../components/ui.jsx'
+import { Boton, Hoja, EtiquetaProximidad, cx } from '../components/ui.jsx'
 import PedirDias from '../components/PedirDias.jsx'
-import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio, BotonPerfil } from '../components/Negocio.jsx'
+import { LogoNegocio, NombreRubro, BotonFavorito, EtiquetaMio, NombreNegocio } from '../components/Negocio.jsx'
 
 // Para alquileres por días (camión, herramientas, trajes) se pregunta por el alquiler, no por "un trabajo"
 const mensajeOficio = (taxonomia, c) => (esAlquiler(taxonomia, c)
@@ -31,10 +31,10 @@ export function TarjetaOficio({ comercio, marcas }) {
   return (
     <article className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-stone-200/70">
       <div className="flex gap-1">
-      <button type="button" onClick={() => setAbierto(true)} className="flex min-w-0 flex-1 gap-3 text-left">
+      <div className="flex min-w-0 flex-1 gap-3">
         <LogoNegocio comercio={comercio} tono="ambar" />
         <div className="min-w-0 flex-1">
-          <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
+          <NombreNegocio comercio={comercio} />
           <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /></p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <EtiquetaMio comercio={comercio} />
@@ -45,10 +45,9 @@ export function TarjetaOficio({ comercio, marcas }) {
             <EtiquetaProximidad anillo={comercio.anillo} coloniaId={comercio.colonia_id} conEnvio={false} comercio={comercio} />
           </div>
         </div>
-      </button>
+      </div>
       <BotonFavorito comercio={comercio} />
       </div>
-      <BotonPerfil comercio={comercio} />
       <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-stone-800"><BadgeDollarSign className="h-4 w-4 text-amber-600" /> {comercio.tarifa_referencia || 'A convenir'}</p>
       <MiniSemana dias={disp.dias.slice(0, 7)} />
       {disp.proximo && <Boton className="mt-3 w-full" onClick={() => setPedir(true)}><CalendarDays className="h-4 w-4" /> Pedir un día</Boton>}

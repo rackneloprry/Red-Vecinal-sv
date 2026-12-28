@@ -8,8 +8,8 @@ import { useApp } from '../context/AppContext.jsx'
 import { usd } from '../lib/formato.js'
 import { enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
 import { PERIODOS } from '../lib/negocio.js'
-import { EtiquetaProximidad, InsigniaDemo } from '../components/ui.jsx'
-import { LogoNegocio, NombreRubro, BotonFavorito, BotonPerfil } from '../components/Negocio.jsx'
+import { EtiquetaProximidad } from '../components/ui.jsx'
+import { LogoNegocio, NombreRubro, BotonFavorito, NombreNegocio } from '../components/Negocio.jsx'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
 
 export const telefonoAlquiler = (c) => c.telefono_contacto || c.telefono || ''
@@ -27,9 +27,8 @@ export function TarjetaAlquiler({ comercio, productos }) {
         <div className="flex min-w-0 flex-1 gap-3">
           <LogoNegocio comercio={comercio} tono="ambar" ampliable />
           <div className="min-w-0 flex-1">
-            <h3 className="font-bold leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h3>
+            <NombreNegocio comercio={comercio} />
             <p className="text-xs text-stone-500"><NombreRubro comercio={comercio} todas /></p>
-            <BotonPerfil comercio={comercio} />
             <div className="mt-1.5 flex flex-wrap gap-1.5"><EtiquetaProximidad anillo={comercio.anillo} coloniaId={comercio.colonia_id} conEnvio={false} comercio={comercio} /></div>
           </div>
         </div>
