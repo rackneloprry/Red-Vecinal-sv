@@ -83,7 +83,7 @@ export function Contactar({ comercio, onCerrar }) {
             <textarea rows={3} maxLength={500} className={inputClase} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. ¿puede venir a ver una fuga?" /></label>
           <p className="text-sm text-stone-600">Cuando te responda se abre el chat. No ve tu número.</p>
           {comercio.recibe_llamadas !== false && (
-            <div className="space-y-2 border-t border-stone-100 pt-4"><p className="text-base font-bold text-stone-900">¿Es urgente?</p><BotonLlamar className="!bg-white !text-vecinal-800 ring-1 ring-vecinal-300" tipo="consulta" refId={c?.id ?? null} comercioId={comercio.id} nombre={quien} /></div>
+            <div className="space-y-2 border-t border-stone-100 pt-4"><p className="text-base font-bold text-stone-900">¿Es urgente?</p><BotonLlamar contorno tipo="consulta" refId={c?.id ?? null} comercioId={comercio.id} nombre={quien} /></div>
           )}
         </div>
       )}
