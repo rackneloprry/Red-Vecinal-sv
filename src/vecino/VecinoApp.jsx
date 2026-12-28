@@ -2,9 +2,9 @@
  * Vista principal del vecino: encabezado con dirección, búsqueda, interruptor
  * de vecindarios cercanos, 4 pestañas, carrito flotante y acceso a "Mis pedidos".
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic, Compass } from 'lucide-react'
+import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic, Compass, Menu } from 'lucide-react'
 import Inicio, { ATAJOS, HojaTienda } from './Inicio.jsx'
 import PerfilNegocio from './PerfilNegocio.jsx'
 import { useTiendasCercanas } from './Pedir.jsx'
@@ -20,6 +20,7 @@ import { Hoja, Boton, Cargando, ErrorCaja, cx } from '../components/ui.jsx'
 import Bienvenida, { FormUbicacion } from './Ubicacion.jsx'
 import EscuchandoVoz, { ErrorVoz } from '../components/EscuchandoVoz.jsx'
 import { BotonInstalarArriba } from '../components/InstalarApp.jsx'
+import MenuLateral from './MenuLateral.jsx'
 import Campana from '../components/Campana.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import ComidaTab from './ComidaTab.jsx'
@@ -147,84 +148,73 @@ export default function VecinoApp() {
   })
   const props = useMemo(() => ({ catalogo: catalogo.data, ranking, busqueda, abrirCarrito: () => setCheckout(true) }), [catalogo.data, ranking, busqueda])
 
-  if (!ubicacion && !visita) return <><Bienvenida />{perfil}</>
+  // El buscador ya no se ve: aparece la lupa arriba a la izquierda
+  const cajaBuscar = useRef(null)
+  const campoBuscar = useRef(null)
+  const [lupa, setLupa] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const cerrarMenu = useCallback(() => setMenu(false), [])
+  const sinLugar = !ubicacion && !visita
+  useEffect(() => {
+    if (!cajaBuscar.current) return undefined
+    const o = new IntersectionObserver(([e]) => setLupa(!e.isIntersecting && e.boundingClientRect.top < 100), { rootMargin: '-64px 0px 0px 0px' })
+    o.observe(cajaBuscar.current)
+    return () => o.disconnect()
+  }, [sinLugar])
+  const irABuscar = () => { campoBuscar.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0 }) }
+
+  if (sinLugar) return <><Bienvenida />{perfil}</>
   const col = coloniaPorId[zona?.colonia_id]
   const casa = coloniaPorId[ubicacion?.colonia_id]
   const actual = PESTANAS.find((p) => p.id === vista)
   const tituloSub = subInicial ? ATAJOS.find((a) => a.sub === subInicial)?.n : null
+  const titulo = tituloSub ?? actual?.largo
+  const fondo = visita ? 'bg-maiz-700' : 'bg-vecinal-700'
 
   return (
     <FiadoProvider>
     <div className="mx-auto min-h-dvh max-w-md bg-crema font-redonda sm:border-x sm:border-stone-200 sm:shadow-xl">
-      {/* Fijo al bajar: arriba dónde estás y la campana; debajo, el buscador. Lo del medio sí se va. */}
-      {vista === 'inicio' ? (
-        <>
-          <div className={cx('sticky top-0 z-30 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-white', visita ? 'bg-maiz-700' : 'bg-vecinal-700')}>
-            {visita ? (
-              <div className="flex h-14 items-center gap-2">
-                <div className="grid min-w-0 flex-1 grid-cols-2 rounded-2xl bg-black/20 p-1">
-                  <button type="button" onClick={() => (ubicacion ? setVisita(null) : setEditando(true))} className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-base font-extrabold"><Home className="h-5 w-5" /> Mi casa</button>
-                  <button type="button" onClick={abrirOtroLugar} className="flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white text-base font-black text-amber-800"><Compass className="h-5 w-5" /> Otro lugar</button>
-                </div>
-                <Campana />
-              </div>
-            ) : (
-              // Tocar el vecindario lo cambia. A la derecha: "Instalar" mientras la app no esté instalada; ya instalada, "Cambiar".
-              <div className="flex h-14 items-center gap-2">
-                <button type="button" onClick={() => setEditando(true)} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="Cambiar mi vecindario o dirección">
-                  <MapPin className="h-5 w-5 shrink-0" />
-                  <span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold leading-tight">Tu vecindario: <b className="font-black">{casa?.corto}</b></span>
-                </button>
-                <Campana />
-                <BotonInstalarArriba onCambiar={() => setEditando(true)} />
-              </div>
-            )}
-          </div>
-          <div className={cx('px-4 pt-2 text-white', visita ? 'bg-maiz-700' : 'bg-vecinal-700')}>
+      {/* Fijo al bajar: ☰, dónde estás y la campana. El buscador se va y queda como lupa a la izquierda. */}
+      <header className={cx('sticky top-0 z-30 px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)] text-white', fondo, lupa && 'shadow-md')}>
+        <div className="flex h-14 items-center gap-1">
+          <button type="button" onClick={() => setMenu(true)} aria-label="Abrir menú" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"><Menu className="h-7 w-7" /></button>
+          {vista !== 'inicio' && <button type="button" onClick={() => ir('inicio')} className="flex h-11 shrink-0 items-center rounded-xl pr-2 text-base font-extrabold" aria-label="Volver al inicio"><ChevronLeft className="h-6 w-6" />{!lupa && 'Inicio'}</button>}
+          {lupa && <button type="button" onClick={irABuscar} aria-label="Buscar" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"><Search className="h-6 w-6" /></button>}
+          {vista === 'inicio' && !visita ? (
+            <button type="button" onClick={() => setEditando(true)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left" aria-label="Cambiar mi vecindario o dirección">
+              <MapPin className="h-5 w-5 shrink-0" />
+              <span className="line-clamp-2 min-w-0 flex-1 text-base font-black leading-tight">{casa?.corto}</span>
+            </button>
+          ) : <span className={cx('min-w-0 flex-1 truncate font-extrabold', vista === 'inicio' || lupa ? 'text-base' : 'text-right text-sm text-white/85')}>{lupa && vista !== 'inicio' ? titulo : visita ? `${mirando ? 'Viendo' : 'Estás en'} ${col?.corto ?? ''}` : casa?.corto}</span>}
+          <Campana />
+          {vista === 'inicio' && !visita && !lupa && <BotonInstalarArriba onCambiar={() => setEditando(true)} />}
+        </div>
+      </header>
+      <div className={cx('rounded-b-[26px] px-4 pb-4 pt-2 text-white', fondo)}>
+        {vista === 'inicio' ? (
+          <>
+            <div className="grid grid-cols-2 rounded-2xl bg-black/20 p-1">
+              <button type="button" aria-pressed={!visita} onClick={() => visita && (ubicacion ? setVisita(null) : setEditando(true))} className={cx('flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-base font-black', !visita && 'bg-white text-vecinal-800')}><Home className="h-5 w-5" /> Mi casa</button>
+              <button type="button" aria-pressed={Boolean(visita)} onClick={abrirOtroLugar} disabled={mi.cargando} className={cx('flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl text-base font-black', visita && 'bg-white text-amber-800')}>
+                {mi.cargando ? <Loader2 className="h-5 w-5 animate-spin" /> : <Compass className="h-5 w-5" />} Otro lugar
+              </button>
+            </div>
             {visita ? (
               <>
-                <h1 className="text-[27px] font-black leading-tight">{mirando ? `Viendo ${col?.corto ?? ''}` : `Estás en ${col?.corto ?? ''}`}</h1>
-                <p className="mt-1 text-base leading-snug text-amber-100">{mirando ? 'Esto es lo que hay en este vecindario y alrededor.' : 'Esto es lo que hay cerca de vos ahora.'}{ubicacion ? ' Tu dirección de casa sigue guardada.' : ''}</p>
-                <button type="button" onClick={abrirOtroLugar} className="mt-2.5 inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white/15 px-3.5 text-[15px] font-extrabold"><Search className="h-[18px] w-[18px]" /> Buscar otro lugar</button>
+                <p className="mt-3 text-base leading-snug text-amber-100">{mirando ? 'Esto es lo que hay en este vecindario y alrededor.' : 'Esto es lo que hay cerca de vos ahora.'}{ubicacion ? ' Tu dirección de casa sigue guardada.' : ''}</p>
+                <button type="button" onClick={abrirOtroLugar} className="mt-2.5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/15 px-3.5 text-[15px] font-extrabold"><Search className="h-[18px] w-[18px]" /> Buscar otro lugar</button>
               </>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 rounded-2xl bg-black/20 p-1">
-                  <span className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-white text-base font-black text-vecinal-800"><Home className="h-5 w-5" /> Mi casa</span>
-                  <button type="button" onClick={abrirOtroLugar} disabled={mi.cargando} className="flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl text-base font-extrabold">
-                    {mi.cargando ? <Loader2 className="h-5 w-5 animate-spin" /> : <Compass className="h-5 w-5" />} Otro lugar
-                  </button>
-                </div>
-                <h1 className="mt-3.5 text-[28px] font-black leading-tight">¿Qué necesitás hoy?</h1>
-              </>
-            )}
-          </div>
-          <div className={cx('sticky top-[calc(env(safe-area-inset-top)+4rem)] z-30 rounded-b-[26px] px-4 pb-4 pt-2.5 text-white', visita ? 'bg-maiz-700' : 'bg-vecinal-700')}>
-            <div className="flex items-center gap-2.5 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5">
-              <Search className="h-[22px] w-[22px] shrink-0 text-stone-500" />
-              <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar"
-                placeholder="Ej. tortillas, huevos, barbero" className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[17px] text-stone-900 outline-none placeholder:text-stone-400" />
-              <BotonVozBuscar onTexto={setBusqueda} />
-            </div>
-          </div>
-        </>
-      ) : (
-        <header className={cx('sticky top-0 z-30 pt-[env(safe-area-inset-top)] text-white shadow-md', visita ? 'bg-maiz-700' : 'bg-vecinal-700')}>
-          <div className="flex items-center gap-2 px-3 pb-2 pt-2.5">
-            <button type="button" onClick={() => ir('inicio')} className="flex min-h-[44px] items-center gap-1 rounded-xl pr-2 text-base font-extrabold" aria-label="Volver al inicio"><ChevronLeft className="h-6 w-6" /> Inicio</button>
-            <span className="min-w-0 flex-1 truncate text-right text-sm font-semibold text-white/85">{visita ? `${mirando ? 'Viendo' : 'Estás en'} ${col?.corto ?? ''}` : casa?.corto}</span>
-            <Campana />
-          </div>
-          <div className="px-4 pb-3">
-            <p className="mb-2 text-[22px] font-black leading-tight">{tituloSub ?? actual?.largo}</p>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400" />
-              <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder={`Buscar en ${actual?.largo ?? 'la Red'}…`}
-                className="w-full rounded-xl border-0 bg-white py-3 pl-10 pr-3 text-[17px] text-stone-900 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-maiz-300" />
-            </div>
-          </div>
-        </header>
-      )}
+            ) : <h1 className="mt-3.5 text-[28px] font-black leading-tight">¿Qué necesitás hoy?</h1>}
+          </>
+        ) : <h1 className="text-[22px] font-black leading-tight">{titulo}</h1>}
+        <div ref={cajaBuscar} className="mt-3 flex items-center gap-2.5 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5">
+          <Search className="h-[22px] w-[22px] shrink-0 text-stone-500" />
+          <input ref={campoBuscar} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar"
+            placeholder={vista === 'inicio' ? 'Ej. tortillas, huevos, barbero' : `Buscar en ${actual?.largo ?? 'la Red'}…`} className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[17px] text-stone-900 outline-none placeholder:text-stone-400" />
+          <BotonVozBuscar onTexto={setBusqueda} />
+        </div>
+      </div>
+      <MenuLateral abierto={menu} onCerrar={cerrarMenu} onIr={ir} onDireccion={() => setEditando(true)} />
 
       <main className="px-4 pb-40 pt-5">
         {errorSesion && <div className="mb-3"><ErrorCaja error={errorSesion} /></div>}

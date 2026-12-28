@@ -22,12 +22,14 @@ export default {
       },
       keyframes: {
         'slide-up': { from: { transform: 'translateY(100%)' }, to: { transform: 'translateY(0)' } },
+        'slide-right': { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(0)' } },
         'fade-in': { from: { opacity: 0 }, to: { opacity: 1 } },
         steam: { '0%,100%': { opacity: .4, transform: 'translateY(0)' }, '50%': { opacity: 1, transform: 'translateY(-2px)' } },
         onda: { '0%': { transform: 'scale(1)', opacity: .55 }, '100%': { transform: 'scale(1.9)', opacity: 0 } },
       },
       animation: {
         'slide-up': 'slide-up .25s ease-out',
+        'slide-right': 'slide-right .2s ease-out',
         'fade-in': 'fade-in .2s ease-out',
         steam: 'steam 1.4s ease-in-out infinite',
         onda: 'onda 1.6s ease-out infinite',
