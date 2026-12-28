@@ -55,7 +55,7 @@ function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
   const cfg = ESTADO_TIENDA[comercio.estado_tienda] ?? ESTADO_TIENDA.cerrado
   const estado = comercio.estado_tienda === 'preventa' && comercio.preventa_horario
     ? `Apartalo: ${comercio.preventa_horario.replace(/^sale\s+/i, 'sale ')}`
-    : esInmueble(comercio) ? 'Se alquila' : oficio ? 'Pedile un día'
+    : esInmueble(comercio) ? 'Se alquila' : oficio ? 'Agendá un día'
     : abierta(comercio) ? (comercio.categoria === 'comida' ? 'Abierta ahora' : 'Atiende hoy') : cfg.texto
   return (
     <button type="button" onClick={onClick}

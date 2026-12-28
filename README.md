@@ -118,6 +118,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `044_chat_dias.sql`: chat en la solicitud de días y notas de voz en los chats con maestros. Volver a desplegar: `supabase functions deploy avisar` y `eliminar-cuenta`.
   - `045_permiso_telefono.sql`: el teléfono del vecino no se muestra; el negocio lo pide y el vecino lo autoriza. Queda registrado.
   - `046_telefono_negocio.sql`: el teléfono de registro del negocio es privado; el público es `telefono_contacto`, si el dueño quiere.
+  - `047_servicios_grupos.sql`: servicios por grupos y precios inventados en los negocios de ejemplo de oficios.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

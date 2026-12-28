@@ -4,6 +4,7 @@
  *     o el oficio propone otros (rol negocio).
  */
 import { useRef, useState } from 'react'
+import { CalendarDays } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -105,7 +106,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const [fotos, setFotos] = useState([])
   const [texto, setTexto] = useState(descripcion)
   const [tel, setTel] = useState(perfil?.telefono ?? '')
-  const [paso, setPaso] = useState(inicial.length ? 'datos' : 'dias') // dias → datos → direccion (solo al pedir por primera vez)
+  const [paso, setPaso] = useState(inicial.length ? 'confirmar' : 'dias') // dias → confirmar → datos → direccion (solo al pedir por primera vez)
   const [enviando, setEnviando] = useState(false)
   const s = solicitud
   const d = useAgenda(comercio, (f) => s && (s.prop_dias?.includes(f) || (s.aprobada_at && s.dias.includes(f))))
@@ -117,7 +118,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const seguir = () => {
     if (!elegidos.length) return avisar('Tocá al menos un día', 'error')
     if (elegidos.length > 30) return avisar('Se pueden pedir hasta 30 días', 'error')
-    return nuevo ? setPaso('datos') : enviar()
+    return nuevo ? setPaso('confirmar') : enviar()
   }
   const enviar = async (u = ubicacion) => {
     if (nuevo) {
@@ -128,16 +129,32 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
     try {
       if (nuevo) await rpc('solicitar_dias', { p: { comercio_id: comercio.id, dias: elegidos, descripcion: texto, fotos: fotos.map((f) => f.ruta), contacto: { ...u, nombre: u.nombre || perfil?.nombre, telefono: tel } } })
       else await rpc(rol === 'negocio' ? 'proponer_dias' : 'cambiar_dias', { p_id: s.id, p_dias: elegidos })
-      avisar(rol === 'negocio' ? 'Listo. Te avisamos si acepta' : 'Pedido. Te avisamos cuando te responda')
+      avisar(rol === 'negocio' ? 'Listo. Te avisamos si acepta' : 'Enviado. Te avisamos cuando te responda')
       onListo?.(); onCerrar()
     } catch (e) { avisar(e.message, 'error'); setPaso(nuevo && !/ocupado|pasó|trabaja|próximos/.test(e.message) ? 'datos' : 'dias'); d.recargar() } finally { setEnviando(false) }
   }
-  if (paso === 'direccion') return <Hoja abierta encima onCerrar={() => setPaso('datos')} titulo="¿Dónde es el trabajo?"><FormUbicacion inicial={ubicacion ?? { colonia_id: zona?.colonia_id }} textoBoton="Pedir los días" onGuardar={(u) => { const x = { ...ubicacion, ...u }; setUbicacion(x); enviar(x) }} /></Hoja>
+  if (paso === 'direccion') return <Hoja abierta encima onCerrar={() => setPaso('datos')} titulo="¿Dónde es el trabajo?"><FormUbicacion inicial={ubicacion ?? { colonia_id: zona?.colonia_id }} textoBoton="Enviar solicitud" onGuardar={(u) => { const x = { ...ubicacion, ...u }; setUbicacion(x); enviar(x) }} /></Hoja>
+  // Si los días vienen marcados del perfil, "Cambiar" regresa a ese calendario
+  const cambiar = () => (inicial.length && !d.error ? onCerrar() : setPaso('dias'))
+  if (paso === 'confirmar') return (
+    <Hoja abierta encima onCerrar={onCerrar} titulo={elegidos.length === 1 ? '¿Agendar este día?' : '¿Agendar estos días?'}
+      pie={<div className="space-y-2"><Boton tamano="lg" className="w-full" cargando={d.cargando && !d.data} onClick={() => (elegidos.length ? setPaso('datos') : cambiar())}>{elegidos.length ? 'Sí, seguir' : 'Elegir otros días'}</Boton>
+        {elegidos.length > 0 && <Boton variante="contorno" className="w-full" onClick={cambiar}>Cambiar días</Boton>}</div>}>
+      <div className="space-y-3">
+        <p className="text-base text-stone-600">Con {quien}</p>
+        <ErrorCaja error={d.error} onReintentar={d.recargar} />
+        <ul className="space-y-2">{elegidos.map((f) => (
+          <li key={f} className="flex min-h-[52px] items-center gap-3 rounded-xl bg-vecinal-50 px-4 text-lg font-bold text-vecinal-900 ring-1 ring-vecinal-200"><CalendarDays className="h-5 w-5 shrink-0" /><span className="first-letter:uppercase">{textoDias([f])}</span></li>
+        ))}</ul>
+        {d.data && elegidos.length < marcados.size && <p className="text-base font-semibold text-red-700">Algún día que marcaste ya se ocupó.</p>}
+      </div>
+    </Hoja>
+  )
   if (paso === 'datos') return (
-    <Hoja abierta encima onCerrar={onCerrar} titulo="Contale qué necesitás" pie={<Boton tamano="lg" className="w-full" cargando={enviando} onClick={() => (falta ? avisar(falta, 'error') : enviar())}>Pedir {elegidos.length === 1 ? 'este día' : 'estos días'}</Boton>}>
+    <Hoja abierta encima onCerrar={onCerrar} titulo="Contale qué necesitás" pie={<Boton tamano="lg" className="w-full" cargando={enviando} onClick={() => (falta ? avisar(falta, 'error') : enviar())}>Enviar solicitud</Boton>}>
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200"><p className="text-[15px] font-bold text-stone-800 first-letter:uppercase">{textoDias(elegidos)}</p>
-          <button type="button" onClick={() => setPaso('dias')} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Cambiar</button></div>
+          <button type="button" onClick={cambiar} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Cambiar</button></div>
         <Campo etiqueta="¿Qué necesitás?"><textarea rows={3} maxLength={500} className={inputClase} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. repellar una pared" /></Campo>
         <div><p className="mb-1 text-sm font-semibold text-stone-700">Fotos (opcional)</p><SubirFotos valor={fotos} onChange={setFotos} />
           <p className="mt-1 text-xs text-stone-500">Solo las ve {quien}.</p></div>
@@ -149,7 +166,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   return (
     <Hoja abierta encima onCerrar={onCerrar} titulo={rol === 'negocio' ? `Otros días para ${s.alias}` : nuevo ? 'Elegí los días' : 'Elegí otros días'}
       pie={<div className="space-y-2"><p className="text-center text-[15px] font-bold text-stone-800">{elegidos.length ? `${elegidos.length} ${elegidos.length === 1 ? 'día' : 'días'}: ${textoDias(elegidos)}` : 'Tocá cada día que querés'}</p>
-        <Boton tamano="lg" className="w-full" cargando={enviando} onClick={seguir}>{nuevo ? 'Seguir' : `${rol === 'negocio' ? 'Proponer' : 'Pedir'} ${elegidos.length === 1 ? 'este día' : 'estos días'}`}</Boton></div>}>
+        <Boton tamano="lg" className="w-full" cargando={enviando} onClick={seguir}>{nuevo ? (elegidos.length === 0 ? 'Agendar' : elegidos.length === 1 ? 'Agendar este día' : 'Agendar estos días') : `${rol === 'negocio' ? 'Proponer' : 'Pedir'} ${elegidos.length === 1 ? 'este día' : 'estos días'}`}</Boton></div>}>
       <div className="space-y-4">
         <div className="flex min-h-[44px] items-center justify-between gap-3"><p className="text-[15px] text-stone-600">Tocá cada día, o deslizá el dedo de lado para marcar varios de una semana.</p>
           {elegidos.length > 1 && <button type="button" onClick={() => setMarcados(new Set())} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Quitar todos</button>}</div>

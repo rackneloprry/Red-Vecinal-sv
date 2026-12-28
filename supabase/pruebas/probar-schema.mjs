@@ -1460,3 +1460,21 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await db.exec(leer('../migraciones/046_telefono_negocio.sql')); await db.exec(leer('../migraciones/046_telefono_negocio.sql'))
   ok(await priv(U.dueno) === '7555-9999' && (await pub(U.cli)).telefono === null, 'negocio: se puede volver a poner')
 }
+{
+  // 047: servicios por grupos
+  const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
+  const cont = async () => (await db.query(`select count(*)::int n from productos_servicios where grupo is not null`)).rows[0].n
+  const reales = async () => (await db.query(`select count(*)::int n from productos_servicios p join comercios c on c.id=p.comercio_id where p.grupo is not null and not c.es_demo`)).rows[0].n
+  const n1 = await cont()
+  await db.exec(leer('../migraciones/047_servicios_grupos.sql'))
+  ok(await cont() === n1 && await reales() === 0, 'servicios: repetir la 047 no duplica ni toca negocios reales')
+  await db.exec(`select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
+  const d = (await db.query(`insert into comercios(nombre,pasaje,categoria,subcategoria,colonia_id,es_demo,owner_id) values ('Demo F','P','servicios','fontaneria','c10-1',true,$1) returning id`, [U.dueno])).rows[0].id
+  await db.query(`delete from productos_servicios where comercio_id=$1`, [d])
+  await db.exec(leer('../migraciones/047_servicios_grupos.sql'))
+  const g = (await db.query(`select grupo, count(*)::int n from productos_servicios where comercio_id=$1 group by 1 order by 1`, [d])).rows
+  ok(g.length === 2 && g[0].grupo === 'Electricidad' && g[1].grupo === 'Fontanería', 'servicios: el demo queda con sus grupos ' + JSON.stringify(g))
+  await db.exec(leer('../revertir/047_revertir.sql'))
+  ok((await db.query(`select count(*)::int n from productos_servicios where comercio_id=$1`, [d])).rows[0].n === 0, 'servicios: se puede deshacer')
+  await db.exec(leer('../migraciones/047_servicios_grupos.sql'))
+}

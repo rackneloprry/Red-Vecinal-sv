@@ -13,7 +13,7 @@ import { plantillaDe } from '../lib/plantillas.js'
 import ListaInicial from './ListaInicial.jsx'
 import { Boton, Hoja, Campo, inputClase, SubirFoto, ErrorCaja, Cargando, Vacio, Interruptor, Segmentado, Confirmar, cx } from '../components/ui.jsx'
 
-function FormProducto({ comercio, producto, onCerrar }) {
+function FormProducto({ comercio, producto, grupos = [], onCerrar }) {
   const { avisar, taxonomia } = useApp()
   const nuevo = !producto
   const oficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio' && producto?.tipo !== 'producto'
@@ -22,7 +22,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
     tipo: producto?.tipo ?? (['agenda_citas', 'cotizacion_servicio'].includes(flujoDe(taxonomia, comercio)) ? 'servicio' : 'producto'),
     duracion_min: producto?.duracion_min ?? 30, ilimitado: producto ? producto.stock == null : true, stock: producto?.stock ?? 20,
     es_combo: producto?.es_combo ?? false, incluye_envio_gratis: producto?.incluye_envio_gratis ?? false, activo: producto?.activo ?? true,
-    orden: producto?.orden ?? 0,
+    orden: producto?.orden ?? 0, grupo: producto?.grupo ?? '',
     requiere_preparacion: producto?.requiere_preparacion ?? SUBS_PREPARA.includes(comercio.subcategoria),
   })
   const [imagen, setImagen] = useState(producto?.imagen_url ?? null)
@@ -43,6 +43,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
       activo: f.activo, imagen_url: imagen, orden: Number(f.orden) || 0,
       requiere_preparacion: f.tipo === 'producto' ? f.requiere_preparacion : null,
     }
+    if (oficio) fila.grupo = f.grupo.trim().length >= 2 ? f.grupo.trim() : null
     try {
       if (nuevo) await q(supabase.from('productos_servicios').insert(fila))
       else await q(supabase.from('productos_servicios').update(fila).eq('id', producto.id))
@@ -71,6 +72,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
           </div>
         </div>
         <Campo etiqueta="Descripción (opcional)"><input className={inputClase} value={f.descripcion} onChange={set('descripcion')} maxLength={200} /></Campo>
+        {oficio && <Campo etiqueta="Grupo (opcional)" ayuda="Junta servicios parecidos. Ej.: Fontanería, Pisos, Techos."><input className={inputClase} list="grupos-servicio" value={f.grupo} onChange={set('grupo')} maxLength={40} /><datalist id="grupos-servicio">{grupos.map((g) => <option key={g} value={g} />)}</datalist></Campo>}
         {oficio && <p className="text-sm text-stone-600">Los vecinos ven “Desde” y tu precio. Si depende del trabajo, poné 0 y sale “A convenir”.</p>}
         {oficio ? null : f.tipo === 'servicio' ? (
           <Campo etiqueta="Duración">
@@ -124,7 +126,7 @@ export default function Inventario({ comercio }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-stone-900">{p.nombre}</p>
                   <p className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
-                    {usd(p.precio)}
+                    {flujoDe(taxonomia, comercio) === 'cotizacion_servicio' && Number(p.precio) === 0 ? 'A convenir' : usd(p.precio)}{p.grupo && <span>· {p.grupo}</span>}
                     {p.tipo === 'servicio' && flujoDe(taxonomia, comercio) !== 'cotizacion_servicio' && <span>· {p.duracion_min} min</span>}
                     {p.es_combo && <span className="rounded bg-maiz-100 px-1 font-bold text-maiz-700">COMBO</span>}
                     {p.incluye_envio_gratis && <Gift className="h-3.5 w-3.5 text-fuchsia-600" />}
@@ -150,7 +152,7 @@ export default function Inventario({ comercio }) {
           ))}
         </ul>
       )}
-      {editar && <FormProducto comercio={comercio} producto={editar === 'nuevo' ? null : editar} onCerrar={() => { setEditar(null); prods.recargar() }} />}
+      {editar && <FormProducto comercio={comercio} producto={editar === 'nuevo' ? null : editar} grupos={[...new Set((prods.data ?? []).map((p) => p.grupo).filter(Boolean))]} onCerrar={() => { setEditar(null); prods.recargar() }} />}
     </div>
   )
 }
