@@ -53,7 +53,8 @@ self.addEventListener('push', (event) => {
         badge: './favicon-48.png',
         tag: d.etiqueta || undefined,
         renotify: Boolean(d.etiqueta),
-        vibrate: [200, 100, 200],
+        vibrate: d.llamada ? [600, 300, 600, 300, 600, 300, 600, 300, 600] : [200, 100, 200],
+        requireInteraction: Boolean(d.llamada),
         data: { url: d.url || './' },
       })
     }),

@@ -1,4 +1,4 @@
-/** Chat entre un vecino y un oficio, sin dar su número: de un trabajo publicado (040) o de una solicitud de días (044). */
+/** Chat entre un vecino y un oficio, sin dar su número: de un trabajo publicado (040) o de una solicitud de días (044) o de una pregunta (048). */
 import { useEffect, useRef, useState } from 'react'
 import { MessageCircle, Mic, Send, Trash2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
@@ -6,6 +6,7 @@ import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { hora } from '../lib/formato.js'
 import Llamar from './Llamar.jsx'
+import { BotonLlamar } from './Llamada.jsx'
 import { NotaDeVoz, useGrabadora } from './ChatPedido.jsx'
 import { Hoja, Cargando, ErrorCaja, inputClase, cx } from './ui.jsx'
 
@@ -27,12 +28,15 @@ export function BotonEscribir({ sinLeer = 0, onClick, texto = 'Contactar', class
 const deTrabajo = (t, cid) => ({ tabla: 'mensajes_trabajo', col: 'trabajo_id', extra: { comercio_id: cid }, carpeta: `trabajo/${t.id}/${cid}`, enviar: ['enviar_mensaje_trabajo', { p_trabajo: t.id, p_comercio: cid }], leer: ['leer_chat_trabajo', { p_trabajo: t.id, p_comercio: cid }] })
 const deDias = (s) => ({ tabla: 'mensajes_dias', col: 'solicitud_id', extra: {}, carpeta: `dias/${s.id}`, enviar: ['enviar_mensaje_dias', { p_solicitud: s.id }], leer: ['leer_chat_dias', { p_solicitud: s.id }] })
 
+const deConsulta = (s) => ({ tabla: 'mensajes_consulta', col: 'consulta_id', extra: {}, carpeta: `consulta/${s.id}`, enviar: ['enviar_mensaje_consulta', { p_consulta: s.id }], leer: ['leer_chat_consulta', { p_consulta: s.id }] })
+
 /**
  * Con comercioId es el chat de un trabajo publicado; sin él, "trabajo" es la solicitud de días.
+ * Con tipo 'consulta' es la conversación que empezó con una pregunta; espera: texto mientras no le responden.
  * telefono: el del oficio, si lo tiene público. El del vecino va con permiso (Llamar.jsx).
  */
-export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono, onCerrar }) {
-  const c = comercioId ? deTrabajo(trabajo, comercioId) : deDias(trabajo)
+export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono, tipo = comercioId ? 'trabajo' : 'dias', llamadas = true, espera = null, onCerrar }) {
+  const c = tipo === 'consulta' ? deConsulta(trabajo) : comercioId ? deTrabajo(trabajo, comercioId) : deDias(trabajo)
   const { avisar, sesion } = useApp()
   const uid = sesion?.user?.id
   const [texto, setTexto] = useState('')
@@ -60,7 +64,7 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
   })
   const enviar = async (e) => { e.preventDefault(); if (texto.trim() && await mandar(texto.trim())) setTexto('') }
   return (
-    <Hoja abierta encima onCerrar={onCerrar} titulo={titulo} pie={grab.grabando ? (
+    <Hoja abierta encima onCerrar={onCerrar} titulo={titulo} pie={espera ? <p className="py-1 text-center text-[15px] font-semibold text-stone-700">{espera}</p> : grab.grabando ? (
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => grab.parar(true)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700" aria-label="Descartar nota de voz"><Trash2 className="h-5 w-5" /></button>
         <p className="flex flex-1 items-center gap-2 rounded-xl bg-red-50 px-3 py-3 font-bold text-red-700 ring-1 ring-red-200"><span className="h-3 w-3 animate-pulse rounded-full bg-red-600" />Grabando… 0:{String(grab.seg).padStart(2, '0')}</p>
@@ -76,8 +80,9 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
         </form>
       </div>
     )}>
-      <Llamar tipo={comercioId ? 'trabajo' : 'dias'} refId={trabajo.id} comercioId={comercioId ?? trabajo.comercio_id} rol={rol} telefono={telefono} quien={titulo} />
-      <p className="mb-3 line-clamp-2 rounded-xl bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-stone-200">{trabajo.descripcion}</p>
+      {llamadas && <BotonLlamar className="mb-3" tipo={tipo} refId={trabajo.id} comercioId={comercioId ?? trabajo.comercio_id} nombre={titulo} />}
+      <Llamar tipo={tipo} refId={trabajo.id} comercioId={comercioId ?? trabajo.comercio_id} rol={rol} telefono={telefono} quien={titulo} />
+      {trabajo.descripcion && <p className="mb-3 line-clamp-2 rounded-xl bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-stone-200">{trabajo.descripcion}</p>}
       <ErrorCaja error={msgs.error} onReintentar={msgs.recargar} />
       {msgs.cargando && !msgs.data ? <Cargando /> : (
         <div className="space-y-2">

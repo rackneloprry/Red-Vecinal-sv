@@ -10,6 +10,7 @@ import { direccionCompleta, haceCuanto, usd } from '../lib/formato.js'
 import { Boton, Campo, Confirmar, Hoja, InsigniaDemo, SubirFoto, inputClase, cx } from '../components/ui.jsx'
 import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
+import { Preguntas, usePreguntas } from '../components/Preguntas.jsx'
 import MisDias from './MisDias.jsx'
 import { FormUbicacion } from './Ubicacion.jsx'
 
@@ -19,6 +20,7 @@ export default function Necesito() {
   const [nuevo, setNuevo] = useState(false)
   const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
+  const preguntas = usePreguntas('cliente', uid)
   const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
   useAbrirChat(Boolean(mios.data), (tid, cid) => {
     const t = mios.data.find((x) => x.id === tid)
@@ -31,6 +33,7 @@ export default function Necesito() {
         <span><span className="block text-lg font-black leading-tight">¿Necesitás algo específico?</span><span className="text-[15px]">Publicalo para recibir ofertas y cotizaciones</span></span>
       </button>
       <MisDias />
+      <Preguntas rol="cliente" d={preguntas} />
       {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} onChat={(comercioId, nombre) => setChat({ trabajo: t, comercioId, nombre })} />)}
       {chat && <ChatTrabajo trabajo={chat.trabajo} comercioId={chat.comercioId} telefono={telDe(chat)} rol="cliente" titulo={chat.nombre ?? 'Chat'} onCerrar={() => { setChat(null); mios.recargar() }} />}
       {nuevo && <Publicar onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); mios.recargar() }} />}

@@ -1,5 +1,5 @@
 /**
- * Llamar desde el chat (migración 045).
+ * Llamar al número, desde el chat (migración 045). La llamada dentro de la app está en Llamada.jsx.
  *   · El vecino llama al oficio si su teléfono es público.
  *   · El oficio no ve el número del vecino: lo pide, y el vecino autoriza solo a ese negocio.
  */
@@ -11,19 +11,21 @@ import { useConsulta } from '../hooks/useConsulta.js'
 import { soloTel } from '../lib/trabajos.js'
 import { Boton } from './ui.jsx'
 
-const Marcar = ({ tel }) => <a href={`tel:${soloTel(tel)}`} className="mb-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar</a>
+const Marcar = ({ tel }) => <a href={`tel:${soloTel(tel)}`} className="mb-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-white font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Phone className="h-5 w-5" /> Llamar a su teléfono</a>
 
 export default function Llamar({ tipo, refId, comercioId, rol, telefono, quien }) {
   const { avisar } = useApp()
   const [ocupado, setOcupado] = useState(false)
   const args = { p_tipo: tipo, p_ref: refId, p_comercio: comercioId }
+  const conPermiso = tipo !== 'consulta' // al preguntar no se da ningún número
   const d = useConsulta(async () => {
     const permiso = await q(supabase.from('permisos_telefono').select('id, estado').match({ tipo, ref_id: refId, comercio_id: comercioId }).maybeSingle())
     return { permiso, numero: rol === 'comercio' && permiso?.estado === 'autorizado' ? await rpc('ver_telefono', args) : null }
-  }, [tipo, refId, comercioId, rol], { tablas: [{ tabla: 'permisos_telefono', filtro: `ref_id=eq.${refId}` }] })
+  }, [tipo, refId, comercioId, rol], { activo: conPermiso, tablas: [{ tabla: 'permisos_telefono', filtro: `ref_id=eq.${refId}` }] })
   const estado = d.data?.permiso?.estado
   const hacer = async (fn, texto) => { setOcupado(true); try { await fn(); avisar(texto) } catch (e) { avisar(e.message, 'error') } finally { setOcupado(false); d.recargar() } }
   const autorizar = (si) => hacer(() => rpc('autorizar_telefono', { ...args, p_si: si }), si ? 'Listo, ya puede llamarte' : 'Listo, no ve tu número')
+  if (!conPermiso) return rol === 'cliente' && telefono ? <Marcar tel={telefono} /> : null
   if (!d.data) return null
   if (rol === 'comercio') {
     if (d.data.numero) return <Marcar tel={d.data.numero} />

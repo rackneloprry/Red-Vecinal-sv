@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
       await db.storage.from('solicitudes').remove(fot.map((x) => `${uid}/dias/${x.name}`))
     }
     // Notas de voz que mandó en los chats
-    for (const tabla of ['mensajes_pedido', 'mensajes_trabajo', 'mensajes_dias']) {
+    for (const tabla of ['mensajes_pedido', 'mensajes_trabajo', 'mensajes_dias', 'mensajes_consulta']) {
       const { data: voz } = await db.from(tabla).select('audio_path').eq('autor_id', uid).not('audio_path', 'is', null).limit(1000)
       if (voz?.length) await db.storage.from('audios').remove(voz.map((x) => x.audio_path))
     }

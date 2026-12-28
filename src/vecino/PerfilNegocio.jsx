@@ -14,6 +14,7 @@ import { DIAS, haceCuanto, enlaceMapa, usd } from '../lib/formato.js'
 import { enlaceWhatsApp, soloDigitos, textoDias } from '../lib/agendaDias.js'
 import { nombreRubro, esInmueble, flujoDe } from '../lib/negocio.js'
 import PedirDias, { CalendarioDias, useAgenda } from '../components/PedirDias.jsx'
+import { Contactar } from '../components/Preguntas.jsx'
 import { Hoja, Boton, Cargando, Confirmar, ErrorCaja, InsigniaDemo, cx } from '../components/ui.jsx'
 import { LogoNegocio, BotonFavorito } from '../components/Negocio.jsx'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
@@ -198,12 +199,14 @@ function DiasLibres({ comercio, marcados, setMarcados, onAgendar }) {
 }
 
 export default function PerfilNegocio({ comercio, productos = [], onPedir, onCerrar }) {
-  const { coloniaPorId, taxonomia, avisar, resenasActivas } = useApp()
+  const { coloniaPorId, taxonomia, avisar, resenasActivas, sesion } = useApp()
   const flujo = flujoDe(taxonomia, comercio)
   const inmueble = esInmueble(comercio)
   const oficio = flujo === 'cotizacion_servicio' && !inmueble
   const [marcados, setMarcados] = useState(() => new Set())
   const [pedir, setPedir] = useState(false)
+  const [contactar, setContactar] = useState(false)
+  const esMio = Boolean(comercio.owner_id && comercio.owner_id === sesion?.user?.id)
   const [verServicios, setVerServicios] = useState(false)
   const col = coloniaPorId[comercio.colonia_id]
   const tel = comercio.telefono_contacto || ''
@@ -216,7 +219,10 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
   const textoPedir = inmueble ? 'Ver lo que alquila' : flujo === 'agenda_citas' ? 'Hacer cita' : 'Ver productos y pedir'
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={comercio.nombre}
-      pie={oficio ? (productos.length ? <Boton tamano="lg" variante="contorno" className="w-full" onClick={() => setVerServicios(true)}><Tag className="h-5 w-5" /> Ver servicios y precios</Boton> : null) : onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
+      pie={oficio ? <div className="flex gap-2">
+        {!esMio && <Boton tamano="lg" className="flex-1" onClick={() => setContactar(true)}><MessageCircle className="h-5 w-5" /> Contactar</Boton>}
+        {productos.length > 0 && <Boton tamano="lg" variante="contorno" className="flex-1" onClick={() => setVerServicios(true)}><Tag className="h-5 w-5 shrink-0" /> <span className="text-base leading-tight">Ver servicios y precios</span></Boton>}
+      </div> : onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
       <div className="space-y-5">
         {comercio.logo_url
           ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} lupa className="block aspect-[16/10] w-full rounded-2xl ring-1 ring-stone-200" />
@@ -263,6 +269,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
         <button type="button" onClick={compartir} className="flex w-full items-center justify-center gap-2 py-2 text-base font-bold text-vecinal-700"><Share2 className="h-5 w-5" /> Compartir este negocio</button>
         {resenasActivas && <Resenas comercio={comercio} />}
       </div>
+      {contactar && <Contactar comercio={comercio} onCerrar={() => setContactar(false)} />}
       {verServicios && <HojaServicios comercio={comercio} productos={productos} onCerrar={() => setVerServicios(false)} />}
       {pedir && <PedirDias comercio={comercio} inicial={[...marcados]} onCerrar={() => setPedir(false)} onListo={onCerrar} />}
     </Hoja>

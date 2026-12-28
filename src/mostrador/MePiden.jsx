@@ -30,7 +30,7 @@ export default function MePiden({ comercio, solicitudes, onCambio, onChat }) {
     if (mueve?.length) setAprobar({ s, mueve })
     else { await rpc('aprobar_dias', { p_id: s.id }); avisar('Aprobado. Ya está en tus días') }
   })
-  if (!lista.length) return <Vacio icono={CalendarDays} titulo="Nadie te ha pedido días" texto="Cuando un vecino elija días en tu agenda, te avisamos y vos decidís." />
+  if (!lista.length) return <Vacio icono={CalendarDays} titulo="Nadie te ha pedido días" texto="Cuando un vecino te pregunte o elija días en tu agenda, te avisamos." />
   return (
     <>
       {lista.map((s) => {

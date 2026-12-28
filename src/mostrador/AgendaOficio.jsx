@@ -11,7 +11,7 @@ import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { diasDeAgenda, hoySV, sumarDias, DIAS_CORTOS, DIAS_LARGOS, diaSemana, fechaCorta } from '../lib/agendaDias.js'
 import TelefonoPublico from '../components/TelefonoPublico.jsx'
-import { Boton, Hoja, Campo, Cargando, ErrorCaja, cx, inputClase } from '../components/ui.jsx'
+import { Boton, Hoja, Campo, Cargando, ErrorCaja, Interruptor, cx, inputClase } from '../components/ui.jsx'
 
 export default function AgendaOficio({ comercio, onActualizar }) {
   const { avisar } = useApp()
@@ -75,6 +75,10 @@ export default function AgendaOficio({ comercio, onActualizar }) {
           <input className={inputClase} maxLength={60} placeholder="Ej. $25 / día · Visita desde $10" value={datos.tarifa} onChange={(e) => setDatos((x) => ({ ...x, tarifa: e.target.value }))} />
         </Campo>
         <TelefonoPublico comercio={comercio} onActualizar={onActualizar} />
+        <div className="space-y-1 rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
+          <Interruptor id="recibe-llamadas" activo={comercio.recibe_llamadas !== false} onChange={(v) => onActualizar({ recibe_llamadas: v })} etiqueta="Recibir llamadas por la app" />
+          <p className="text-sm text-stone-600">Suena con la app abierta. Si está cerrada, te llega un aviso. Nadie ve tu número.</p>
+        </div>
         <Boton className="w-full" cargando={guardando} onClick={guardarDatos}><Save className="h-4 w-4" /> Guardar</Boton>
       </div>
 

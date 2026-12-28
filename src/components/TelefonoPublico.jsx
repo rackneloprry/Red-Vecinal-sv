@@ -34,7 +34,7 @@ export default function TelefonoPublico({ comercio, onActualizar }) {
           {valor.trim() !== publico && <Boton className="shrink-0" cargando={guardando} onClick={() => (soloTel(valor).length < 8 ? avisar('Escribí el teléfono completo', 'error') : guardar(valor.trim()))}>Mostrar</Boton>}
         </div>
       )}
-      <p className="text-sm text-stone-600">{publico ? (oficio ? 'Pueden llamarte desde el chat, cuando ya te pidieron un día.' : 'Pueden llamarte y escribirte por WhatsApp.') : abierto ? 'Tocá “Mostrar” para que lo vean.' : 'Los vecinos no lo ven. Te contactan por la app.'}</p>
+      <p className="text-sm text-stone-600">{publico ? (oficio ? 'Pueden llamarte desde el chat, cuando ya hablaron.' : 'Pueden llamarte y escribirte por WhatsApp.') : abierto ? 'Tocá “Mostrar” para que lo vean.' : 'Los vecinos no lo ven. Te contactan por la app.'}</p>
     </div>
   )
 }

@@ -1478,3 +1478,52 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   ok((await db.query(`select count(*)::int n from productos_servicios where comercio_id=$1`, [d])).rows[0].n === 0, 'servicios: se puede deshacer')
   await db.exec(leer('../migraciones/047_servicios_grupos.sql'))
 }
+{
+  // 048: preguntar, chat y llamadas (se vuelve a poner porque las pruebas de arriba reponen la 044)
+  const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
+  await db.exec(leer('../migraciones/048_contactar_llamadas.sql'))
+  const of = (await db.query(`select c.id, c.owner_id from comercios c join comercio_subcategorias cs on cs.comercio_id=c.id join subcategorias s on s.id=cs.subcategoria_id where c.estado_aprobacion='activo' and s.flujo='cotizacion_servicio' and c.owner_id=$1 limit 1`, [U.dueno])).rows[0]
+  const uno = async (u, sql, p) => (await como(u, sql, p)).rows[0]
+  const SDP = 'v=0 prueba'
+  await como(U.cli, `select autorizar('datos','prueba')`); await como(U.otro, `select autorizar('datos','prueba')`)
+  const m1 = await uno(U.cli, `select * from preguntar($1,'¿Hace trabajos los domingos?')`, [of.id])
+  const cid = m1.consulta_id
+  ok(m1.rol === 'cliente', 'contactar: el vecino pregunta')
+  await falla('segunda pregunta sin respuesta', U.cli, `select preguntar($1,'¿Me oye?')`, [of.id])
+  await falla('escribir en el chat sin respuesta', U.cli, `select enviar_mensaje_consulta($1,'hola')`, [cid])
+  await falla('preguntarse a sí mismo', U.dueno, `select preguntar($1,'hola')`, [of.id])
+  await falla('un tercero escribe', U.otro, `select enviar_mensaje_consulta($1,'hola')`, [cid])
+  ok((await como(U.otro, `select * from mensajes_consulta`)).rows.length === 0 && (await como(U.otro, `select * from consultas`)).rows.length === 0, 'contactar: un tercero no lee nada')
+  await falla('insertar directo', U.cli, `insert into mensajes_consulta(consulta_id,autor_id,rol,texto) values ($1,$2,'comercio','x')`, [cid, U.cli])
+  await falla('consulta_con directo', U.cli, `select consulta_con($1)`, [of.id])
+  await como(U.dueno, `select enviar_mensaje_consulta($1,'Sí, con gusto')`, [cid])
+  ok((await uno(U.cli, `select respondida_at from consultas where id=$1`, [cid])).respondida_at, 'contactar: al responder se abre el chat')
+  await como(U.cli, `select enviar_mensaje_consulta($1,'Gracias')`, [cid]); await como(U.cli, `select enviar_mensaje_consulta($1,'¿Cuánto cobra?')`, [cid])
+  ok((await uno(U.cli, `select puede_audio_chat($1) a`, [`consulta/${cid}/x.webm`])).a && !(await uno(U.otro, `select puede_audio_chat($1) a`, [`consulta/${cid}/x.webm`])).a, 'contactar: notas de voz solo para los dos ' + JSON.stringify([await uno(U.cli, `select puede_audio_chat($1) a, rol_en_consulta($2) r`, [`consulta/${cid}/x.webm`, cid]), await uno(U.otro, `select puede_audio_chat($1) a`, [`consulta/${cid}/x.webm`])]))
+  // Llamadas
+  const l1 = await uno(U.cli, `select * from iniciar_llamada('consulta',$1,$2,$3)`, [cid, of.id, SDP])
+  ok(l1.estado === 'sonando' && l1.de_rol === 'cliente', 'llamada: suena')
+  ok((await como(U.dueno, `select * from llamada_entrante()`)).rows[0]?.id === l1.id && (await como(U.cli, `select * from llamada_entrante()`)).rows.length === 0 && (await como(U.otro, `select * from llamada_entrante()`)).rows.length === 0, 'llamada: le suena solo al oficio')
+  ok((await como(U.otro, `select * from llamadas`)).rows.length === 0, 'llamada: un tercero no la ve')
+  await falla('contestar la propia', U.cli, `select contestar_llamada($1,$2)`, [l1.id, SDP]); await falla('contesta un tercero', U.otro, `select contestar_llamada($1,$2)`, [l1.id, SDP]); await falla('la corta un tercero', U.otro, `select terminar_llamada($1)`, [l1.id])
+  await como(U.dueno, `select contestar_llamada($1,$2)`, [l1.id, SDP])
+  await falla('contestar dos veces', U.dueno, `select contestar_llamada($1,$2)`, [l1.id, SDP])
+  await como(U.cli, `select terminar_llamada($1)`, [l1.id])
+  const f1 = (await db.query(`select * from llamadas where id=$1`, [l1.id])).rows[0]
+  ok(f1.estado === 'terminada' && f1.oferta === null && f1.respuesta === null, 'llamada: termina y borra los datos de conexión')
+  const l2 = await uno(U.dueno, `select * from iniciar_llamada('consulta',$1,$2,$3)`, [cid, of.id, SDP])
+  ok((await como(U.cli, `select * from llamada_entrante()`)).rows[0]?.id === l2.id, 'llamada: el oficio puede devolverla')
+  await como(U.cli, `select terminar_llamada($1)`, [l2.id])
+  ok((await db.query(`select estado from llamadas where id=$1`, [l2.id])).rows[0].estado === 'rechazada', 'llamada: se puede rechazar')
+  // Urgente: llamar sin haber preguntado, y límite
+  for (let i = 0; i < 3; i++) { const x = await uno(U.otro, `select * from iniciar_llamada('consulta',null,$1,$2)`, [of.id, SDP]); await como(U.otro, `select terminar_llamada($1)`, [x.id]) }
+  await falla('cuarta llamada sin que conteste', U.otro, `select iniciar_llamada('consulta',null,$1,$2)`, [of.id, SDP])
+  const c2 = (await como(U.dueno, `select id from consultas where cliente_id=$1`, [U.otro])).rows[0].id
+  ok((await db.query(`select count(*)::int n from mensajes_consulta where consulta_id=$1 and es_llamada`, [c2])).rows[0].n === 3, 'llamada: la perdida queda en el chat')
+  await como(U.otro, `select preguntar($1,'Es urgente, tengo una fuga')`, [of.id]); ok(true, 'llamada: después de llamar todavía puede preguntar')
+  await como(U.dueno, `update comercios set recibe_llamadas=false where id=$1`, [of.id])
+  await falla('llamar a quien no recibe', U.cli, `select iniciar_llamada('consulta',$1,$2,$3)`, [cid, of.id, SDP])
+  await falla('oficio ajeno llama', U.rep, `select iniciar_llamada('consulta',$1,$2,$3)`, [cid, of.id, SDP])
+  await db.exec(leer('../revertir/048_revertir.sql')); ok(!(await db.query(`select to_regclass('public.llamadas') t`)).rows[0].t, 'contactar: se puede deshacer')
+  await db.exec(leer('../migraciones/048_contactar_llamadas.sql')); await db.exec(leer('../migraciones/048_contactar_llamadas.sql')); ok(true, 'contactar: se puede volver a poner')
+}

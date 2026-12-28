@@ -14,6 +14,7 @@
  *   /privacidad    Política de Privacidad (pública)
  *   /terminos      Condiciones del Servicio (pública)
  */
+import Llamadas from './components/Llamada.jsx'
 import { LeerAviso } from './components/Campana.jsx'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
@@ -105,6 +106,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
+      <Llamadas />
       <Aviso />
       <PedirAutorizacion />
       <AvisoPolitica desde={POLITICA_DESDE} />

@@ -1,5 +1,6 @@
 /** El oficio ve lo que piden los vecinos cerca, da precio o pide ir a ver, y sigue lo pactado (migración 040). */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Camera, Hammer, MapPin } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
@@ -9,6 +10,7 @@ import { direccionTexto, haceCuanto, hoyLocal, usd } from '../lib/formato.js'
 import MePiden, { sinLeer } from './MePiden.jsx'
 import { esAlquiler } from '../lib/negocio.js'
 import { hoySV } from '../lib/agendaDias.js'
+import { Preguntas, sinLeerDe, usePreguntas } from '../components/Preguntas.jsx'
 import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
 import { Boton, Campo, Cargando, ErrorCaja, Hoja, Segmentado, Vacio, inputClase, cx } from '../components/ui.jsx'
 
@@ -29,8 +31,10 @@ export default function Trabajos({ comercio }) {
   }, [comercio.id, uid], { tablas: [{ tabla: 'trabajos' }, { tabla: 'propuestas', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_trabajo', filtro: `comercio_id=eq.${comercio.id}` }] })
   const dias = useConsulta(async () => (await q(supabase.from('solicitudes_dias').select('*, colonias(corto), solicitudes_dias_contacto(nombre, pasaje, casa, referencia), mensajes_dias(id, rol, leido_at)').eq('comercio_id', comercio.id).neq('estado', 'cancelada').order('desde').limit(200)))
     .filter((s) => s.estado !== 'aprobada' || s.hasta >= hoySV()), [comercio.id], { tablas: [{ tabla: 'solicitudes_dias', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_dias' }] })
+  const preguntas = usePreguntas('comercio', comercio.id)
+  const pregunta = useSearchParams()[0].get('hablarpregunta') // viene de un aviso
   const piden = dias.data ?? []
-  const porAprobar = piden.filter((s) => s.estado === 'pendiente' || sinLeer(s)).length
+  const porAprobar = piden.filter((s) => s.estado === 'pendiente' || sinLeer(s)).length + (preguntas.data ?? []).filter((c) => sinLeerDe(c, 'comercio')).length
   const todos = d.data ?? []
   const cerca = todos.filter((t) => t.estado === 'abierto' && t.hago && (!t.mia || t.mia.estado === 'retirada'))
   const mios = todos.filter((t) => t.mia && (t.mia.estado === 'aceptada' || (t.mia.estado === 'enviada' && t.estado === 'abierto')))
@@ -38,6 +42,7 @@ export default function Trabajos({ comercio }) {
   useAbrirChat(Boolean(d.data), (tid) => setChat(todos.find((t) => t.id === tid) ?? null))
   const [chatDias, setChatDias] = useState(null)
   useAbrirChat(Boolean(dias.data), (id) => { setVista('piden'); setChatDias(piden.find((s) => s.id === id) ?? null) }, 'hablardias')
+  useEffect(() => { if (pregunta) setVista('piden') }, [pregunta])
   const vista = elegida ?? (porAprobar || esAlquiler(taxonomia, comercio) ? 'piden' : 'cerca')
   const lista = vista === 'piden' ? [] : vista === 'cerca' ? cerca : mios
   const retirar = async (p) => { try { await rpc('responder_propuesta_trabajo', { p_id: p.id, p_accion: 'retirar' }); avisar('Propuesta retirada'); d.recargar() } catch (e) { avisar(e.message, 'error') } }
@@ -46,7 +51,7 @@ export default function Trabajos({ comercio }) {
       <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'cerca', nombre: 'Cerca', cuenta: cerca.length }, { id: 'piden', nombre: 'Me piden', cuenta: porAprobar }, { id: 'mios', nombre: 'Mis trabajos', cuenta: mios.length }]} />
       <ErrorCaja error={d.error} onReintentar={d.recargar} />
       {vista === 'piden' && <ErrorCaja error={dias.error} onReintentar={dias.recargar} />}
-      {vista === 'piden' ? (dias.cargando && !dias.data ? <Cargando /> : <MePiden comercio={comercio} solicitudes={piden} onCambio={dias.recargar} onChat={setChatDias} />) : d.cargando && !d.data ? <Cargando /> : !lista.length && <Vacio icono={Hammer} titulo={vista === 'cerca' ? 'No hay trabajos nuevos cerca' : 'Todavía no tenés trabajos'} texto={vista === 'cerca' ? 'Te avisamos cuando un vecino pida algo que vos hacés.' : 'Aquí quedan tus propuestas y lo que te acepten.'} />}
+      {vista === 'piden' ? (dias.cargando && !dias.data ? <Cargando /> : <><Preguntas rol="comercio" d={preguntas} />{(piden.length > 0 || !preguntas.data?.length) && <MePiden comercio={comercio} solicitudes={piden} onCambio={dias.recargar} onChat={setChatDias} />}</>) : d.cargando && !d.data ? <Cargando /> : !lista.length && <Vacio icono={Hammer} titulo={vista === 'cerca' ? 'No hay trabajos nuevos cerca' : 'Todavía no tenés trabajos'} texto={vista === 'cerca' ? 'Te avisamos cuando un vecino pida algo que vos hacés.' : 'Aquí quedan tus propuestas y lo que te acepten.'} />}
       {lista.map((t) => <Tarjeta key={t.id} t={t} onProponer={(tipo) => setProponer({ t, tipo, p: t.mia })} onRetirar={() => retirar(t.mia)} onChat={() => setChat(t)} />)}
       {chat && <ChatTrabajo trabajo={chat} comercioId={comercio.id} rol="comercio" titulo={chat.contacto?.nombre ?? 'Chat con el vecino'} onCerrar={() => { setChat(null); d.recargar() }} />}
       {chatDias && <ChatTrabajo trabajo={chatDias} rol="comercio" titulo={chatDias.alias} onCerrar={() => { setChatDias(null); dias.recargar() }} />}

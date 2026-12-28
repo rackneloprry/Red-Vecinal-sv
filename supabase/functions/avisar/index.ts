@@ -36,7 +36,7 @@ async function appServer() {
 }
 
 // detalle: lo que se lee en la bandeja; en el teléfono el aviso va corto
-type Aviso = { titulo: string; cuerpo: string; url: string; etiqueta: string; detalle?: string }
+type Aviso = { titulo: string; cuerpo: string; url: string; etiqueta: string; detalle?: string; llamada?: boolean }
 const CORTO = 'Tocá para verlo'
 const VOZ = '🎤 Nota de voz'
 
@@ -50,7 +50,7 @@ async function mandar(perfiles: (string | null | undefined)[], original: Aviso, 
   const url = enlace.pathname + enlace.search
   // Queda en la bandeja aunque no tenga avisos en el teléfono
   await db.rpc('guardar_notificacion', { p_perfiles: ids, p_aviso: { ...original, cuerpo: original.detalle ?? original.cuerpo, url, negocio_id: negocio?.id ?? '', negocio_nombre: negocio?.nombre ?? null } })
-  const aviso = { titulo: original.titulo, cuerpo: original.cuerpo, etiqueta: original.etiqueta, url }
+  const aviso = { titulo: original.titulo, cuerpo: original.cuerpo, etiqueta: original.etiqueta, url, ...(original.llamada ? { llamada: true } : {}) }
   const { data: subs } = await db.from('suscripciones_push').select('endpoint, p256dh, auth').in('perfil_id', ids)
   if (!subs?.length) return 0
   const as = await appServer()
@@ -58,7 +58,7 @@ async function mandar(perfiles: (string | null | undefined)[], original: Aviso, 
   await Promise.all(subs.map(async (s) => {
     try {
       await as.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } })
-        .pushTextMessage(JSON.stringify(aviso), { urgency: webpush.Urgency.High, ttl: 3600 })
+        .pushTextMessage(JSON.stringify(aviso), { urgency: webpush.Urgency.High, ttl: original.llamada ? 45 : 3600 })
       ok++
       await db.from('suscripciones_push').update({ usada_at: new Date().toISOString() }).eq('endpoint', s.endpoint)
     } catch (e) {
@@ -285,6 +285,28 @@ Deno.serve(async (req) => {
       if (!esCliente && t.estado === 'pedido') return json({ enviados: await mandar([t.cliente_id], { titulo: '📞 Piden permiso para llamarte', cuerpo: CORTO, detalle: eq.nombre, url: `/?ver=servicios&${chat}`, etiqueta }) })
       if (esCliente && t.estado === 'autorizado' && t.pedido_por) return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: '📞 Ya podés llamarle', cuerpo: CORTO, url: `/mostrador?ver=trabajos&${chat}`, etiqueta }, eq) })
       return json({ enviados: 0 })
+    }
+    // Pregunta a un oficio y su chat (048)
+    if (cuerpo.tipo === 'mensaje_consulta') {
+      const { data: m } = await db.from('mensajes_consulta').select('*, consultas(cliente_id, comercio_id, alias)').eq('id', cuerpo.id).single()
+      if (!m || m.autor_id !== uid || Date.now() - new Date(m.created_at).getTime() > 5 * 60e3 || !(await primeraVez(`mc:${m.id}`))) return json({ enviados: 0 })
+      const c = m.consultas
+      const eq = await equipoDe(c.comercio_id)
+      const hablar = `hablarpregunta=${m.consulta_id}`
+      const etiqueta = `chat-consulta-${m.consulta_id}`
+      if (m.rol === 'comercio') return json({ enviados: await mandar([c.cliente_id], { titulo: `💬 ${eq.nombre}`, cuerpo: m.texto ?? VOZ, url: `/?ver=servicios&${hablar}`, etiqueta }) })
+      return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: `💬 ${c.alias}`, cuerpo: m.texto ?? VOZ, url: `/mostrador?ver=trabajos&${hablar}`, etiqueta }, eq) })
+    }
+    // Llamada dentro de la app (048): suena, o quedó perdida. El segundo aviso reemplaza al primero.
+    if (cuerpo.tipo === 'llamada') {
+      const { data: l } = await db.from('llamadas').select('*').eq('id', cuerpo.id).single()
+      if (!l || l.de_id !== uid || !['sonando', 'perdida'].includes(l.estado) || Date.now() - new Date(l.created_at).getTime() > 3 * 60e3 || !(await primeraVez(`ll:${l.id}:${l.estado}`))) return json({ enviados: 0 })
+      const eq = await equipoDe(l.comercio_id)
+      const chat = l.tipo === 'dias' ? `hablardias=${l.ref_id}` : l.tipo === 'consulta' ? `hablarpregunta=${l.ref_id}` : `hablar=${l.ref_id}_${l.comercio_id}`
+      const suena = l.estado === 'sonando'
+      const base = { titulo: suena ? `📞 Te llama ${l.de_nombre}` : `📞 Llamada perdida de ${l.de_nombre}`, cuerpo: suena ? 'Tocá para contestar' : CORTO, etiqueta: `llamada-${l.id}`, llamada: suena }
+      if (l.de_rol === 'comercio') return json({ enviados: await mandar([l.cliente_id], { ...base, url: `/?ver=servicios&${chat}` }) })
+      return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { ...base, url: `/mostrador?ver=trabajos&${chat}` }, eq) })
     }
     if (cuerpo.tipo === 'mensaje_dias') {
       const { data: m } = await db.from('mensajes_dias').select('*, solicitudes_dias(cliente_id, comercio_id, alias)').eq('id', cuerpo.id).single()

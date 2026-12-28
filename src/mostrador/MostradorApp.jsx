@@ -113,9 +113,16 @@ export default function MostradorApp() {
   // Oficios: solicitudes por responder. No abren ni cierran: suena cuando llega una y la app está a la vista
   const oficio = flujoActual === 'cotizacion_servicio'
   const solicitudes = useConsulta(
-    async () => (oficio ? (await supabase.from('solicitudes_dias').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id).eq('estado', 'pendiente')).count ?? 0 : 0),
-    [comercio?.id, oficio], { activo: Boolean(comercio && oficio), tablas: comercio && oficio ? [{ tabla: 'solicitudes_dias', filtro: `comercio_id=eq.${comercio.id}` }] : [],
-      onCambio: (p) => { if (p.eventType === 'INSERT') sonarTimbre(3) } },
+    async () => {
+      if (!oficio) return 0
+      const [dias, preguntas] = await Promise.all([
+        supabase.from('solicitudes_dias').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id).eq('estado', 'pendiente'),
+        supabase.from('mensajes_consulta').select('consulta_id, consultas!inner(comercio_id)').eq('consultas.comercio_id', comercio.id).eq('rol', 'cliente').is('leido_at', null),
+      ])
+      return (dias.count ?? 0) + new Set((preguntas.data ?? []).map((m) => m.consulta_id)).size
+    },
+    [comercio?.id, oficio], { activo: Boolean(comercio && oficio), tablas: comercio && oficio ? [{ tabla: 'solicitudes_dias', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_consulta' }] : [],
+      onCambio: (p) => { if (p.eventType === 'INSERT' && p.new?.rol !== 'comercio' && p.new?.autor_id !== sesion?.user?.id && !p.new?.es_llamada) sonarTimbre(3) } },
   )
   useEffect(() => {
     if (!oficio) return undefined
