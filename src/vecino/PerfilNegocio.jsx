@@ -220,19 +220,30 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={comercio.nombre}
       pie={oficio ? (productos.length > 0 ? <Boton tamano="lg" variante="contorno" className="w-full" onClick={() => setVerServicios(true)}><Tag className="h-5 w-5" /> Ver servicios y precios</Boton> : null) : onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
-      <div className="space-y-5">
-        {comercio.logo_url
-          ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} lupa className="block aspect-[16/10] w-full rounded-2xl ring-1 ring-stone-200" />
-          : <div className="flex justify-center"><LogoNegocio comercio={comercio} tamano="h-24 w-24" /></div>}
-        <div className="space-y-1.5">
-          <div className="flex items-start gap-2">
-            <h2 className="flex-1 text-2xl font-black leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h2>
+      <div className={oficio ? 'space-y-4' : 'space-y-5'}>
+        {oficio ? (
+          <div className="flex items-start gap-3">
+            {comercio.logo_url ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} className="h-20 w-20 shrink-0 rounded-2xl ring-1 ring-stone-200" /> : <LogoNegocio comercio={comercio} tamano="h-20 w-20" />}
+            <div className="min-w-0 flex-1">
+              <p className="text-base leading-tight text-stone-600">{nombreRubro(taxonomia, comercio)} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></p>
+              {resenasActivas && comercio.num_resenas > 0 && <Valoracion comercio={comercio} />}
+              {!esMio && <button type="button" onClick={() => setContactar(true)} className="inline-flex mt-1.5 min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-base font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>}
+            </div>
             <BotonFavorito comercio={comercio} />
           </div>
-          <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
-          {resenasActivas && (comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
-        </div>
-        {oficio && !esMio && <button type="button" onClick={() => setContactar(true)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-base font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>}
+        ) : <>
+          {comercio.logo_url
+            ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} lupa className="block aspect-[16/10] w-full rounded-2xl ring-1 ring-stone-200" />
+            : <div className="flex justify-center"><LogoNegocio comercio={comercio} tamano="h-24 w-24" /></div>}
+          <div className="space-y-1.5">
+            <div className="flex items-start gap-2">
+              <h2 className="flex-1 text-2xl font-black leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></h2>
+              <BotonFavorito comercio={comercio} />
+            </div>
+            <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
+            {resenasActivas && (comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
+          </div>
+        </>}
         <Horario comercio={comercio} />
         {comercio.lo_especial && (
           <div className="flex gap-3 rounded-2xl bg-maiz-50 p-3.5 text-amber-950 ring-1 ring-maiz-200">
