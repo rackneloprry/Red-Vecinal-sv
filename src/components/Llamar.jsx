@@ -1,7 +1,7 @@
 /**
  * Llamar desde el chat (migración 045).
  *   · El vecino llama al oficio si su teléfono es público.
- *   · El oficio no ve el número del vecino: lo pide, y el vecino autoriza solo a ese negocio. Queda registrado.
+ *   · El oficio no ve el número del vecino: lo pide, y el vecino autoriza solo a ese negocio.
  */
 import { useState } from 'react'
 import { Phone, ShieldCheck } from 'lucide-react'
@@ -36,7 +36,7 @@ export default function Llamar({ tipo, refId, comercioId, rol, telefono, quien }
       {estado === 'pedido' && (
         <div className="mb-3 rounded-xl bg-maiz-50 p-3 ring-1 ring-maiz-200">
           <p className="flex items-start gap-2 text-base font-bold text-stone-900"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" /> {quien} pide tu número para llamarte</p>
-          <p className="mt-1 text-sm text-stone-700">Si autorizás, lo ve solo ese negocio y queda registrado.</p>
+          <p className="mt-1 text-sm text-stone-700">Si autorizás, lo ve solo ese negocio.</p>
           <div className="mt-2 grid grid-cols-2 gap-2"><Boton cargando={ocupado} onClick={() => autorizar(true)}>Autorizar</Boton><Boton variante="contorno" disabled={ocupado} onClick={() => autorizar(false)}>No</Boton></div>
         </div>
       )}
