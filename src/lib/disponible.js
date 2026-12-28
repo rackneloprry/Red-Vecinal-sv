@@ -2,7 +2,7 @@
 import { flujoDe } from './negocio.js'
 
 export const TIPOS_ANUNCIO = {
-  recien_hecho: { nombre: 'Recién hecho', boton: 'Pedir', frase: (a) => `${a.producto} recién hecho` },
+  recien_hecho: { nombre: 'Recién hecho', boton: 'Pedir', frase: (a) => `Recién hecho: ${a.producto}` },
   ya_hay: { nombre: 'Ya hay', boton: 'Pedir', frase: (a) => `Ya hay ${a.producto}` },
   encargo: { nombre: 'Por encargo', boton: 'Encargar', frase: (a) => `${a.producto} por encargo` },
   espacio_libre: { nombre: 'Espacio libre', boton: 'Reservar', frase: (a) => `Espacio libre: ${a.producto}` },

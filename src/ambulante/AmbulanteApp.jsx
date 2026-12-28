@@ -10,9 +10,10 @@ import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { haceCuanto, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { desbloquearAudio, sonarTimbre, hablar } from '../lib/alertas.js'
+import { leerPref, guardarPref } from '../lib/prefs.js'
 import VoyPasando from './VoyPasando.jsx'
 import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
-import { Boton, Cargando, ErrorCaja, Vacio, Interruptor, cx } from '../components/ui.jsx'
+import { Boton, Cargando, ErrorCaja, Vacio, Interruptor, inputClase, cx } from '../components/ui.jsx'
 
 export default function AmbulanteApp() {
   const { sesion, coloniaPorId, cargarColonias, avisar } = useApp()
@@ -20,9 +21,11 @@ export default function AmbulanteApp() {
   const [sonido, setSonido] = useState(false)
   const sonidoRef = useRef(false)
   sonidoRef.current = sonido
-  const rutas = useConsulta(() => q(supabase.from('rutas_ambulantes').select('*').eq('owner_id', uid).eq('estado_aprobacion', 'activo')), [uid],
+  const rutas = useConsulta(() => q(supabase.from('rutas_ambulantes').select('*').eq('owner_id', uid).eq('estado_aprobacion', 'activo').order('created_at').order('id')), [uid],
     { tablas: [{ tabla: 'rutas_ambulantes', filtro: `owner_id=eq.${uid}` }] })
-  const ruta = rutas.data?.[0]
+  // Con varias rutas se elige una y se queda esa, aunque los datos cambien de orden
+  const [rutaId, setRutaId] = useState(() => leerPref('ambulante:ruta', null))
+  const ruta = rutas.data?.find((r) => r.id === rutaId) ?? rutas.data?.[0]
   useEffect(() => { if (ruta) cargarColonias(ruta.colonias).catch(() => {}) }, [ruta, cargarColonias])
   const sols = useConsulta(
     () => (ruta ? q(supabase.from('solicitudes_parada').select('*').eq('ruta_id', ruta.id).gte('created_at', new Date(Date.now() - 86400000).toISOString()).order('created_at', { ascending: false })) : []),
@@ -45,8 +48,13 @@ export default function AmbulanteApp() {
         <ErrorCaja error={rutas.error} onReintentar={rutas.recargar} />
         {!ruta ? <Vacio icono={MapPin} titulo="Tu ruta aún no está aprobada" texto="Registrala desde Mi cuenta. El coordinador verificará tu aval." /> : (
           <>
+            {rutas.data.length > 1 && (
+              <select aria-label="Elegí la ruta" value={ruta.id} onChange={(e) => { setRutaId(e.target.value); guardarPref('ambulante:ruta', e.target.value) }} className={cx(inputClase, 'text-base font-bold')}>
+                {rutas.data.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+              </select>
+            )}
             <AvisoActivarAvisos para="ambulante" />
-            <VoyPasando ruta={ruta} onCambio={rutas.recargar} />
+            <VoyPasando key={ruta.id} ruta={ruta} onCambio={rutas.recargar} />
             <div className={cx('rounded-2xl p-4 ring-1', ruta.en_ruta ? 'bg-vecinal-600 text-white ring-vecinal-600' : 'bg-white ring-stone-200')}>
               <Interruptor id="enruta" claro={ruta.en_ruta} activo={ruta.en_ruta} onChange={(v) => actualizarRuta({ en_ruta: v, parada_actual: v ? ruta.parada_actual ?? ruta.paradas[0] ?? null : null })}
                 etiqueta={<span className="flex items-center gap-1.5 text-base font-bold"><Radio className={cx('h-5 w-5', ruta.en_ruta && 'animate-pulse')} />{ruta.en_ruta ? 'Estoy en ruta' : 'Activar “En ruta ahora”'}</span>} />

@@ -205,7 +205,7 @@ Deno.serve(async (req) => {
       // Los negocios: 2 al día. El ambulante: 1 por zona al día
       const cupo = a.ruta_id ? await primeraVez(`an:${negocio}:${dia}:${a.zona}`) : (await primeraVez(`an:${negocio}:${dia}:1`)) || (await primeraVez(`an:${negocio}:${dia}:2`))
       if (!cupo) return json({ enviados: n })
-      const texto: Record<string, string> = { recien_hecho: `${a.producto} recién hecho`, ya_hay: `Ya hay ${a.producto}`, encargo: `${a.producto} por encargo`, espacio_libre: `Espacio libre: ${a.producto}`, voy_pasando: `${a.producto}, pasando ahora por tu zona` }
+      const texto: Record<string, string> = { recien_hecho: `Recién hecho: ${a.producto}`, ya_hay: `Ya hay ${a.producto}`, encargo: `${a.producto} por encargo`, espacio_libre: `Espacio libre: ${a.producto}`, voy_pasando: `${a.producto}, pasando ahora por tu zona` }
       n += await mandar(ids, { titulo: `📣 ${nombre}`, cuerpo: texto[a.tipo] ?? a.producto, url: '/', etiqueta: `anuncio-${negocio}` })
       return json({ enviados: n })
     }
