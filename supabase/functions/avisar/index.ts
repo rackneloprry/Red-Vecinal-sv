@@ -78,6 +78,12 @@ async function equipoDe(comercioId: string) {
   return { id: comercioId, nombre: c?.nombre ?? 'el negocio', ids: [c?.owner_id, ...(emp ?? []).map((e) => e.user_id)] }
 }
 
+// "4 Pupusa revuelta, 2 Horchata": para saber qué es sin abrir la app
+async function itemsDe(pedidoId: string) {
+  const { data } = await db.from('pedido_items').select('nombre, cantidad').eq('pedido_id', pedidoId).limit(12)
+  return (data ?? []).map((i) => `${i.cantidad} ${i.nombre}`).join(', ')
+}
+
 const usd = (n: unknown) => `$${Number(n ?? 0).toFixed(2)}`
 
 Deno.serve(async (req) => {
@@ -119,7 +125,7 @@ Deno.serve(async (req) => {
       let n = 0
       switch (p.estado) {
         case 'recibido':
-          n += await mandar(eq.ids.filter((x) => x !== uid), { titulo: '🛎️ ¡Pedido nuevo!', cuerpo: `${p.cliente_nombre || 'Un vecino'} · ${usd(p.total)} · ${p.tipo_entrega === 'domicilio' ? 'a domicilio' : 'pasa a traer'}`, url: '/mostrador', etiqueta: `nuevo-${p.id}` }, eq)
+          n += await mandar(eq.ids.filter((x) => x !== uid), { titulo: '🛎️ ¡Pedido nuevo!', cuerpo: `${await itemsDe(p.id)} · ${p.cliente_nombre || 'Un vecino'} · ${usd(p.total)} · ${p.tipo_entrega === 'domicilio' ? 'a domicilio' : 'pasa a traer'}`, url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
           break
         case 'preparando': n += await cliente(mio, `👩‍🍳 ${eq.nombre}`, 'Ya están preparando tu pedido'); break
         case 'listo':
@@ -129,7 +135,7 @@ Deno.serve(async (req) => {
         case 'en_camino': n += await cliente(mio, '🛵 Tu pedido va en camino', `${p.repartidor_nombre || eq.nombre} ya va para tu casa`); break
         case 'entregado': if (p.cliente_id !== uid) n += await cliente(mio, `🎉 ${eq.nombre}`, 'Pedido entregado. ¡Gracias por comprar en el vecindario!'); break
         case 'cancelado':
-          if (p.cliente_id === uid) n += await mandar(eq.ids, { titulo: '❌ Pedido cancelado', cuerpo: `${p.cliente_nombre || 'El vecino'} canceló su pedido de ${usd(p.total)}`, url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
+          if (p.cliente_id === uid) n += await mandar(eq.ids, { titulo: '❌ Pedido cancelado', cuerpo: `${await itemsDe(p.id)} · ${p.cliente_nombre || 'Un vecino'}${p.preparando_at ? '. Ya lo estabas preparando: podés venderlo' : ''}`, url: '/mostrador', etiqueta: `pedido-${p.id}` }, eq)
           else n += await cliente(mio, `❌ ${eq.nombre}`, `Se canceló tu pedido${p.motivo_cancelacion ? `: ${p.motivo_cancelacion}` : ''}`)
           if (p.repartidor_id && p.repartidor_id !== uid) n += await mandar([p.repartidor_id], { titulo: '❌ Entrega cancelada', cuerpo: `${eq.nombre} canceló el pedido de ${p.cliente_nombre || 'un vecino'}`, url: '/repartidor', etiqueta: `rep-${p.id}` })
           break

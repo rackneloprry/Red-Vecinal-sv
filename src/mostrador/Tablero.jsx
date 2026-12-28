@@ -215,10 +215,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar, esD
           } else if (/^(Cambio aceptado por el vecino|El cliente no aceptó|El cliente va a cambiar)/.test(p.ultimo_cambio ?? '') && reciente(p.modificado_at)) {
             sonarTimbre(2)
             if (vozRef.current) hablar(`${p.cliente_nombre || 'El cliente'} ${p.ultimo_cambio.startsWith('Cambio aceptado') ? 'aceptó el cambio' : p.ultimo_cambio.startsWith('El cliente no') ? 'no aceptó el cambio' : 'va a cambiar su pedido'}.`)
-          } else if (p.estado === 'cancelado' && p.cancelado_por === 'cliente' && reciente(p.cancelado_at)) {
-            sonarTimbre(1)
-            if (vozRef.current) hablar(`${p.cliente_nombre || 'Un cliente'} canceló su pedido.`)
-          }
+          } // las cancelaciones las dice Cancelados.jsx, con lo que era
         }
         if (payload.eventType !== 'INSERT') return
         setRecientes((r) => [...r, p.id])

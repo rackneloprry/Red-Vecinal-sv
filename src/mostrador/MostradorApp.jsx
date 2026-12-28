@@ -20,6 +20,7 @@ import Tablero from './Tablero.jsx'
 import Inventario from './Inventario.jsx'
 import Anunciar from './Anunciar.jsx'
 import Clientas from './Clientas.jsx'
+import Cancelados from './Cancelados.jsx'
 import { BotonCampana } from '../components/Campana.jsx'
 import { useSinLeer } from '../hooks/useNotificaciones.js'
 import Agenda from './Agenda.jsx'
@@ -272,6 +273,7 @@ export default function MostradorApp() {
         )}
       </header>
       <main className="px-4 pb-28 pt-4">
+        <Cancelados negocios={activos} turnoAbierto={turno} voz={voz} />
         <OtrosNegocios otros={otrosAbiertos} turnoAbierto={turno} voz={voz} onIr={elegir} />
         {/* Siempre escuchando preguntas de vecinos; la tarjeta se ve en Pedidos */}
         {seccion === 'alquileres' && inmueble && <MisAlquileres key={`a-${comercio.id}`} comercio={comercio} />}
