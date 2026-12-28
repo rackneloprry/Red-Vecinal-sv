@@ -68,7 +68,7 @@ export default function VoyPasando({ ruta, onCambio }) {
             {l.map((x) => (
               <div key={x.id} className="mt-3 border-t border-stone-100 pt-3">
                 <p className="text-base"><b>{x.cantidad} {x.producto}</b>{x.precio != null && ` · cobrás ${usd(x.precio * x.cantidad)}`}</p>
-                <p className="text-sm text-stone-600">{x.cliente_nombre || 'Vecino/a'} · {x.pasaje}{x.casa && `, casa ${x.casa}`}{x.referencia && ` · ${x.referencia}`}</p>
+                <p className="text-sm text-stone-600">{x.cliente_nombre || 'Vecino/a'}{x.pasaje !== 'Ubicación marcada en el mapa' && ` · ${x.pasaje}`}{x.casa && `, casa ${x.casa}`}{x.referencia && ` · ${x.referencia}`}</p>
                 <div className="mt-2 flex gap-2"><Boton className="flex-1" onClick={() => hacer(() => rpc('resolver_apartado', { p_id: x.id, p_estado: 'entregado' }))}>Entregado</Boton>{z === zona && <Boton variante="contorno" onClick={() => hacer(() => rpc('resolver_apartado', { p_id: x.id, p_estado: 'no_salio' }))}>No salió</Boton>}</div>
               </div>
             ))}

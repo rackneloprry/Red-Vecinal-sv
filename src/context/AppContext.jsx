@@ -142,6 +142,8 @@ export function AppProvider({ children }) {
 
   const cerrarSesion = useCallback(async () => {
     await supabase.auth.signOut({ scope: 'local' })
+    // En un teléfono compartido, la dirección no pasa a la siguiente cuenta
+    setUbicacionState(null); guardarPref('ubicacion', null)
     setPerfil(null)
     const { data } = await supabase.auth.signInAnonymously()
     setSesion(data?.session ?? null)

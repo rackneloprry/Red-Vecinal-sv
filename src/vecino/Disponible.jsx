@@ -8,9 +8,11 @@ import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { avisarPush } from '../lib/push.js'
 import { TIPOS_ANUNCIO, diaLargo, zonasQueFaltan } from '../lib/disponible.js'
 import { direccionCompleta, direccionTexto, haceCuanto, usd } from '../lib/formato.js'
-import { Boton, Hoja, InsigniaDemo, cx } from '../components/ui.jsx'
+import { Boton, Campo, Hoja, InsigniaDemo, inputClase, cx } from '../components/ui.jsx'
 import Avisame from '../components/Avisame.jsx'
 import { FormUbicacion } from './Ubicacion.jsx'
+
+const SOLO_MAPA = 'Ubicación marcada en el mapa'
 
 export default function Disponible() {
   const { sesion, zona, anillo, verVecinas, coloniaPorId, cargarColonias, abrirPerfil } = useApp()
@@ -68,16 +70,18 @@ function Apartar({ anuncio: a, onCerrar }) {
   const [enviando, setEnviando] = useState(false)
   const tope = Math.min(a.cantidad, a.max_persona)
   const lista = direccionCompleta(ubicacion)
+  const soloMapa = ubicacion?.pasaje === SOLO_MAPA
+  const [sena, setSena] = useState(ubicacion?.referencia ?? '')
   const enviar = async () => {
     if (!(await pedirAutorizacion())) return
     setEnviando(true)
     try {
-      const r = await rpc('apartar', { p_anuncio: a.id, p_cantidad: n, p_direccion: ubicacion })
+      const r = await rpc('apartar', { p_anuncio: a.id, p_cantidad: n, p_direccion: { ...ubicacion, referencia: sena.trim() } })
       avisarPush('apartado', r.id); avisar(`Listo: ${n} ${a.producto} a tu nombre`); onCerrar()
     } catch (e) { avisar(e.message, 'error') } finally { setEnviando(false) }
   }
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo={`Apartar ${a.producto}`} pie={lista && <Boton tamano="lg" className="w-full" cargando={enviando} onClick={enviar}>Apartar {n}{a.precio != null && ` · ${usd(a.precio * n)}`}</Boton>}>
+    <Hoja abierta onCerrar={onCerrar} titulo={`Apartar ${a.producto}`} pie={lista && <Boton tamano="lg" className="w-full" cargando={enviando} disabled={soloMapa && sena.trim().length < 4} onClick={enviar}>Apartar {n}{a.precio != null && ` · ${usd(a.precio * n)}`}</Boton>}>
       {!lista ? <><p className="mb-2 text-base font-bold">¿Dónde lo recibís?</p><FormUbicacion inicial={ubicacion ?? { colonia_id: zona?.colonia_id }} textoBoton="Usar esta dirección" onGuardar={(u) => setUbicacion({ ...ubicacion, ...u })} /></> : (
         <div className="space-y-4">
           <div className="flex items-center justify-center gap-6">
@@ -85,7 +89,8 @@ function Apartar({ anuncio: a, onCerrar }) {
             <span className="min-w-[2ch] text-center text-4xl font-black">{n}</span>
             <button type="button" aria-label="Más" disabled={n >= tope} onClick={() => setN(n + 1)} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 disabled:opacity-40"><Plus /></button>
           </div>
-          <p className="text-base text-stone-700"><b>{a.rutas_ambulantes.nombre}</b> pasa por <b>{direccionTexto(ubicacion)}</b>. Pagás al recibir.</p>
+          <p className="text-base text-stone-700"><b>{a.rutas_ambulantes.nombre}</b> pasa por <b>{soloMapa ? 'tu zona' : direccionTexto(ubicacion)}</b>. Pagás al recibir.</p>
+          {soloMapa && <Campo etiqueta="¿Cómo encuentra tu casa?"><input className={inputClase} value={sena} maxLength={200} onChange={(e) => setSena(e.target.value)} placeholder="Ej. calle B, casa 12, portón verde" /></Campo>}
           <p className="text-sm text-stone-500">Si no vas a estar, cancelalo para que otro lo aproveche. Después de 2 veces sin salir, no podrás apartar por 30 días.</p>
         </div>
       )}
