@@ -30,6 +30,7 @@ export function LeerAviso() {
     if (!etiqueta) return
     rpc('leer_notificaciones', { p_etiqueta: etiqueta }).catch(() => {})
     p.delete('aviso')
+    if (pathname === '/' && /^(dias|propuesta)-/.test(etiqueta)) p.set('mias', '1') // abre "Mis publicaciones"
     navigate({ pathname, search: p.toString() }, { replace: true })
   }, [pathname, search, navigate])
   return null

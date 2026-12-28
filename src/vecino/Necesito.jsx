@@ -1,6 +1,7 @@
 /** El vecino publica lo que necesita y los oficios le dan precio o piden ir a ver (migración 040). */
-import { useState } from 'react'
-import { CalendarCheck, ChevronDown, Hammer, Star } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { CalendarCheck, ChevronDown, ChevronRight, ClipboardList, Hammer, Star } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -11,8 +12,8 @@ import { Boton, Campo, Confirmar, Hoja, InsigniaDemo, SubirFoto, inputClase, cx 
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import ChatTrabajo, { BotonEscribir, textoContactar } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
-import { Preguntas, usePreguntas } from '../components/Preguntas.jsx'
-import MisDias from './MisDias.jsx'
+import { Preguntas, sinLeerDe, usePreguntas } from '../components/Preguntas.jsx'
+import MisDias, { diasNuevos, useMisDias } from './MisDias.jsx'
 import { FormUbicacion } from './Ubicacion.jsx'
 
 export default function Necesito() {
@@ -22,6 +23,19 @@ export default function Necesito() {
   const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, created_at, comercios(nombre, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
   const preguntas = usePreguntas('cliente', uid)
+  const dias = useMisDias(uid)
+  // Lo mío va en su propio apartado: aquí solo se ve cuánto hay y si llegó algo nuevo
+  const [abierto, setAbierto] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const pide = ['mias', 'hablar', 'hablardias', 'hablarpregunta'].some((k) => params.has(k)) // desde un aviso o el menú
+  useEffect(() => {
+    if (!pide) return
+    setAbierto(true)
+    if (params.has('mias')) setParams((p) => { p.delete('mias'); return p }, { replace: true })
+  }, [pide]) // eslint-disable-line react-hooks/exhaustive-deps
+  const total = (mios.data?.length ?? 0) + (dias.data?.length ?? 0) + (preguntas.data?.length ?? 0)
+  const nuevas = (mios.data ?? []).filter((t) => t.mensajes_trabajo.some((m) => m.rol === 'comercio' && !m.leido_at) || (t.estado === 'abierto' && t.propuestas.some((p) => p.estado === 'enviada' && !p.visita_ok))).length
+    + diasNuevos(dias.data) + (preguntas.data ?? []).filter((c) => sinLeerDe(c, 'cliente')).length
   const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
   useAbrirChat(Boolean(mios.data), (tid, cid) => {
     const t = mios.data.find((x) => x.id === tid)
@@ -33,11 +47,27 @@ export default function Necesito() {
         <Hammer className="h-8 w-8 shrink-0" />
         <span><span className="block text-lg font-black leading-tight">¿Necesitás algo específico?</span><span className="text-[15px]">Publicalo para recibir ofertas y cotizaciones</span></span>
       </button>
-      <MisDias />
-      <Preguntas rol="cliente" d={preguntas} />
-      {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} onChat={(comercioId, nombre) => setChat({ trabajo: t, comercioId, nombre })} />)}
+      {total > 0 && (
+        <button type="button" onClick={() => setAbierto(true)} className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl bg-white px-4 text-left ring-1 ring-stone-200 active:scale-[.99]">
+          <ClipboardList className="h-6 w-6 shrink-0 text-vecinal-700" />
+          <span className="flex-1 text-base font-bold text-stone-900">Mis publicaciones</span>
+          {nuevas > 0 && <span className="rounded-full bg-comal-500 px-2 py-0.5 text-sm font-black text-white">{nuevas} {nuevas === 1 ? 'nueva' : 'nuevas'}</span>}
+          <ChevronRight className="h-5 w-5 shrink-0 text-stone-400" />
+        </button>
+      )}
+      {abierto && (
+        <Hoja abierta onCerrar={() => setAbierto(false)} titulo="Mis publicaciones">
+          <div className="space-y-3">
+            {mios.data && dias.data && preguntas.data && total === 0 && <p className="py-8 text-center text-base text-stone-600">No tenés publicaciones ni solicitudes.</p>}
+            {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} onChat={(comercioId, nombre) => setChat({ trabajo: t, comercioId, nombre })} />)}
+            {(dias.data?.length > 0 || preguntas.data?.length > 0) && mios.data?.length > 0 && <h3 className="pt-2 text-lg font-black text-stone-900">Días y preguntas</h3>}
+            <MisDias d={dias} />
+            <Preguntas rol="cliente" d={preguntas} />
+          </div>
+        </Hoja>
+      )}
       {chat && <ChatTrabajo trabajo={chat.trabajo} comercioId={chat.comercioId} telefono={telDe(chat)} rol="cliente" titulo={chat.nombre ?? 'Chat'} onCerrar={() => { setChat(null); mios.recargar() }} />}
-      {nuevo && <Publicar onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); mios.recargar() }} />}
+      {nuevo && <Publicar onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); mios.recargar(); setAbierto(true) }} />}
     </div>
   )
 }
@@ -108,9 +138,8 @@ function MiTrabajo({ t, onCambio, onChat }) {
     <article className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-vecinal-700">{t.estado === 'pactado' ? 'Trato hecho' : 'Lo que publicaste'} · {nombreOficio(taxonomia, t.oficio)}</p>
+          <p className="text-sm font-bold text-vecinal-700">{t.estado === 'pactado' && 'Trato hecho · '}{nombreOficio(taxonomia, t.oficio)}</p>
           <p className="line-clamp-2 text-base font-bold text-stone-900">{t.descripcion}</p>
-          {!props.length && !preguntan.length && <p className="mt-2 text-[15px] text-stone-600">Todavía nadie responde. Te avisamos cuando lleguen propuestas.</p>}
         </div>
         {t.fotos?.[0] && <FotoAmpliable src={t.fotos[0]} titulo={t.descripcion} className="h-24 w-24 rounded-xl ring-1 ring-stone-200" />}
       </div>
@@ -142,7 +171,7 @@ function MiTrabajo({ t, onCambio, onChat }) {
         ))}
       </ul>
       <div className="mt-2 flex items-center justify-between"><span className="text-xs text-stone-500">{haceCuanto(t.created_at)}</span>
-        <button type="button" onClick={() => setCerrar(true)} className="min-h-[44px] text-sm font-bold text-stone-700 underline">{t.estado === 'pactado' ? 'Ya terminó el trabajo' : 'Ya no lo necesito'}</button></div>
+        <button type="button" onClick={() => setCerrar(true)} className={cx('min-h-[44px] text-sm', t.estado === 'pactado' ? 'font-bold text-stone-700 underline' : 'px-2 text-stone-500')}>{t.estado === 'pactado' ? 'Ya terminó el trabajo' : 'Quitar'}</button></div>
       {dias && <PedirDias comercio={dias} descripcion={t.descripcion.slice(0, 500)} onCerrar={() => setDias(null)} />}
       <Confirmar abierta={cerrar} titulo={t.estado === 'pactado' ? '¿Ya terminó el trabajo?' : '¿Quitar lo que publicaste?'} texto={t.estado === 'pactado' ? 'Queda como terminado.' : 'Los que te respondieron ya no lo van a ver.'} textoOk="Sí" onOk={() => { setCerrar(false); hacer(() => rpc('cerrar_trabajo', { p_id: t.id }), 'Listo') }} onCancelar={() => setCerrar(false)} />
       <Confirmar abierta={Boolean(aceptar)} titulo={`¿Aceptás ${usd(aceptar?.total ?? 0)}?`} texto={`${aceptar?.comercios?.nombre ?? ''} va a ver tu dirección. Tu número no, a menos que lo autoricés en el chat. El pago lo arreglan entre ustedes: la app no recibe dinero.`} textoOk="Acepto" onOk={() => { const p = aceptar; setAceptar(null); responder(p, 'aceptar', 'Trato hecho') }} onCancelar={() => setAceptar(null)} />

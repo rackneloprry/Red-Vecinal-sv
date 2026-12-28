@@ -11,16 +11,20 @@ import { VerFotos } from '../components/FotosPrivadas.jsx'
 import ChatTrabajo, { BotonEscribir, PorContestar, textoContactar } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 
-export default function MisDias() {
-  const { sesion, avisar } = useApp()
-  const uid = sesion?.user?.id
-  const [otros, setOtros] = useState(null)
-  const [cancelar, setCancelar] = useState(null)
-  const d = useConsulta(async () => {
+/** Mis solicitudes de días. La consulta va aparte para contar lo nuevo sin mostrar la lista. */
+export function useMisDias(uid) {
+  return useConsulta(async () => {
     const f = await q(supabase.from('solicitudes_dias').select('*, comercios(id, nombre, dias_laborales, telefono_contacto), mensajes_dias(id, rol, texto, audio_path, leido_at, created_at)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(20))
     const hace3 = Date.now() - 3 * 864e5
     return f.filter((s) => (s.estado === 'cancelada' ? s.cancelada_por === 'negocio' && new Date(s.updated_at) > hace3 : s.estado !== 'aprobada' || s.hasta >= hoySV()))
   }, [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'solicitudes_dias', filtro: `cliente_id=eq.${uid}` }, { tabla: 'mensajes_dias' }] : [] })
+}
+export const diasNuevos = (d) => (d ?? []).filter((s) => s.estado === 'propuesta' || s.mensajes_dias.some((m) => m.rol === 'comercio' && !m.leido_at)).length
+
+export default function MisDias({ d }) {
+  const { avisar } = useApp()
+  const [otros, setOtros] = useState(null)
+  const [cancelar, setCancelar] = useState(null)
   const [chat, setChat] = useState(null)
   useAbrirChat(Boolean(d.data), (id) => setChat(d.data.find((s) => s.id === id) ?? null), 'hablardias')
   const hacer = async (fn, texto) => { try { await fn(); avisar(texto) } catch (e) { avisar(e.message, 'error') } finally { d.recargar() } }

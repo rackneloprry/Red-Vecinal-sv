@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { Bell, Bike, ChevronRight, ClipboardList, LifeBuoy, ListChecks, MapPin, Receipt, Route, Scissors, Share2, ShieldCheck, Store, Tag, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react'
+import { Bell, Bike, ChevronRight, ClipboardList, Hammer, LifeBuoy, ListChecks, MapPin, Receipt, Route, Scissors, Share2, ShieldCheck, Store, Tag, Truck, UserRound, UtensilsCrossed, X } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -89,6 +89,7 @@ function Panel({ onCerrar, onIr, onDireccion, onHoja }) {
           <div className="grid grid-cols-2 gap-2">
             <Link to="/notificaciones" onClick={onCerrar} className={caja}><Bell className="h-6 w-6 text-comal-600" />Notificaciones<Globo n={sinLeer.total} className="absolute right-2.5 top-2.5" /></Link>
             <Link to="/mis-pedidos" onClick={onCerrar} className={caja}><Receipt className="h-6 w-6 text-vecinal-700" />Mis pedidos</Link>
+            <Link to="/?ver=servicios&mias=1" onClick={onCerrar} className={caja}><Hammer className="h-6 w-6 text-vecinal-700" />Mis publicaciones</Link>
             <Link to="/listas" onClick={onCerrar} className={caja}><ListChecks className="h-6 w-6 text-vecinal-700" />Mis listas</Link>
             {[['comida', UtensilsCrossed, 'Comida y tiendas'], ['servicios', Scissors, 'Servicios'], ['garaje', Tag, 'Venta de garaje'], ['rutas', Truck, 'Los que pasan']].map(([v, Icono, texto]) => (
               <button key={v} type="button" onClick={() => onIr(v)} className={caja}><Icono className="h-6 w-6 text-vecinal-700" />{texto}</button>
