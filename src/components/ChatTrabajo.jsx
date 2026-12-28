@@ -1,4 +1,4 @@
-/** Chat de un trabajo publicado: el vecino y un oficio se escriben sin dar su número (migración 040). */
+/** Chat entre un vecino y un oficio, sin dar su número: de un trabajo publicado (040) o de una solicitud de días (044). */
 import { useEffect, useRef, useState } from 'react'
 import { MessageCircle, Send } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
@@ -22,19 +22,24 @@ export function BotonEscribir({ sinLeer = 0, onClick, texto = 'Escribir', classN
   )
 }
 
+const deTrabajo = (t, cid) => ({ tabla: 'mensajes_trabajo', col: 'trabajo_id', extra: { comercio_id: cid }, enviar: ['enviar_mensaje_trabajo', { p_trabajo: t.id, p_comercio: cid }], leer: ['leer_chat_trabajo', { p_trabajo: t.id, p_comercio: cid }] })
+const deDias = (s) => ({ tabla: 'mensajes_dias', col: 'solicitud_id', extra: {}, enviar: ['enviar_mensaje_dias', { p_solicitud: s.id }], leer: ['leer_chat_dias', { p_solicitud: s.id }] })
+
+/** Con comercioId es el chat de un trabajo publicado; sin él, "trabajo" es la solicitud de días. */
 export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, onCerrar }) {
+  const c = comercioId ? deTrabajo(trabajo, comercioId) : deDias(trabajo)
   const { avisar } = useApp()
   const [texto, setTexto] = useState('')
   const [enviando, setEnviando] = useState(false)
   const fin = useRef(null)
-  const msgs = useConsulta(() => q(supabase.from('mensajes_trabajo').select('*').eq('trabajo_id', trabajo.id).eq('comercio_id', comercioId).order('created_at')), [trabajo.id, comercioId],
-    { tablas: [{ tabla: 'mensajes_trabajo', filtro: `trabajo_id=eq.${trabajo.id}` }] })
+  const msgs = useConsulta(() => q(supabase.from(c.tabla).select('*').match({ [c.col]: trabajo.id, ...c.extra }).order('created_at')), [trabajo.id, comercioId],
+    { tablas: [{ tabla: c.tabla, filtro: `${c.col}=eq.${trabajo.id}` }] })
   const porLeer = (msgs.data ?? []).filter((m) => m.rol !== rol && !m.leido_at).length
   useEffect(() => { fin.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs.data?.length])
-  useEffect(() => { if (porLeer) supabase.rpc('leer_chat_trabajo', { p_trabajo: trabajo.id, p_comercio: comercioId }).then(() => {}) }, [porLeer, trabajo.id, comercioId])
+  useEffect(() => { if (porLeer) supabase.rpc(...c.leer).then(() => {}) }, [porLeer, trabajo.id, comercioId]) // eslint-disable-line react-hooks/exhaustive-deps
   const mandar = async (t) => {
     setEnviando(true)
-    try { await rpc('enviar_mensaje_trabajo', { p_trabajo: trabajo.id, p_comercio: comercioId, p_texto: t }); msgs.recargar(); return true } catch (e) { avisar(e.message, 'error'); return false } finally { setEnviando(false) }
+    try { await rpc(c.enviar[0], { ...c.enviar[1], p_texto: t }); msgs.recargar(); return true } catch (e) { avisar(e.message, 'error'); return false } finally { setEnviando(false) }
   }
   const enviar = async (e) => { e.preventDefault(); if (texto.trim() && await mandar(texto.trim())) setTexto('') }
   return (

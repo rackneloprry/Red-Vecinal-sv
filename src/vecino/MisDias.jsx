@@ -5,9 +5,10 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { hoySV, textoDias } from '../lib/agendaDias.js'
-import { cuandoVisita } from '../lib/trabajos.js'
+import { cuandoVisita, useAbrirChat } from '../lib/trabajos.js'
 import { Boton, Confirmar, cx } from '../components/ui.jsx'
 import { VerFotos } from '../components/FotosPrivadas.jsx'
+import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 
 export default function MisDias() {
@@ -16,10 +17,12 @@ export default function MisDias() {
   const [otros, setOtros] = useState(null)
   const [cancelar, setCancelar] = useState(null)
   const d = useConsulta(async () => {
-    const f = await q(supabase.from('solicitudes_dias').select('*, comercios(id, nombre, dias_laborales)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(20))
+    const f = await q(supabase.from('solicitudes_dias').select('*, comercios(id, nombre, dias_laborales), mensajes_dias(id, rol, leido_at)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(20))
     const hace3 = Date.now() - 3 * 864e5
     return f.filter((s) => (s.estado === 'cancelada' ? s.cancelada_por === 'negocio' && new Date(s.updated_at) > hace3 : s.estado !== 'aprobada' || s.hasta >= hoySV()))
-  }, [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'solicitudes_dias', filtro: `cliente_id=eq.${uid}` }] : [] })
+  }, [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'solicitudes_dias', filtro: `cliente_id=eq.${uid}` }, { tabla: 'mensajes_dias' }] : [] })
+  const [chat, setChat] = useState(null)
+  useAbrirChat(Boolean(d.data), (id) => setChat(d.data.find((s) => s.id === id) ?? null), 'hablardias')
   const hacer = async (fn, texto) => { try { await fn(); avisar(texto) } catch (e) { avisar(e.message, 'error') } finally { d.recargar() } }
   return (
     <>
@@ -43,6 +46,7 @@ export default function MisDias() {
             {s.estado === 'cancelada' ? <p className="mt-1 text-[15px] text-stone-700">{s.motivo ? `${s.motivo}. ` : ''}Podés publicar lo que necesitás y otros te mandan precio.</p> : (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {s.estado === 'propuesta' && s.prop_dias && <Boton onClick={() => hacer(() => rpc('aceptar_dias', { p_id: s.id }), 'Listo, esos días son tuyos')}>Acepto esos días</Boton>}
+                <BotonEscribir sinLeer={s.mensajes_dias.filter((m) => m.rol === 'comercio' && !m.leido_at).length} onClick={() => setChat(s)} />
                 <Boton variante="contorno" onClick={() => setOtros(s)}>{s.estado === 'propuesta' || paso ? 'Elegir otros' : 'Cambiar días'}</Boton>
                 <button type="button" onClick={() => setCancelar(s)} className="min-h-[44px] px-2 text-sm font-bold text-stone-600 underline">Cancelar</button>
               </div>
@@ -50,6 +54,7 @@ export default function MisDias() {
           </article>
         )
       })}
+      {chat && <ChatTrabajo trabajo={chat} rol="cliente" titulo={chat.comercios?.nombre?.split(' —')[0] ?? 'Chat'} onCerrar={() => { setChat(null); d.recargar() }} />}
       {otros && <PedirDias comercio={otros.comercios} solicitud={otros} onCerrar={() => setOtros(null)} onListo={d.recargar} />}
       <Confirmar abierta={Boolean(cancelar)} peligro titulo="¿Cancelar tu solicitud?" texto="Esos días quedan libres para otra persona." textoOk="Sí, cancelar" onCancelar={() => setCancelar(null)}
         onOk={() => { const s = cancelar; setCancelar(null); hacer(() => rpc('cancelar_dias', { p_id: s.id }), 'Solicitud cancelada') }} />

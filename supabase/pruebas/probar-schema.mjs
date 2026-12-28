@@ -1378,15 +1378,28 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('mandar 5 fotos', U.rep, `select solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: Array(5).fill(foto) })])
   const cf = (await como(U.rep, `select * from solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: [foto] })])).rows[0]
   ok(cf.fotos.length === 1 && await cuantas(U.dueno) === 1 && await cuantas(U.cli) === 0, 'días: la foto la ve solo quien la mandó y el oficio que la recibió')
+  // 044: chat de la solicitud
+  const dice = (u, x) => como(u, `select enviar_mensaje_dias($1,$2)`, [cf.id, x]), leidos = async () => (await db.query(`select string_agg(rol, ',') r from mensajes_dias where leido_at is not null`)).rows[0].r
+  const lee = async (u) => (await como(u, `select count(*)::int n from mensajes_dias where solicitud_id=$1`, [cf.id])).rows[0].n
+  await dice(U.dueno, '¿Qué medidas tiene?'); await dice(U.rep, '6 por 2')
+  ok(await lee(U.rep) === 2 && await lee(U.dueno) === 2 && await lee(U.cli) === 0 && await contacto(cf.id) === 0, 'días: el chat lo leen solo los dos, y no abre el teléfono')
+  await falla('chat de otra solicitud', U.cli, `select enviar_mensaje_dias($1,'hola')`, [cf.id])
+  await como(U.cli, `select leer_chat_dias($1)`, [cf.id]); const l0 = await leidos()
+  await como(U.rep, `select leer_chat_dias($1)`, [cf.id])
+  ok(l0 === null && await leidos() === 'comercio', 'días: cada quien marca leído solo lo que recibe')
+  for (let i = 0; i < 4; i++) await dice(U.rep, `hola ${i}`)
+  await falla('insistir sin respuesta', U.rep, `select enviar_mensaje_dias($1,'hola')`, [cf.id])
+  await falla('escribir directo en el chat', U.dueno, `insert into mensajes_dias(solicitud_id, autor_id, rol, texto) values ($1,$2,'cliente','x')`, [cf.id, U.dueno])
   await como(U.rep, `select cancelar_dias($1)`, [cf.id])
+  await falla('chat de una solicitud cancelada', U.dueno, `select enviar_mensaje_dias($1,'hola')`, [cf.id])
   ok(await cuantas(U.dueno) === 0, 'días: si se cancela, el oficio ya no ve la foto')
   await falla('usar la función interna', U.cli, `select ocupar_dias($1)`, [d2])
   await falla('escribir directo', U.cli, `update solicitudes_dias set estado='aprobada'`)
   const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
-  await db.exec(leer('../revertir/043_revertir.sql')); await db.exec(leer('../revertir/042_revertir.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
+  await db.exec(leer('../revertir/044_revertir.sql')); await db.exec(leer('../revertir/043_revertir.sql')); await db.exec(leer('../revertir/042_revertir.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
   await db.exec(leer('../revertir/041_revertir.sql'))
   ok((await db.query(`select to_regclass('public.solicitudes_dias') t, (select count(*)::int from respaldo_041.solicitudes_dias) n`)).rows[0].n > 0 && !/días aprobados/.test((await db.query(`select prosrc from pg_proc where proname='pendientes_para_eliminar'`)).rows[0].prosrc), 'días: se puede deshacer sin perder las solicitudes')
-  await db.exec(leer('../migraciones/041_pedir_dias.sql')); for (const m of ['042_dias_sueltos', '043_fotos_solicitud', '043_fotos_solicitud']) await db.exec(leer(`../migraciones/${m}.sql`))
+  await db.exec(leer('../migraciones/041_pedir_dias.sql')); for (const m of ['042_dias_sueltos', '043_fotos_solicitud', '043_fotos_solicitud', '044_chat_dias', '044_chat_dias']) await db.exec(leer(`../migraciones/${m}.sql`))
   await como(U.dueno, `select aprobar_dias($1)`, [await pedir(U.cli, 30, 31)])
   ok((await db.query(`select count(*)::int n from agenda_oficios where solicitud_id is not null`)).rows[0].n >= 1, 'días: se puede volver a poner')
 }

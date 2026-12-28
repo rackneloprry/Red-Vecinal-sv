@@ -45,6 +45,7 @@ const AVISAN = {
   enviar_mensaje_trabajo: (a, r) => ['mensaje_trabajo', r?.id],
   proponer_trabajo: (a, r) => ['propuesta', r?.id],
   responder_propuesta_trabajo: (a) => ['propuesta', a?.p_id],
+  enviar_mensaje_dias: (a, r) => ['mensaje_dias', r?.id],
   solicitar_dias: (a, r) => ['dias', r?.id],
   aprobar_dias: (a) => ['dias', a?.p_ver ? null : a?.p_id],
   proponer_dias: (a) => ['dias', a?.p_id],
