@@ -1414,6 +1414,14 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await como(U.rep, `select autorizar_telefono('dias',$1,$2,true)`, [cf.id, alb])
   const reg = async () => (await db.query(`select * from permisos_telefono where ref_id=$1`, [cf.id])).rows[0]
   ok(await num(U.dueno) === '7123-4567' && await num(U.cli) === null && (await reg()).pedido_por === U.dueno && (await reg()).visto_at !== null, 'teléfono: con permiso lo ve solo ese negocio, y queda registrado quién lo pidió')
+  for (const [u, quien] of [[U.dueno, 'negocio'], [U.rep, 'vecino'], [U.cli, 'ajeno']]) {
+    await falla(`el ${quien} lee quién pidió el teléfono`, u, `select pedido_por from permisos_telefono`)
+    await falla(`el ${quien} lee cuándo se vio el teléfono`, u, `select pedido_at, respondido_at, visto_at from permisos_telefono`)
+  }
+  const est = async (u) => (await como(u, `select id, estado from permisos_telefono where ref_id=$1`, [cf.id])).rows
+  ok((await est(U.dueno))[0].estado === 'autorizado' && (await est(U.rep))[0].estado === 'autorizado' && (await est(U.cli)).length === 0, 'teléfono: los dos ven solo el estado; un ajeno, nada')
+  const resp = (await como(U.rep, `select autorizar_telefono('dias',$1,$2,true) r`, [cf.id, alb])).rows[0].r
+  ok(Object.keys(resp).sort().join() === 'estado,id', 'teléfono: al responder tampoco se devuelve el registro')
   await como(U.rep, `select autorizar_telefono('dias',$1,$2,false)`, [cf.id, alb])
   ok(await num(U.dueno) === null, 'teléfono: el vecino puede quitar el permiso')
   await falla('volver a pedir después de un no', U.dueno, `select pedir_telefono('dias',$1,$2)`, [cf.id, alb])

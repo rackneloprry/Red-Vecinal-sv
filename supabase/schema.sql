@@ -7952,7 +7952,8 @@ end $$;
 -- Migración 045 · Permiso para ver el teléfono del vecino. Re-ejecutable.
 --   · El teléfono se pide y se guarda, pero no lo ve nadie: ni al publicar ni al aprobar.
 --   · El oficio lo pide en el chat y el vecino autoriza o no. Lo ve solo ese negocio.
---   · Queda registrado quién lo pidió y cuándo. El vecino puede quitar el permiso.
+--   · El registro (quién lo pidió, cuándo, cuándo lo vio) es solo para la administración: ni el vecino ni el
+--     negocio lo pueden leer. Ellos ven únicamente si está pedido, autorizado o negado.
 -- =============================================================================
 create table if not exists public.permisos_telefono (
   id            uuid primary key default gen_random_uuid(),
@@ -7972,7 +7973,7 @@ create index if not exists permisos_telefono_cliente_idx on public.permisos_tele
 create index if not exists permisos_telefono_pedido_idx on public.permisos_telefono (pedido_por, pedido_at);
 alter table public.permisos_telefono enable row level security;
 revoke all on public.permisos_telefono from anon, authenticated;
-grant select on public.permisos_telefono to authenticated;
+grant select (id, tipo, ref_id, comercio_id, estado) on public.permisos_telefono to authenticated;
 drop policy if exists permisos_telefono_leer on public.permisos_telefono;
 create policy permisos_telefono_leer on public.permisos_telefono for select to authenticated using (cliente_id = (select auth.uid()) or es_del_equipo(comercio_id));
 
@@ -7992,7 +7993,7 @@ language sql stable security definer set search_path = public as $$
             and not exists (select 1 from propuestas p where p.trabajo_id = t.id and p.comercio_id = p_comercio and p.estado = 'rechazada')))) end
 $$;
 
-create or replace function public.pedir_telefono(p_tipo text, p_ref uuid, p_comercio uuid) returns public.permisos_telefono
+create or replace function public.pedir_telefono(p_tipo text, p_ref uuid, p_comercio uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_cli uuid := cliente_de_chat(p_tipo, p_ref, p_comercio); r permisos_telefono;
 begin
@@ -8001,22 +8002,22 @@ begin
   select * into r from permisos_telefono where tipo = p_tipo and ref_id = p_ref and comercio_id = p_comercio;
   if r.id is not null then
     if r.estado = 'negado' then raise exception 'El vecino prefiere no dar su número. Escribile por el chat'; end if;
-    return r;
+    return jsonb_build_object('id', r.id, 'estado', r.estado);
   end if;
   if (select count(*) from permisos_telefono where pedido_por = auth.uid() and pedido_at > now() - interval '1 day') >= 15 then raise exception 'Ya pediste muchos números hoy. Usá el chat'; end if;
   insert into permisos_telefono(tipo, ref_id, comercio_id, cliente_id, pedido_por, pedido_at) values (p_tipo, p_ref, p_comercio, v_cli, auth.uid(), now()) returning * into r;
-  return r;
+  return jsonb_build_object('id', r.id, 'estado', r.estado);
 end $$;
 
 -- El vecino autoriza (también sin que se lo pidan), dice que no o quita el permiso
-create or replace function public.autorizar_telefono(p_tipo text, p_ref uuid, p_comercio uuid, p_si boolean) returns public.permisos_telefono
+create or replace function public.autorizar_telefono(p_tipo text, p_ref uuid, p_comercio uuid, p_si boolean) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_cli uuid := cliente_de_chat(p_tipo, p_ref, p_comercio); r permisos_telefono;
 begin
   if v_cli is null or v_cli is distinct from auth.uid() then raise exception 'Este chat no es tuyo'; end if;
   insert into permisos_telefono as x (tipo, ref_id, comercio_id, cliente_id, estado, respondido_at) values (p_tipo, p_ref, p_comercio, v_cli, case when p_si then 'autorizado' else 'negado' end, now())
   on conflict (tipo, ref_id, comercio_id) do update set estado = excluded.estado, respondido_at = now(), updated_at = clock_timestamp() returning * into r;
-  return r;
+  return jsonb_build_object('id', r.id, 'estado', r.estado);
 end $$;
 
 create or replace function public.ver_telefono(p_tipo text, p_ref uuid, p_comercio uuid) returns text

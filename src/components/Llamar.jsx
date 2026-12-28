@@ -18,7 +18,7 @@ export default function Llamar({ tipo, refId, comercioId, rol, telefono, quien }
   const [ocupado, setOcupado] = useState(false)
   const args = { p_tipo: tipo, p_ref: refId, p_comercio: comercioId }
   const d = useConsulta(async () => {
-    const permiso = await q(supabase.from('permisos_telefono').select('id, estado, pedido_at').match({ tipo, ref_id: refId, comercio_id: comercioId }).maybeSingle())
+    const permiso = await q(supabase.from('permisos_telefono').select('id, estado').match({ tipo, ref_id: refId, comercio_id: comercioId }).maybeSingle())
     return { permiso, numero: rol === 'comercio' && permiso?.estado === 'autorizado' ? await rpc('ver_telefono', args) : null }
   }, [tipo, refId, comercioId, rol], { tablas: [{ tabla: 'permisos_telefono', filtro: `ref_id=eq.${refId}` }] })
   const estado = d.data?.permiso?.estado
