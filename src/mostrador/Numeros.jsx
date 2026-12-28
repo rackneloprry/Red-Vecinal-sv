@@ -80,7 +80,7 @@ function Estadisticas({ comercio }) {
       </div>
       <h3 className="pt-1 text-xs font-bold uppercase tracking-wide text-stone-500">Dinero vs fiado</h3>
       <div className="grid grid-cols-2 gap-2">
-        <Kpi icono={Wallet} etiqueta="Ingresos recibidos" valor={usd(s.efectivo + s.transferencia)} nota="Efectivo + transferencia (pedidos entregados)" tono="bg-vecinal-50" />
+        <Kpi icono={Wallet} etiqueta="Ingresos recibidos" valor={usd(s.efectivo + s.transferencia + s.ventaTurnos)} nota={`Pedidos entregados sin fiado${s.turnos ? ' y turnos completados' : ''}`} tono="bg-vecinal-50" />
         <Kpi icono={BookOpen} etiqueta="Ventas al fiado" valor={usd(s.ventasFiado)} nota="Cargado a libretas (app + tienda)" tono="bg-amber-50" />
         <Kpi icono={HandCoins} etiqueta={periodo === 'hoy' ? 'Abonos cobrados hoy' : 'Abonos cobrados (7 días)'} valor={usd(s.abonos)} nota={`Efectivo ${usd(s.abonosEf)} · Transf. ${usd(s.abonosTr)}`} />
         <Kpi icono={Banknote} etiqueta="Cobrado en efectivo" valor={usd(s.efectivo)} nota={`Transferencia ${usd(s.transferencia)}`} />

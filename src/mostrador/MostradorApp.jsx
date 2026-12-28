@@ -315,7 +315,7 @@ export default function MostradorApp() {
 
 /** Lo que cada tipo de negocio usa a diario va en la barra; lo demás queda en "Más". */
 const DIARIO = {
-  agenda_citas: ['agenda', 'productos', 'clientas', 'numeros'],
+  agenda_citas: ['agenda', 'productos', 'clientas', 'numeros', 'ajustes'],
   cotizacion_servicio: ['dias', 'pedidos', 'productos', 'numeros'],
   encargo: ['pedidos', 'productos', 'fiado', 'numeros'],
   carrito_productos: ['pedidos', 'productos', 'fiado', 'surtir', 'numeros'],

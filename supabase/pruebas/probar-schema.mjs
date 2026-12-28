@@ -1187,7 +1187,7 @@ ok(await queda() === 3, 'lo entregado no vuelve a la venta')
 await db.exec(`insert into apartados(anuncio_id,ruta_id,cliente_id,producto,cantidad,colonia_id,pasaje,estado) values ('${an.id}','${RUT}','${VEC}','x',1,'${Z[1]}','p','no_salio')`)
 await falla('dos veces no salió: no aparta', VEC, `select apartar($1,1,$2::jsonb)`, [an.id, dir(Z[1])])
 await como(AMB, `select no_llego($1)`, [RUT])
-ok((await como(VEC2, `select count(*)::int n from anuncios where ruta_id=$1`, [RUT])).rows[0].n === 0, 'terminé por hoy: el anuncio se quita')
+ok((await como(VEC2, `select count(*)::int n from anuncios where ruta_id=$1 and estado='activo'`, [RUT])).rows[0].n === 0, 'terminé por hoy: el anuncio se quita')
 await falla('medicamentos en anuncios', U.dueno, `select publicar_anuncio($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo: 'ya_hay', producto: 'Panadol' })])
 await falla('encargo sin fecha', U.dueno, `select publicar_anuncio($1::jsonb)`, [JSON.stringify({ comercio_id: com, tipo: 'encargo', producto: 'Tamales' })])
 const ya = (await pub(U.dueno, { comercio_id: com, tipo: 'recien_hecho', producto: 'Pan francés' })).rows[0]
@@ -1195,7 +1195,7 @@ await pub(U.dueno, { comercio_id: com, tipo: 'ya_hay', producto: 'pan francés' 
 ok((await db.query(`select count(*)::int n from anuncios where comercio_id=$1 and estado='activo'`, [com])).rows[0].n === 1, 'volver a anunciar lo mismo reemplaza el anterior')
 await falla('nadie escribe anuncios directo', U.dueno, `update anuncios set termina_at = now() + interval '9 days'`)
 await db.exec(`update anuncios set termina_at = now() - interval '1 minute' where comercio_id='${com}'`)
-ok((await como(VEC2, `select count(*)::int n from anuncios`)).rows[0].n === 0, 'el anuncio vencido ya no se ve')
+ok((await como(VEC2, `select count(*)::int n from anuncios where comercio_id=$1`, [com])).rows[0].n === 0, 'el anuncio vencido ya no se ve')
 await como(VEC, `insert into seguidores(perfil_id,negocio_id) values ('${VEC}','${com}')`)
 ok((await como(VEC2, `select count(*)::int n from seguidores`)).rows[0].n === 0, 'nadie ve a quién sigue otro')
 const ov = (await como(U.admin, `select admin_otras_ventas(30) r`)).rows[0].r

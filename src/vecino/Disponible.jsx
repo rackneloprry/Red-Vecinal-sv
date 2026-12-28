@@ -34,7 +34,7 @@ export default function Disponible() {
         <div>
           <h2 className="mb-3 flex items-center gap-2 px-1 text-xl font-black"><Megaphone className="h-5 w-5 text-comal-600" /> Disponible ahora</h2>
           <div className="space-y-2.5">
-            {(todos ? visibles : visibles.slice(0, 4)).map((a) => {
+            {(todos ? visibles : visibles.slice(0, 2)).map((a) => {
               const t = TIPOS_ANUNCIO[a.tipo], n = a.comercios ?? a.rutas_ambulantes, aqui = a.zona === zona?.colonia_id
               return (
                 <article key={a.id} className="rounded-[20px] bg-white p-3.5 shadow-[0_1px_2px_rgba(6,78,59,.06),0_4px_14px_rgba(6,78,59,.07)]">
@@ -42,10 +42,10 @@ export default function Disponible() {
                   <p className="mt-0.5 text-[15px] text-stone-600">{n.nombre} <InsigniaDemo visible={n.es_demo} /> · {a.tipo === 'encargo' ? `para el ${diaLargo(a.para_fecha)}` : haceCuanto(a.created_at)}</p>
                   {a.ruta_id && (
                     <p className={cx('mt-1.5 flex items-center gap-1.5 text-[15px] font-bold', aqui ? 'text-vecinal-700' : 'text-sky-800')}>
-                      <Truck className="h-4 w-4 shrink-0" />{aqui ? 'Anda en tu zona ahora' : `Viene hacia tu zona · anda en ${coloniaPorId[a.zona]?.corto ?? 'otra zona'}`}
-                      <span className="text-stone-600">· {a.cantidad === 0 ? 'se terminó' : a.cantidad < 5 ? `quedan ${a.cantidad}` : `${a.cantidad} disponibles`}</span>
+                      <Truck className="h-4 w-4 shrink-0" />{aqui ? 'Anda en tu zona ahora' : `Viene hacia tu zona · en ${coloniaPorId[a.zona]?.corto ?? 'otra zona'}`}
                     </p>
                   )}
+                  {a.ruta_id && <p className={cx('text-[15px] font-bold', a.cantidad < 5 ? 'text-comal-700' : 'text-stone-600')}>{a.cantidad === 0 ? 'Se terminó' : a.cantidad === 1 ? 'Queda 1' : a.cantidad < 5 ? `Quedan pocos: ${a.cantidad}` : `Quedan ${a.cantidad}`}</p>}
                   <div className="mt-3 flex gap-2">
                     <Boton className="flex-1" disabled={a.cantidad === 0} onClick={() => (a.ruta_id ? setApartar(a) : abrirPerfil(a.comercio_id))}>{t.boton}</Boton>
                     <Avisame negocioId={n.id} nombre={n.nombre} siguiendo={(sigo.data ?? []).includes(n.id)} onCambio={sigo.recargar} />
@@ -54,7 +54,7 @@ export default function Disponible() {
               )
             })}
           </div>
-          {visibles.length > 4 && <button type="button" onClick={() => setTodos(!todos)} className="mt-3 min-h-[48px] w-full rounded-2xl border-2 border-vecinal-200 bg-white font-extrabold text-vecinal-800">{todos ? 'Ver menos' : `Ver los ${visibles.length}`}</button>}
+          {visibles.length > 2 && <button type="button" onClick={() => setTodos(!todos)} className="mt-3 min-h-[48px] w-full rounded-2xl border-2 border-vecinal-200 bg-white font-extrabold text-vecinal-800">{todos ? 'Ver menos' : `Ver los ${visibles.length}`}</button>}
         </div>
       )}
       {apartar && <Apartar anuncio={apartar} onCerrar={() => { setApartar(null); lista.recargar() }} />}

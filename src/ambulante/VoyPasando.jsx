@@ -35,7 +35,7 @@ export default function VoyPasando({ ruta, onCambio }) {
   }
   const { zonas, zona } = llevo[0]
   const i = zonas.indexOf(zona), siguiente = zonas[i + 1]
-  const vencido = new Date(llevo[0].termina_at) <= ahora
+  const vencido = llevo.some((a) => new Date(a.termina_at) <= ahora)
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-vecinal-700 p-4 text-white">

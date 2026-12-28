@@ -6752,8 +6752,9 @@ revoke insert, update, delete, truncate on public.anuncios, public.apartados fro
 revoke all on public.seguidores from anon, authenticated;
 grant select, insert, delete on public.seguidores to authenticated;
 
+-- Los terminados se dejan leer hasta su hora para que el cambio llegue en vivo y la app los quite
 drop policy if exists anuncios_leer on public.anuncios;
-create policy anuncios_leer on public.anuncios for select using ((estado = 'activo' and termina_at > now()) or puede_atender(comercio_id) or es_dueno_ruta(ruta_id) or es_admin());
+create policy anuncios_leer on public.anuncios for select using (termina_at > now() or puede_atender(comercio_id) or es_dueno_ruta(ruta_id) or es_admin());
 drop policy if exists apartados_leer on public.apartados;
 create policy apartados_leer on public.apartados for select to authenticated using (cliente_id = (select auth.uid()) or es_dueno_ruta(ruta_id) or es_admin());
 drop policy if exists seguidores_mios on public.seguidores;
