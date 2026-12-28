@@ -4,7 +4,7 @@
 -- Orden completo para volver atrás:
 --   1. Página: en Vercel, "Instant Rollback" a la versión anterior (o revertir el commit en main).
 --   2. Este archivo, en el editor SQL de Supabase.
---   3. Avisos: git show antes-disponible-ahora:supabase/functions/avisar/index.ts > supabase/functions/avisar/index.ts
+--   3. Avisos: git show origin/respaldo-antes-disponible-ahora:supabase/functions/avisar/index.ts > supabase/functions/avisar/index.ts
 --      y luego: supabase functions deploy avisar
 -- =============================================================================
 begin;
