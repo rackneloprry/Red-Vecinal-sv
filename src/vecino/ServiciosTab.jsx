@@ -19,6 +19,7 @@ import { Chips, Vacio, Boton, EtiquetaProximidad, EstadoTienda, InsigniaDemo, cx
 import { insigniaEnvioGratis, flujoDe, esInmueble } from '../lib/negocio.js'
 import { LogoNegocio, NombreRubro, SinPublicar, BotonPerfil } from '../components/Negocio.jsx'
 import { useFiltrosTaxonomia } from './filtros.js'
+import Necesito from './Necesito.jsx'
 import { TarjetaOficio } from './Oficios.jsx'
 import { disponibilidad } from '../lib/agendaDias.js'
 import { supabase } from '../lib/supabase.js'
@@ -117,6 +118,7 @@ export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
       <p className="text-base text-stone-600">{subInicial === 'cat:alquileres'
         ? 'Casas, cuartos, locales y cocheras; camiones, herramientas y trajes por día. Preguntá directo a quien alquila.'
         : 'Hacé cita o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.'}</p>
+      {subInicial !== 'cat:alquileres' && <Necesito />}
       <Chips opciones={subInicial?.startsWith('cat:') ? filtros.deCategoria(subInicial.slice(4)) : filtros.opciones} valor={sub} onChange={setSub} />
       <AvisoRespaldo visible={respaldo} que="emprendedores de esta categoría" />
       {ordenados.length === 0 && lejanos.length > 0 ? null : ordenados.length === 0 ? <Vacio icono={Scissors} titulo="Todavía no hay emprendedores aquí" texto="Activá “Ver vecindarios cercanos” para ver más." />

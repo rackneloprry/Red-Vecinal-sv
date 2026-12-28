@@ -250,6 +250,30 @@ Deno.serve(async (req) => {
       if (!esCliente && c.estado === 'cancelada') return json({ enviados: await alVecino(`❌ ${eq.nombre} canceló tu cita`) })
       return json({ enviados: 0 })
     }
+    // Trabajos que publica un vecino (040)
+    if (cuerpo.tipo === 'trabajo') {
+      const { data: t } = await db.from('trabajos').select('*').eq('id', cuerpo.id).single()
+      if (!t || t.cliente_id !== uid || t.estado !== 'abierto' || !(await primeraVez(`tr:${t.id}`))) return json({ enviados: 0 })
+      const { data: coms } = await db.rpc('oficios_para_trabajo', { p_trabajo: t.id })
+      let n = 0
+      for (const id of coms ?? []) {
+        const eq = await equipoDe(id)
+        n += await mandar(eq.ids.filter((x) => x !== uid), { titulo: '🔨 Nueva solicitud', cuerpo: CORTO, detalle: t.descripcion.slice(0, 140), url: '/mostrador?ver=trabajos', etiqueta: `trabajo-${t.id}-${id}` }, eq)
+      }
+      return json({ enviados: n })
+    }
+    if (cuerpo.tipo === 'propuesta') {
+      const { data: p } = await db.from('propuestas').select('*, trabajos(cliente_id, descripcion)').eq('id', cuerpo.id).single()
+      if (!p) return json({ enviados: 0 })
+      const eq = await equipoDe(p.comercio_id)
+      const esCliente = p.trabajos?.cliente_id === uid
+      if (!esCliente && !eq.ids.includes(uid)) return json({ error: 'No es tuyo' }, 403)
+      if (!(await primeraVez(`pr:${p.id}:${p.updated_at}`))) return json({ enviados: 0 })
+      if (!esCliente && p.estado === 'enviada') return json({ enviados: await mandar([p.trabajos.cliente_id], { titulo: p.tipo === 'precio' ? '🔨 Te dieron precio' : '🔨 Quieren ir a ver tu trabajo', cuerpo: CORTO, detalle: eq.nombre, url: '/?ver=servicios', etiqueta: `propuesta-${p.id}` }) })
+      const titulo = p.estado === 'aceptada' ? '✅ Aceptaron tu precio' : p.estado === 'enviada' && p.visita_ok ? '✅ Aceptaron tu visita' : null
+      if (esCliente && titulo) return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo, cuerpo: CORTO, detalle: p.trabajos.descripcion.slice(0, 140), url: '/mostrador?ver=trabajos', etiqueta: `trabajo-${p.trabajo_id}-${p.comercio_id}` }, eq) })
+      return json({ enviados: 0 })
+    }
     return json({ error: 'Tipo no válido' }, 400)
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500)

@@ -1262,3 +1262,39 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   const textos = (await db.query(`select string_agg(prosrc, ' ') t from pg_proc where proname in ('costo_cancelar_cita','cancelar_cita_cliente','cita_cancelacion_directa','pendientes_para_eliminar')`)).rows[0].t
   ok(!/turno(?!_)/i.test(textos) && textos.includes('Cita no encontrada') && textos.includes('Tenés citas pendientes'), 'los mensajes dicen cita, no turno')
 }
+
+// 040: trabajos publicados por vecinos
+{
+  const nuevo = async (n, sub, col = 'c10-1', own = U.dueno) => (await db.query(`insert into comercios(owner_id,nombre,telefono,colonia_id,pasaje,subcategoria,estado_aprobacion,requiere_verificacion) values ($1,$2,'7000-1111',$3,'P',$4,'activo',false) returning id`, [own, n, col, sub])).rows[0].id
+  const alb = await nuevo('Maestro Uno', 'albanileria'), fon = await nuevo('Fontanero', 'fontaneria', 'c10-1', U.rep)
+  await db.query(`insert into autorizaciones(perfil_id,tipo,version) select $1,'datos','x' where not exists (select 1 from autorizaciones where perfil_id=$1 and tipo='datos' and retirada_at is null)`, [U.cli])
+  const base = { oficio: 'albanileria', descripcion: 'Terminar un muro de 6 por 2', medidas: '6 x 2 m', contacto: { colonia_id: 'c10-1', nombre: 'Ana', telefono: '7123-4567', pasaje: 'Pasaje 3', casa: '12' } }
+  const pub = async (x) => (await como(U.cli, `select * from publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, ...x })])).rows[0]
+  const prop = (u, x) => como(u, `select * from proponer_trabajo($1::jsonb)`, [JSON.stringify(x)])
+  const cuenta = async (u, tabla, id, col = 'trabajo_id') => (await como(u, `select count(*)::int n from ${tabla} where ${col}=$1`, [id])).rows[0].n
+  const t = await pub({})
+  ok(await cuenta(U.dueno, 'trabajos', t.id, 'id') === 1 && await cuenta(U.rep, 'trabajos', t.id, 'id') === 0, 'trabajo: lo ve el albañil, no el fontanero')
+  ok(await cuenta(U.dueno, 'trabajos_contacto', t.id) === 0, 'trabajo: el teléfono y la dirección no se ven al publicar')
+  await falla('proponer en otro oficio', U.rep, `select proponer_trabajo($1::jsonb)`, [JSON.stringify({ trabajo_id: t.id, comercio_id: fon, tipo: 'precio', mano_obra: 50 })])
+  await falla('proponer con negocio ajeno', U.rep, `select proponer_trabajo($1::jsonb)`, [JSON.stringify({ trabajo_id: t.id, comercio_id: alb, tipo: 'precio', mano_obra: 50 })])
+  let p = (await prop(U.dueno, { trabajo_id: t.id, comercio_id: alb, tipo: 'visita', visita_at: new Date(Date.now() + 864e5).toISOString() })).rows[0]
+  ok(await cuenta(U.dueno, 'trabajos_contacto', t.id) === 0, 'trabajo: pedir visita no abre la dirección')
+  await falla('el oficio no se acepta solo', U.dueno, `select responder_propuesta_trabajo($1,'visita')`, [p.id])
+  await como(U.cli, `select responder_propuesta_trabajo($1,'visita')`, [p.id])
+  ok(await cuenta(U.dueno, 'trabajos_contacto', t.id) === 1 && await cuenta(U.rep, 'trabajos_contacto', t.id) === 0, 'trabajo: al aceptar la visita, solo ese oficio ve la dirección')
+  p = (await prop(U.dueno, { trabajo_id: t.id, comercio_id: alb, tipo: 'precio', mano_obra: 120, materiales: 80, dias: 3, adelanto: 60 })).rows[0]
+  ok(Number(p.total) === 200 && p.visita_ok, 'trabajo: después de ver, la misma propuesta pasa a precio')
+  await como(U.cli, `select responder_propuesta_trabajo($1,'aceptar')`, [p.id])
+  ok((await db.query(`select estado from trabajos where id=$1`, [t.id])).rows[0].estado === 'pactado', 'trabajo: aceptar el precio cierra el trato')
+  await falla('cambiar el precio después del trato', U.dueno, `select proponer_trabajo($1::jsonb)`, [JSON.stringify({ trabajo_id: t.id, comercio_id: alb, tipo: 'precio', mano_obra: 500 })])
+  ok((await como(U.cli, `select cerrar_trabajo($1) e`, [t.id])).rows[0].e === 'terminado', 'trabajo: el vecino lo da por terminado')
+  const t2 = await pub({ oficio: 'otro' })
+  ok(await cuenta(U.rep, 'trabajos', t2.id, 'id') === 1 && await cuenta(U.dueno, 'trabajos', t2.id, 'id') === 1, 'trabajo: "no sé quién lo hace" lo ven todos los oficios')
+  p = (await prop(U.rep, { trabajo_id: t2.id, comercio_id: fon, tipo: 'precio', mano_obra: 20 })).rows[0]
+  await como(U.cli, `select responder_propuesta_trabajo($1,'rechazar')`, [p.id])
+  await falla('insistir después de un no', U.rep, `select proponer_trabajo($1::jsonb)`, [JSON.stringify({ trabajo_id: t2.id, comercio_id: fon, tipo: 'precio', mano_obra: 15 })])
+  await como(U.cli, `select cerrar_trabajo($1)`, [t2.id])
+  ok(await cuenta(U.dueno, 'trabajos', t2.id, 'id') === 0, 'trabajo: cancelado ya no se ve')
+  await falla('publicar sin teléfono', U.cli, `select publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '' } })])
+  await falla('escribir directo en trabajos', U.cli, `update trabajos set estado='abierto'`)
+}

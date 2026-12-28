@@ -3,7 +3,7 @@
  * de vecindarios cercanos, 4 pestañas, carrito flotante y acceso a "Mis pedidos".
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic, Compass, Menu } from 'lucide-react'
 import Inicio, { ATAJOS, HojaTienda } from './Inicio.jsx'
 import PerfilNegocio from './PerfilNegocio.jsx'
@@ -138,6 +138,14 @@ export default function VecinoApp() {
   )
 
   const ir = (v, sub = null) => { setVista(v); setSubInicial(sub); setBusqueda(''); window.scrollTo({ top: 0 }) }
+  // Desde un aviso: abre esa sección (/?ver=servicios)
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const v = params.get('ver')
+    if (!v) return
+    setParams((p) => { p.delete('ver'); return p }, { replace: true })
+    if (PESTANAS.some((x) => x.id === v)) setTimeout(() => ir(v), 50)
+  }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
   // En una sección (Comida, Servicios…), "atrás" del teléfono vuelve al inicio
   useBotonAtras(vista !== 'inicio', () => ir('inicio'))
   // En la pantalla principal: primer "atrás" sube, actualiza y avisa; el segundo sale

@@ -7,7 +7,7 @@
 import { PoliticaCancelacion } from './Cancelaciones.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { KeyRound, ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus, Users, Menu } from 'lucide-react'
+import { KeyRound, ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus, Users, Menu, Hammer } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
@@ -20,6 +20,7 @@ import Tablero from './Tablero.jsx'
 import Inventario from './Inventario.jsx'
 import Anunciar from './Anunciar.jsx'
 import Clientas from './Clientas.jsx'
+import Trabajos from './Trabajos.jsx'
 import Cancelados from './Cancelados.jsx'
 import { BotonCampana } from '../components/Campana.jsx'
 import { useSinLeer } from '../hooks/useNotificaciones.js'
@@ -67,7 +68,7 @@ export default function MostradorApp() {
   }, [uid], { tablas: [{ tabla: 'comercios', filtro: `owner_id=eq.${uid}` }, { tabla: 'empleados_comercio', filtro: `user_id=eq.${uid}` }] })
   const activos = (mios.data ?? []).filter((c) => c.estado_aprobacion === 'activo')
   const comercio = activos.find((c) => c.id === comercioId) ?? activos[0]
-  // Los oficios por obra abren en "Mis días"; los demás en "Pedidos"
+  // Los oficios por obra abren en "Trabajos"; los demás en "Pedidos"
   const flujoActual = comercio ? flujoDe(taxonomia, comercio) : null
   // Alquiler de casas/cuartos/locales: abre en "Mis alquileres" (no hay pedidos ni turno)
   const inmueble = esInmueble(comercio)
@@ -87,7 +88,7 @@ export default function MostradorApp() {
   }, [params, mios.data]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (comercio?.id && destino.current) { setSeccion(destino.current); destino.current = null; return }
-    setSeccion(inmueble ? 'alquileres' : flujoActual === 'cotizacion_servicio' ? 'dias' : flujoActual === 'agenda_citas' ? 'agenda' : 'pedidos')
+    setSeccion(inmueble ? 'alquileres' : flujoActual === 'cotizacion_servicio' ? 'trabajos' : flujoActual === 'agenda_citas' ? 'agenda' : 'pedidos')
   }, [comercio?.id, flujoActual, inmueble])
 
   // Pedidos sin atender: insignia y timbre aunque esté viendo otra pantalla
@@ -209,10 +210,11 @@ export default function MostradorApp() {
     ...(empleo ? [] : [{ id: 'invitar', n: 'Invitar', i: UserPlus }, { id: 'ajustes', n: 'Ajustes', i: Settings }]),
   ] : empleo ? [
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
+    ...(esOficio ? [{ id: 'trabajos', n: 'Trabajos', i: Hammer }] : []),
     ...(empleo.inventario ? [{ id: 'productos', n: 'Inventario', i: Package }] : []),
     { id: 'agenda', n: 'Citas', i: CalendarDays },
   ] : porFlujo([
-    ...(esOficio ? [{ id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
+    ...(esOficio ? [{ id: 'trabajos', n: 'Trabajos', i: Hammer }, { id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList, badge: nuevos.data },
     { id: 'productos', n: conTurnos || esOficio ? 'Servicios' : 'Productos', i: Package },
     { id: 'agenda', n: 'Citas', i: CalendarDays },
@@ -279,6 +281,7 @@ export default function MostradorApp() {
         {seccion === 'alquileres' && inmueble && <MisAlquileres key={`a-${comercio.id}`} comercio={comercio} />}
         {!inmueble && <PreguntasMostrador key={comercio.id} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
         {!inmueble && <TraspasosMostrador key={`t-${comercio.id}`} comercio={comercio} turnoAbierto={turno} voz={voz} visible={seccion === 'pedidos'} />}
+        {seccion === 'trabajos' && esOficio && <Trabajos key={`tr-${comercio.id}`} comercio={comercio} />}
         {seccion === 'dias' && esOficio && !empleo && <AgendaOficio key={comercio.id} comercio={comercio} onActualizar={actualizar} />}
         {!inmueble && ['pedidos', 'agenda', 'dias'].includes(seccion) && (
           <div className="mb-3 space-y-3">
@@ -338,7 +341,7 @@ export default function MostradorApp() {
 /** Lo que cada tipo de negocio usa a diario va en la barra; lo demás queda en "Más". */
 const DIARIO = {
   agenda_citas: ['agenda', 'productos', 'clientas', 'numeros', 'ajustes'],
-  cotizacion_servicio: ['dias', 'pedidos', 'productos', 'numeros'],
+  cotizacion_servicio: ['trabajos', 'dias', 'productos', 'numeros'],
   encargo: ['pedidos', 'productos', 'fiado', 'numeros'],
   carrito_productos: ['pedidos', 'productos', 'fiado', 'surtir', 'numeros'],
 }
