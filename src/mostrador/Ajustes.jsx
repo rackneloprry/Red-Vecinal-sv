@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Save, Lock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import { flujoDe } from '../lib/negocio.js'
 import TelefonoPublico from '../components/TelefonoPublico.jsx'
 import { Boton, Campo, inputClase, Interruptor, SubirFoto, cx } from '../components/ui.jsx'
 import { EditorHorario } from './PerfilDueno.jsx'
@@ -14,13 +15,14 @@ function Seccion({ titulo, children }) {
 }
 
 export default function Ajustes({ comercio, onActualizar }) {
-  const { avisar } = useApp()
+  const { avisar, taxonomia } = useApp()
+  const oficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio' // no reparte, no hace fila ni da fiado
   const [f, setF] = useState(() => ({ ...comercio, envio_gratis_minimo: comercio.envio_gratis_minimo ?? '' }))
   const [guardando, setGuardando] = useState(false)
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }))
 
   const guardar = async () => {
-    if (!f.acepta_domicilio && !f.acepta_retiro) return avisar('Activá al menos domicilio o retiro', 'error')
+    if (!oficio && !f.acepta_domicilio && !f.acepta_retiro) return avisar('Activá al menos domicilio o retiro', 'error')
     if (!f.acepta_efectivo && !f.acepta_transferencia) return avisar('Activá al menos un método de pago', 'error')
     if (f.acepta_transferencia && !String(f.datos_transferencia ?? '').trim()) return avisar('Escribí los datos de tu cuenta para transferencias', 'error')
     setGuardando(true)
@@ -57,9 +59,12 @@ export default function Ajustes({ comercio, onActualizar }) {
           <EditorHorario valor={f.horario_semana} onChange={set('horario_semana')} />
         </div>
         <TelefonoPublico comercio={comercio} onActualizar={onActualizar} />
+        {!oficio && <>
         <Campo etiqueta="Teléfono para pedidos grandes (opcional)" ayuda="Si lo ponés, lo ven los vecinos."><input className={inputClase} inputMode="tel" value={f.telefono_mayoreo ?? ''} onChange={set('telefono_mayoreo')} maxLength={20} placeholder="7XXX-XXXX" /></Campo>
         <Campo etiqueta="Sobre pedidos grandes y encargos (opcional)"><input className={inputClase} value={f.nota_mayoreo ?? ''} onChange={set('nota_mayoreo')} maxLength={200} placeholder="Ej.: más de 100 tortillas, con un día de anticipación" /></Campo>
+        </>}
       </Seccion>
+      {!oficio && <>
       <Seccion titulo="Tiempo de espera (ETA honesta)">
         <p className="text-xs text-stone-500">ETA retiro = tiempo base + (pedidos en cola × minutos por pedido) + ajuste de fila. Domicilio suma 8 / 12 / 18 min según el vecindario.</p>
         <div className="grid grid-cols-2 gap-2">
@@ -81,12 +86,13 @@ export default function Ajustes({ comercio, onActualizar }) {
         </div>
         <p className="text-xs text-stone-500">Cuando el envío es gratis, la tarifa del repartidor la asumís vos y aparece en tus estadísticas como subsidio.</p>
       </Seccion>
+      </>}
       <Seccion titulo="Pagos">
-        <Interruptor id="ef" activo={f.acepta_efectivo} onChange={set('acepta_efectivo')} etiqueta="Efectivo contra entrega" />
+        <Interruptor id="ef" activo={f.acepta_efectivo} onChange={set('acepta_efectivo')} etiqueta={oficio ? 'Efectivo' : 'Efectivo contra entrega'} />
         <Interruptor id="tr" activo={f.acepta_transferencia} onChange={set('acepta_transferencia')} etiqueta="Transferencia / Chivo / Nequi" />
         {f.acepta_transferencia && <Campo etiqueta="Datos para transferir" ayuda="Banco, tipo y número de cuenta, nombre; o tu usuario de Chivo."><textarea className={cx(inputClase, 'min-h-[80px]')} value={f.datos_transferencia ?? ''} onChange={set('datos_transferencia')} maxLength={300} /></Campo>}
-        <Interruptor id="fiado" activo={f.acepta_fiado} onChange={set('acepta_fiado')} etiqueta="Acepto fiado a clientes aprobados" />
-        {f.acepta_fiado && <p className="text-xs text-stone-500">Gestioná solicitudes, límites y abonos en la pestaña “Fiado”.</p>}
+        {!oficio && <Interruptor id="fiado" activo={f.acepta_fiado} onChange={set('acepta_fiado')} etiqueta="Acepto fiado a clientes aprobados" />}
+        {!oficio && f.acepta_fiado && <p className="text-xs text-stone-500">Gestioná solicitudes, límites y abonos en la pestaña “Fiado”.</p>}
       </Seccion>
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"><Boton tamano="lg" className="w-full shadow-lg" cargando={guardando} onClick={guardar}><Save className="h-5 w-5" /> Guardar ajustes</Boton></div>
     </div>

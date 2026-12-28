@@ -110,6 +110,20 @@ export default function MostradorApp() {
     [comercio?.id], { activo: Boolean(comercio), tablas: comercio ? [{ tabla: 'cuentas_fiado', filtro: `comercio_id=eq.${comercio.id}` }] : [] },
   )
 
+  // Oficios: solicitudes por responder. No abren ni cierran: suena cuando llega una y la app está a la vista
+  const oficio = flujoActual === 'cotizacion_servicio'
+  const solicitudes = useConsulta(
+    async () => (oficio ? (await supabase.from('solicitudes_dias').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id).eq('estado', 'pendiente')).count ?? 0 : 0),
+    [comercio?.id, oficio], { activo: Boolean(comercio && oficio), tablas: comercio && oficio ? [{ tabla: 'solicitudes_dias', filtro: `comercio_id=eq.${comercio.id}` }] : [],
+      onCambio: (p) => { if (p.eventType === 'INSERT') sonarTimbre(3) } },
+  )
+  useEffect(() => {
+    if (!oficio) return undefined
+    const h = () => { desbloquearAudio() }
+    document.addEventListener('pointerdown', h, { once: true })
+    return () => document.removeEventListener('pointerdown', h)
+  }, [oficio])
+
   // Respuestas de proveedores aceptadas y aún no atendidas (insignia en Surtir)
   const respuestasProv = useConsulta(
     async () => (comercio ? (await supabase.from('solicitudes_proveedor').select('id', { count: 'exact', head: true }).eq('comercio_id', comercio.id).eq('estado', 'aceptada')).count ?? 0 : 0),
@@ -163,7 +177,7 @@ export default function MostradorApp() {
 
   // Cierre automático al terminar el horario (salvo que se extienda)
   useEffect(() => {
-    if (!turnoGuardado?.hasta) return undefined
+    if (!turnoGuardado?.hasta || flujoActual === 'cotizacion_servicio') return undefined
     const revisar = () => { if (comercio && new Date(turnoGuardado.hasta) <= new Date()) cerrarTurno({ automatico: true }) }
     revisar()
     const t = setInterval(revisar, 20000)
@@ -202,9 +216,9 @@ export default function MostradorApp() {
   const esOficio = flujoActual === 'cotizacion_servicio'
   const conTurnos = flujoActual === 'agenda_citas'
   const empleo = comercio._empleo   // si atiende como empleado: solo lo del día a día
-  const elegir = (id) => { setComercioId(id); guardarPref('mostrador:comercio', id); if (id === comercio.id) setSeccion('pedidos') }
+  const elegir = (id) => { setComercioId(id); guardarPref('mostrador:comercio', id); if (id === comercio.id) setSeccion(esOficio ? 'trabajos' : 'pedidos') }
   // Los otros negocios abiertos de la misma persona también suenan (ver OtrosNegocios)
-  const otrosAbiertos = activos.filter((c) => c.id !== comercio.id && c.estado_tienda !== 'cerrado')
+  const otrosAbiertos = activos.filter((c) => c.id !== comercio.id && c.estado_tienda !== 'cerrado' && flujoDe(taxonomia, c) !== 'cotizacion_servicio')
   const SECCIONES = inmueble ? [
     { id: 'alquileres', n: 'Mis alquileres', i: KeyRound },
     ...(empleo ? [] : [{ id: 'invitar', n: 'Invitar', i: UserPlus }, { id: 'ajustes', n: 'Ajustes', i: Settings }]),
@@ -214,7 +228,7 @@ export default function MostradorApp() {
     ...(empleo.inventario ? [{ id: 'productos', n: 'Inventario', i: Package }] : []),
     { id: 'agenda', n: 'Citas', i: CalendarDays },
   ] : porFlujo([
-    ...(esOficio ? [{ id: 'trabajos', n: 'Trabajos', i: Hammer }, { id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
+    ...(esOficio ? [{ id: 'trabajos', n: 'Trabajos', i: Hammer, badge: solicitudes.data }, { id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList, badge: nuevos.data },
     { id: 'productos', n: conTurnos || esOficio ? 'Servicios' : 'Productos', i: Package },
     { id: 'agenda', n: 'Citas', i: CalendarDays },
@@ -224,7 +238,7 @@ export default function MostradorApp() {
     { id: 'numeros', n: 'Números', i: BarChart3 },
     { id: 'invitar', n: 'Invitar', i: UserPlus },
     { id: 'ajustes', n: 'Ajustes', i: Settings },
-  ], flujoActual)
+  ].filter((s) => !esOficio || !['pedidos', 'agenda', 'clientas', 'fiado'].includes(s.id) || s.badge > 0), flujoActual)
   const barra = SECCIONES.filter((s) => !s.mas), resto = SECCIONES.filter((s) => s.mas)
 
   return (
@@ -233,20 +247,20 @@ export default function MostradorApp() {
         <div className="flex items-center gap-2 px-4 py-3">
           <Link to="/cuenta" className="rounded-full p-2 hover:bg-white/10" aria-label="Salir del mostrador"><ArrowLeft className="h-5 w-5" /></Link>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">{empleo ? 'Atendiendo como empleado' : 'Modo Mostrador'}</p>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">{empleo ? 'Atendiendo como empleado' : esOficio ? 'Mis trabajos' : 'Modo Mostrador'}</p>
             {activos.length > 1 ? (
               <select className="max-w-full truncate bg-transparent font-bold outline-none [&>option]:text-stone-900" value={comercio.id} onChange={(e) => elegir(e.target.value)}>
-                {activos.map((c) => <option key={c.id} value={c.id}>{c.estado_tienda !== 'cerrado' ? '🟢' : '⚪'} {c.nombre}{sinLeer.por[c.id] ? ` (${sinLeer.por[c.id]})` : ''}</option>)}
+                {activos.map((c) => <option key={c.id} value={c.id}>{flujoDe(taxonomia, c) === 'cotizacion_servicio' ? '🔨' : c.estado_tienda !== 'cerrado' ? '🟢' : '⚪'} {c.nombre}{sinLeer.por[c.id] ? ` (${sinLeer.por[c.id]})` : ''}</option>)}
               </select>
             ) : <p className="truncate font-bold">{comercio.nombre}</p>}
           </div>
           <BotonCampana total={sinLeer.total} />
-          <button type="button" onClick={() => { const v = !voz; setVoz(v); guardarPref('mostrador:voz', v); if (!v) callar() }}
+          {!esOficio && <button type="button" onClick={() => { const v = !voz; setVoz(v); guardarPref('mostrador:voz', v); if (!v) callar() }}
             className={cx('flex h-11 items-center gap-1 rounded-xl px-3 text-xs font-bold ring-1', voz ? 'bg-white/15 ring-white/30' : 'ring-white/10 text-stone-400')} aria-label="Lectura por voz">
             {voz ? <Megaphone className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />} Voz
-          </button>
+          </button>}
         </div>
-        {inmueble ? null : !turno ? (
+        {inmueble || esOficio ? null : !turno ? (
           <button type="button" onClick={abrirTurno} className="flex w-full items-center justify-center gap-2 bg-vecinal-600 py-4 text-base font-black active:bg-vecinal-700">
             <Power className="h-6 w-6" /> Abrir negocio y activar sonido
           </button>

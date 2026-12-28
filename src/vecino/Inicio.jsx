@@ -19,7 +19,7 @@ import { Valoracion } from '../components/Valoracion.jsx'
 import TarjetaComercio from './TarjetaComercio.jsx'
 import { TarjetaAlquiler } from './Alquileres.jsx'
 import NegociosLejanos, { useNegociosLejanos, coincideNegocio } from './NegociosLejanos.jsx'
-import { esInmueble } from '../lib/negocio.js'
+import { esInmueble, flujoDe } from '../lib/negocio.js'
 import Disponible from './Disponible.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
@@ -50,10 +50,12 @@ const minutosCaminando = (m) => Math.max(1, Math.round(m / 80))
 
 /** Una línea por negocio: logo, nombre, si está abierto y cuánto tarda. */
 function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
+  const { taxonomia } = useApp()
+  const oficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio' // no abre ni cierra: trabaja por solicitud
   const cfg = ESTADO_TIENDA[comercio.estado_tienda] ?? ESTADO_TIENDA.cerrado
   const estado = comercio.estado_tienda === 'preventa' && comercio.preventa_horario
     ? `Apartalo: ${comercio.preventa_horario.replace(/^sale\s+/i, 'sale ')}`
-    : esInmueble(comercio) ? 'Se alquila'
+    : esInmueble(comercio) ? 'Se alquila' : oficio ? 'Pedile un día'
     : abierta(comercio) ? (comercio.categoria === 'comida' ? 'Abierta ahora' : 'Atiende hoy') : cfg.texto
   return (
     <button type="button" onClick={onClick}
@@ -62,7 +64,7 @@ function FilaNegocio({ comercio, detalle, izquierda, onClick }) {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-lg font-black leading-tight text-stone-900">{comercio.nombre} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></span>
         <Valoracion comercio={comercio} />
-        <span className={cx('text-[15px] font-bold', esInmueble(comercio) ? 'text-sky-800' : abierta(comercio) ? (comercio.estado_tienda === 'preventa' ? 'text-maiz-700' : 'text-vecinal-700') : 'text-stone-500')}>{estado}</span>
+        <span className={cx('text-[15px] font-bold', esInmueble(comercio) || oficio ? 'text-sky-800' : abierta(comercio) ? (comercio.estado_tienda === 'preventa' ? 'text-maiz-700' : 'text-vecinal-700') : 'text-stone-500')}>{estado}</span>
         {detalle && <span className="text-[15px] text-stone-600">{detalle}</span>}
       </span>
       <ChevronRight className="h-6 w-6 shrink-0 text-stone-400" />
