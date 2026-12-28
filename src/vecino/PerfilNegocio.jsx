@@ -20,7 +20,7 @@ import { LogoNegocio, BotonFavorito } from '../components/Negocio.jsx'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import { Valoracion, ElegirEstrellas, EstrellasFijas } from '../components/Valoracion.jsx'
 
-function Horario({ comercio }) {
+function Horario({ comercio, oficio }) { // un oficio no abre ni cierra: se ve su horario de hoy
   const [ver, setVer] = useState(false)
   const semana = comercio.horario_semana
   const estado = estadoHorario(semana)
@@ -30,7 +30,8 @@ function Horario({ comercio }) {
     <div>
       <button type="button" onClick={() => setVer(!ver)} className="flex w-full items-center gap-2 text-left text-base" aria-expanded={ver}>
         <Clock className="h-5 w-5 shrink-0 text-stone-500" />
-        <span className={cx('flex-1 font-bold', estado.abierto ? 'text-vecinal-700' : 'text-red-700')}>{estado.texto}</span>
+        {oficio ? <span className="min-w-0 text-stone-700">{semana[hoy] ? `Hoy ${rangoTexto(semana[hoy])}` : 'Hoy no trabaja'}</span>
+          : <span className={cx('flex-1 font-bold', estado.abierto ? 'text-vecinal-700' : 'text-red-700')}>{estado.texto}</span>}
         <ChevronDown className={cx('h-5 w-5 text-stone-500 transition-transform', ver && 'rotate-180')} />
       </button>
       {ver && (
@@ -223,11 +224,12 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
       <div className={oficio ? 'space-y-4' : 'space-y-5'}>
         {oficio ? (
           <div className="flex items-start gap-3">
-            {comercio.logo_url ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} className="h-20 w-20 shrink-0 rounded-2xl ring-1 ring-stone-200" /> : <LogoNegocio comercio={comercio} tamano="h-20 w-20" />}
+            {comercio.logo_url ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} className="h-24 w-24 shrink-0 rounded-2xl ring-1 ring-stone-200" /> : <LogoNegocio comercio={comercio} tamano="h-24 w-24" />}
             <div className="min-w-0 flex-1">
               <p className="text-base leading-tight text-stone-600">{nombreRubro(taxonomia, comercio)} <InsigniaDemo visible={comercio.es_demo} className="align-middle" /></p>
               {resenasActivas && comercio.num_resenas > 0 && <Valoracion comercio={comercio} />}
-              {!esMio && <button type="button" onClick={() => setContactar(true)} className="inline-flex mt-1.5 min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-base font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>}
+              {!esMio && <button type="button" onClick={() => setContactar(true)} className="inline-flex my-1.5 min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-base font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>}
+              <Horario comercio={comercio} oficio />
             </div>
             <BotonFavorito comercio={comercio} />
           </div>
@@ -243,8 +245,8 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
             <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
             {resenasActivas && (comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
           </div>
+          <Horario comercio={comercio} />
         </>}
-        <Horario comercio={comercio} />
         {comercio.lo_especial && (
           <div className="flex gap-3 rounded-2xl bg-maiz-50 p-3.5 text-amber-950 ring-1 ring-maiz-200">
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-maiz-600" />
