@@ -1,6 +1,6 @@
 /**
- * Cancelaron un pedido o un turno: suena, la voz dice QUÉ era y queda en pantalla hasta tocar "Entendido".
- * Así quien ya lo tenía hecho lo vende a otra persona sin ver el teléfono.
+ * Cancelaron un pedido o un turno: suena y queda en pantalla hasta tocar "Entendido".
+ * La voz dice qué era solo si ya estaba en preparación, para venderlo a otra persona sin ver el teléfono.
  * Escucha todos los negocios de quien atiende, en cualquier pantalla del mostrador.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -39,7 +39,7 @@ export default function Cancelados({ negocios, turnoAbierto, voz }) {
       dichos.current.add(x.id)
       if (!turnoAbierto || Date.now() - new Date(x.cuando).getTime() > 60000) continue
       sonarTimbre(3)
-      if (voz) hablar(`${negocios.length > 1 ? `${nombre(x.negocio)}. ` : ''}${x.quien} canceló ${x.turno ? 'su turno de' : ''} ${x.que}.${x.hecho ? ' Ya lo estabas preparando.' : ''}`)
+      if (voz) hablar(`${negocios.length > 1 ? `${nombre(x.negocio)}. ` : ''}${x.turno ? 'Turno cancelado' : 'Pedido cancelado'}${x.hecho ? `: ${x.que}` : ''}.`)
     }
   }, [c.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -56,7 +56,6 @@ export default function Cancelados({ negocios, turnoAbierto, voz }) {
               <p className="text-sm font-bold text-red-800">{x.turno ? 'Turno cancelado' : 'Pedido cancelado'}{negocios.length > 1 && ` · ${nombre(x.negocio)}`}</p>
               <p className="text-lg font-black leading-tight text-stone-900">{x.que}</p>
               <p className="text-sm text-stone-600">{x.quien} · {haceCuanto(x.cuando)}</p>
-              {x.hecho && <p className="mt-1 text-[15px] font-bold text-red-800">Ya lo estabas preparando: podés vendérselo a otra persona.</p>}
               {x.turno && <p className="mt-1 text-[15px] font-bold text-red-800">Esa hora quedó libre.</p>}
             </div>
             <button type="button" onClick={() => quitar(x.id)} className="min-h-[44px] shrink-0 rounded-xl bg-white px-3 text-sm font-bold text-stone-800 ring-1 ring-stone-300">Entendido</button>
