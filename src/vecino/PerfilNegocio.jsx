@@ -232,7 +232,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
           <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
           {resenasActivas && (comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
         </div>
-        {oficio && !esMio && <Boton variante="contorno" className="min-h-[48px] w-full text-base" onClick={() => setContactar(true)}><MessageCircle className="h-5 w-5" /> Contactar</Boton>}
+        {oficio && !esMio && <button type="button" onClick={() => setContactar(true)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-base font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>}
         <Horario comercio={comercio} />
         {comercio.lo_especial && (
           <div className="flex gap-3 rounded-2xl bg-maiz-50 p-3.5 text-amber-950 ring-1 ring-maiz-200">
