@@ -33,11 +33,12 @@ const conTelefonos = (texto) => texto.split(NUMERO).map((p, i) => (i % 2 ? <a ke
 
 /**
  * Con comercioId es el chat de un trabajo publicado; sin él, "trabajo" es la solicitud de días.
- * telefono: a quién llamar (el oficio lo tiene desde que aprueba). miTelefono: para que el vecino lo mande si quiere.
+ * telefono: a quién llamar (el oficio lo tiene desde que aprueba). miTelefono: el vecino lo manda solo si toca esa respuesta.
  */
 export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono, miTelefono, onCerrar }) {
   const c = comercioId ? deTrabajo(trabajo, comercioId) : deDias(trabajo)
-  const { avisar, sesion } = useApp()
+  const { avisar, sesion, perfil } = useApp()
+  const miNumero = miTelefono || perfil?.telefono
   const uid = sesion?.user?.id
   const [texto, setTexto] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -64,7 +65,7 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
       await mandar(null, ruta, dur)
     },
   })
-  const rapidas = rol === 'cliente' && miTelefono ? [...RAPIDAS.cliente, `Me puede llamar al ${miTelefono}`] : RAPIDAS[rol]
+  const rapidas = rol === 'cliente' && miNumero ? [...RAPIDAS.cliente, `Me puede llamar al ${miNumero}`] : RAPIDAS[rol]
   const enviar = async (e) => { e.preventDefault(); if (texto.trim() && await mandar(texto.trim())) setTexto('') }
   return (
     <Hoja abierta encima onCerrar={onCerrar} titulo={titulo} pie={grab.grabando ? (
@@ -84,7 +85,7 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
       </div>
     )}>
       {llamarA ? <a href={`tel:${soloTel(llamarA)}`} className="mb-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar</a>
-        : <button type="button" onClick={() => avisar(rol === 'comercio' ? 'Vas a poder llamarle cuando aprobés o si te manda su número' : 'No tiene teléfono registrado', 'error')} className="mb-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold text-stone-500"><Phone className="h-5 w-5" /> Llamar</button>}
+        : <button type="button" onClick={() => avisar(rol === 'comercio' ? 'Podés llamarle solo si el vecino lo autoriza. Escribile por aquí' : 'No tiene teléfono registrado', 'error')} className="mb-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-stone-100 font-bold text-stone-500"><Phone className="h-5 w-5" /> Llamar</button>}
       <p className="mb-3 line-clamp-2 rounded-xl bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-stone-200">{trabajo.descripcion}</p>
       <ErrorCaja error={msgs.error} onReintentar={msgs.recargar} />
       {msgs.cargando && !msgs.data ? <Cargando /> : (

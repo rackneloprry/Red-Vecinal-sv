@@ -1315,7 +1315,10 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('insistir después de un no', U.rep, `select proponer_trabajo($1::jsonb)`, [JSON.stringify({ trabajo_id: t2.id, comercio_id: fon, tipo: 'precio', mano_obra: 15 })])
   await como(U.cli, `select cerrar_trabajo($1)`, [t2.id])
   ok(await cuenta(U.dueno, 'trabajos', t2.id, 'id') === 0, 'trabajo: cancelado ya no se ve')
-  await falla('publicar sin teléfono', U.cli, `select publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '' } })])
+  await falla('publicar con teléfono incompleto', U.cli, `select publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '712' } })])
+  const sinTel = (await como(U.cli, `select * from publicar_trabajo($1::jsonb)`, [JSON.stringify({ ...base, contacto: { ...base.contacto, telefono: '' } })])).rows[0]
+  ok((await db.query(`select telefono from trabajos_contacto where trabajo_id=$1`, [sinTel.id])).rows[0].telefono === null, 'trabajo: sin autorización, el teléfono ni se guarda')
+  await como(U.cli, `select cerrar_trabajo($1)`, [sinTel.id])
   await falla('escribir directo en trabajos', U.cli, `update trabajos set estado='abierto'`)
 }
 
@@ -1377,6 +1380,11 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('subir foto en carpeta ajena', U.cli, `insert into storage.objects(bucket_id,name) values ('solicitudes',$1)`, [`${U.rep}/dias/b.webp`])
   ok(await cuantas(U.rep) === 1 && await cuantas(U.dueno) === 0, 'días: la foto no la ve el oficio hasta que se la mandan')
   await como(U.rep, `select cancelar_dias($1)`, [libre])
+  const st = (await como(U.cli, `select * from solicitar_dias($1::jsonb)`, [datos(45, 45, { contacto: { colonia_id: 'c10-1', nombre: 'Ana', pasaje: 'P3' } })])).rows[0]
+  await como(U.dueno, `select aprobar_dias($1)`, [st.id])
+  const ct = (await como(U.dueno, `select telefono, pasaje from solicitudes_dias_contacto where solicitud_id=$1`, [st.id])).rows[0]
+  ok(ct.telefono === null && ct.pasaje === 'P3', 'días: si no autoriza el teléfono, al aprobar el oficio ve la dirección pero no el número')
+  await como(U.cli, `select cancelar_dias($1)`, [st.id])
   await falla('mandar la foto de otro', U.cli, `select solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: [foto] })])
   await falla('mandar 5 fotos', U.rep, `select solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: Array(5).fill(foto) })])
   const cf = (await como(U.rep, `select * from solicitar_dias($1::jsonb)`, [datos(40, 40, { fotos: [foto] })])).rows[0]
@@ -1407,10 +1415,10 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('usar la función interna', U.cli, `select ocupar_dias($1)`, [d2])
   await falla('escribir directo', U.cli, `update solicitudes_dias set estado='aprobada'`)
   const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
-  await db.exec(leer('../revertir/044_revertir.sql')); await db.exec(leer('../revertir/043_revertir.sql')); await db.exec(leer('../revertir/042_revertir.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
+  await db.exec(leer('../revertir/045_revertir.sql')); await db.exec(leer('../revertir/044_revertir.sql')); await db.exec(leer('../revertir/043_revertir.sql')); await db.exec(leer('../revertir/042_revertir.sql')); await db.exec(leer('../migraciones/041_pedir_dias.sql'))
   await db.exec(leer('../revertir/041_revertir.sql'))
   ok((await db.query(`select to_regclass('public.solicitudes_dias') t, (select count(*)::int from respaldo_041.solicitudes_dias) n`)).rows[0].n > 0 && !/días aprobados/.test((await db.query(`select prosrc from pg_proc where proname='pendientes_para_eliminar'`)).rows[0].prosrc), 'días: se puede deshacer sin perder las solicitudes')
-  await db.exec(leer('../migraciones/041_pedir_dias.sql')); for (const m of ['042_dias_sueltos', '043_fotos_solicitud', '043_fotos_solicitud', '044_chat_dias', '044_chat_dias']) await db.exec(leer(`../migraciones/${m}.sql`))
+  await db.exec(leer('../migraciones/041_pedir_dias.sql')); for (const m of ['042_dias_sueltos', '043_fotos_solicitud', '043_fotos_solicitud', '044_chat_dias', '044_chat_dias', '045_telefono_opcional', '045_telefono_opcional']) await db.exec(leer(`../migraciones/${m}.sql`))
   await como(U.dueno, `select aprobar_dias($1)`, [await pedir(U.cli, 30, 31)])
   ok((await db.query(`select count(*)::int n from agenda_oficios where solicitud_id is not null`)).rows[0].n >= 1, 'días: se puede volver a poner')
 }

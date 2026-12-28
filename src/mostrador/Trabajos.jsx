@@ -72,7 +72,7 @@ function Tarjeta({ t, onProponer, onRetirar, onChat }) {
           <p className="font-bold text-stone-900">{p.estado === 'aceptada' ? `${t.estado === 'terminado' ? 'Terminado' : 'Trato hecho'}: ${usd(p.total)}` : p.tipo === 'precio' ? `Mandaste ${usd(p.total)}. Falta que responda` : p.visita_ok ? `Te esperan el ${cuandoVisita(p.visita_at)}` : `Propusiste ir el ${cuandoVisita(p.visita_at)}. Falta que responda`}</p>
           {p.adelanto > 0 && p.estado === 'aceptada' && <p className="text-stone-600">Adelanto acordado: {usd(p.adelanto)}</p>}
           {c && <><p className="mt-2 text-stone-800"><b>{c.nombre}</b> · {direccionTexto(c)}{c.referencia ? ` · ${c.referencia}` : ''}</p>
-            <a href={`tel:${soloTel(c.telefono)}`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar {c.telefono}</a></>}
+            {c.telefono && <a href={`tel:${soloTel(c.telefono)}`} className="mt-2 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-vecinal-700 font-bold text-white"><Phone className="h-5 w-5" /> Llamar {c.telefono}</a>}</>}
         </div>
       )}
       {(t.estado === 'abierto' || p?.estado === 'aceptada') && <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" sinLeer={t.nuevos} onClick={onChat} />}

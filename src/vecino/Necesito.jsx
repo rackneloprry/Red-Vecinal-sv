@@ -11,6 +11,7 @@ import { Boton, Campo, Confirmar, Hoja, InsigniaDemo, SubirFoto, inputClase, cx 
 import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 import MisDias from './MisDias.jsx'
+import PuedeLlamarme from '../components/PuedeLlamarme.jsx'
 import { FormUbicacion } from './Ubicacion.jsx'
 
 export default function Necesito() {
@@ -49,15 +50,16 @@ function Publicar({ onCerrar, onListo }) {
   const [f, setF] = useState({ oficio: '', descripcion: '', medidas: '', presupuesto: '', pide: 'precio', para_cuando: 'sin_prisa', telefono: perfil?.telefono ?? '' })
   const [fotos, setFotos] = useState([])
   const [mas, setMas] = useState(false)
+  const [llamar, setLlamar] = useState(false) // autorización expresa para dar el número
   const [enviando, setEnviando] = useState(false)
   const poner = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const conDireccion = direccionCompleta(ubicacion)
-  const listo = f.oficio && f.descripcion.trim().length >= 5 && soloTel(f.telefono).length >= 8
+  const listo = f.oficio && f.descripcion.trim().length >= 5 && (!llamar || soloTel(f.telefono).length >= 8)
   const enviar = async () => {
     if (!(await pedirAutorizacion())) return
     setEnviando(true)
     try {
-      await rpc('publicar_trabajo', { p: { ...f, presupuesto: f.presupuesto.replace(',', '.'), fotos, contacto: { ...ubicacion, nombre: ubicacion.nombre || perfil?.nombre, telefono: f.telefono } } })
+      await rpc('publicar_trabajo', { p: { ...f, telefono: undefined, presupuesto: f.presupuesto.replace(',', '.'), fotos, contacto: { ...ubicacion, nombre: ubicacion.nombre || perfil?.nombre, telefono: llamar ? f.telefono : '' } } })
       avisar('Publicado. Te avisamos cuando te respondan'); onListo()
     } catch (e) { avisar(e.message, 'error') } finally { setEnviando(false) }
   }
@@ -82,8 +84,8 @@ function Publicar({ onCerrar, onListo }) {
             <Campo etiqueta="Ofrezco $"><input className={inputClase} inputMode="decimal" value={f.presupuesto} onChange={(e) => poner('presupuesto', e.target.value)} placeholder="Opcional" /></Campo>
           </div>
         )}
-        <Campo etiqueta="Tu teléfono"><input className={inputClase} inputMode="tel" value={f.telefono} onChange={(e) => poner('telefono', e.target.value)} placeholder="7000-0000" /></Campo>
-        <p className="text-sm text-stone-600">Tu teléfono y tu dirección los ve solo la persona a la que le aceptés la visita o el precio.</p>
+        <PuedeLlamarme activo={llamar} onActivo={setLlamar} valor={f.telefono} onChange={(v) => poner('telefono', v)} cuando="solo a quien le aceptés la visita o el precio" />
+        <p className="text-sm text-stone-600">Tu dirección la ve solo la persona a la que le aceptés la visita o el precio.</p>
       </div>
     </Hoja>
   )
@@ -118,7 +120,7 @@ function MiTrabajo({ t, onCambio, onChat }) {
               <div className="mt-2 flex flex-wrap gap-2">
                 {t.estado === 'abierto' && p.tipo === 'precio' && <Boton onClick={() => setAceptar(p)}>Acepto</Boton>}
                 {t.estado === 'pactado' && <Boton onClick={() => setDias(p.comercios)}>Elegir los días</Boton>}
-                {t.estado === 'abierto' && p.tipo === 'visita' && !p.visita_ok && <Boton onClick={() => responder(p, 'visita', 'Listo: ya tiene tu dirección y tu teléfono')}>Que venga</Boton>}
+                {t.estado === 'abierto' && p.tipo === 'visita' && !p.visita_ok && <Boton onClick={() => responder(p, 'visita', 'Listo: ya puede ver tu dirección')}>Que venga</Boton>}
                 <BotonEscribir sinLeer={nuevos(p.comercio_id)} onClick={() => onChat(p.comercio_id, p.comercios?.nombre)} />
                 {t.estado === 'abierto' && <button type="button" onClick={() => responder(p, 'rechazar', 'Listo, ya no te aparece')} className="min-h-[44px] px-2 text-sm font-bold text-stone-600 underline">No, gracias</button>}
               </div>
@@ -136,7 +138,7 @@ function MiTrabajo({ t, onCambio, onChat }) {
         <button type="button" onClick={() => setCerrar(true)} className="min-h-[44px] text-sm font-bold text-stone-700 underline">{t.estado === 'pactado' ? 'Ya terminó el trabajo' : 'Ya no lo necesito'}</button></div>
       {dias && <PedirDias comercio={dias} descripcion={t.descripcion.slice(0, 500)} onCerrar={() => setDias(null)} />}
       <Confirmar abierta={cerrar} titulo={t.estado === 'pactado' ? '¿Ya terminó el trabajo?' : '¿Quitar lo que publicaste?'} texto={t.estado === 'pactado' ? 'Queda como terminado.' : 'Los que te respondieron ya no lo van a ver.'} textoOk="Sí" onOk={() => { setCerrar(false); hacer(() => rpc('cerrar_trabajo', { p_id: t.id }), 'Listo') }} onCancelar={() => setCerrar(false)} />
-      <Confirmar abierta={Boolean(aceptar)} titulo={`¿Aceptás ${usd(aceptar?.total ?? 0)}?`} texto={`${aceptar?.comercios?.nombre ?? ''} va a ver tu dirección y tu teléfono. El pago lo arreglan entre ustedes: la app no recibe dinero.`} textoOk="Acepto" onOk={() => { const p = aceptar; setAceptar(null); responder(p, 'aceptar', 'Trato hecho') }} onCancelar={() => setAceptar(null)} />
+      <Confirmar abierta={Boolean(aceptar)} titulo={`¿Aceptás ${usd(aceptar?.total ?? 0)}?`} texto={`${aceptar?.comercios?.nombre ?? ''} va a ver tu dirección, y tu teléfono solo si lo autorizaste. El pago lo arreglan entre ustedes: la app no recibe dinero.`} textoOk="Acepto" onOk={() => { const p = aceptar; setAceptar(null); responder(p, 'aceptar', 'Trato hecho') }} onCancelar={() => setAceptar(null)} />
     </article>
   )
 }
