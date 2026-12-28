@@ -69,8 +69,8 @@ function TarjetaServicio({ comercio, productos, onAgregar, onAgendar }) {
             ))}
           </ul>
           {comercio.agenda_activa ? (
-            <Boton className="mt-3 w-full" onClick={() => onAgendar(comercio, servicios)}><CalendarPlus className="h-4 w-4" /> Reservar mi turno aquí</Boton>
-          ) : <p className="mt-2 text-xs text-stone-500">Este negocio todavía no recibe reservas de turno por la app.</p>}
+            <Boton className="mt-3 w-full" onClick={() => onAgendar(comercio, servicios)}><CalendarPlus className="h-4 w-4" /> Hacer cita aquí</Boton>
+          ) : <p className="mt-2 text-xs text-stone-500">Este negocio todavía no recibe citas por la app.</p>}
         </>
       )}
       {articulos.length > 0 && (
@@ -116,7 +116,7 @@ export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
     <section className={cx('space-y-3')}>
       <p className="text-base text-stone-600">{subInicial === 'cat:alquileres'
         ? 'Casas, cuartos, locales y cocheras; camiones, herramientas y trajes por día. Preguntá directo a quien alquila.'
-        : 'Reservá turno o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.'}</p>
+        : 'Hacé cita o mirá qué día tiene libre el albañil, el fontanero o el del flete, y llamalo directo.'}</p>
       <Chips opciones={subInicial?.startsWith('cat:') ? filtros.deCategoria(subInicial.slice(4)) : filtros.opciones} valor={sub} onChange={setSub} />
       <AvisoRespaldo visible={respaldo} que="emprendedores de esta categoría" />
       {ordenados.length === 0 && lejanos.length > 0 ? null : ordenados.length === 0 ? <Vacio icono={Scissors} titulo="Todavía no hay emprendedores aquí" texto="Activá “Ver vecindarios cercanos” para ver más." />

@@ -220,7 +220,7 @@ function OtrasVentas({ dias, demo = false, comercio = null }) {
   if (!d || (!d.turnos.total && !d.apartados?.total)) return null
   return (
     <Seccion titulo="Ventas fuera de pedidos" nota="Se suman aparte de las ventas entregadas">
-      {d.turnos.total > 0 && <p className="text-sm text-stone-700"><b className="text-lg text-stone-900">{usd(d.turnos.ventas)}</b> en turnos · {d.turnos.completados} completados de {d.turnos.total} · {d.turnos.cancelados} cancelados</p>}
+      {d.turnos.total > 0 && <p className="text-sm text-stone-700"><b className="text-lg text-stone-900">{usd(d.turnos.ventas)}</b> en citas · {d.turnos.completados} completadas de {d.turnos.total} · {d.turnos.cancelados} canceladas</p>}
       {d.apartados?.total > 0 && <p className="mt-1 text-sm text-stone-700"><b className="text-lg text-stone-900">{usd(d.apartados.ventas)}</b> de ambulantes por apartado · {d.apartados.entregados} entregados de {d.apartados.total} · {d.apartados.no_salio} no salieron · {d.apartados.no_llego} sin llegar</p>}
     </Seccion>
   )
@@ -295,7 +295,7 @@ export function FichaNegocio({ id, onCerrar }) {
             <Seccion titulo="Operación">
               <ul className="space-y-1 text-sm text-stone-700">
                 <li><b>{d.inventario.activos}</b> productos publicados · {d.inventario.agotados} agotados · {d.inventario.sin_foto} sin foto</li>
-                <li><b>{d.citas.total}</b> turnos · {d.citas.completadas} completados · {d.citas.canceladas} cancelados</li>
+                <li><b>{d.citas.total}</b> citas · {d.citas.completadas} completadas · {d.citas.canceladas} canceladas</li>
                 <li><b>{d.equipo}</b> empleados con acceso</li>
                 <li>{d.num_resenas ? `${Number(d.valoracion).toFixed(1)} estrellas en ${plural(d.num_resenas, 'reseña', 'reseñas')}` : 'Sin reseñas'}</li>
               </ul>

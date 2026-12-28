@@ -16,8 +16,8 @@ import { Boton } from '../components/ui.jsx'
 const FILAS = [
   ['preparando', 'Pedido en preparación', 'de lo que ya estabas preparando'],
   ['en_camino', 'Pedido en camino', 'de lo preparado, más el envío'],
-  ['turno_24h', 'Turno con menos de 24 h', 'del precio del servicio'],
-  ['turno_mismo_dia', 'Turno el mismo día', 'del precio del servicio'],
+  ['turno_24h', 'Cita con menos de 24 h', 'del precio del servicio'],
+  ['turno_mismo_dia', 'Cita el mismo día', 'del precio del servicio'],
 ]
 
 export function PoliticaCancelacion({ comercio }) {

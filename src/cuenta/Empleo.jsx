@@ -56,7 +56,7 @@ export function AvisoEmpleo() {
   return (
     <div className="space-y-3 rounded-2xl bg-vecinal-50 p-4 text-vecinal-950 ring-2 ring-vecinal-300">
       <p className="flex items-center gap-2 text-lg font-black"><Store className="h-6 w-6" /> {info.negocio} te agregó como empleado</p>
-      <p className="text-base">Hola {info.para}. Vas a poder atender los pedidos, preguntas y turnos de {info.negocio} desde este teléfono.</p>
+      <p className="text-base">Hola {info.para}. Vas a poder atender los pedidos, preguntas y citas de {info.negocio} desde este teléfono.</p>
       {cuentaReal
         ? <Boton tamano="lg" className="w-full" cargando={aceptando} onClick={aceptar}>Empezar a atender</Boton>
         : <p className="rounded-xl bg-white p-3 text-base font-semibold ring-1 ring-vecinal-200">Primero entrá con tu cuenta de Google con el botón de abajo. Después volvés aquí y tocás «Empezar a atender».</p>}

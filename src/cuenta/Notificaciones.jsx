@@ -72,7 +72,7 @@ export default function Notificaciones() {
             {grupos.length > 6 && <button type="button" onClick={() => setVerTodos(!verTodos)} className="min-h-[44px] w-full text-sm font-bold text-vecinal-700 underline">{verTodos ? 'Ver menos' : `Ver los ${grupos.length}`}</button>}
           </div>
         )}
-        {n.cargando && !n.data ? <Cargando /> : !visibles.length ? <Vacio icono={Bell} titulo="No tenés notificaciones" texto="Aquí quedan los pedidos, turnos y mensajes por 30 días." /> : (
+        {n.cargando && !n.data ? <Cargando /> : !visibles.length ? <Vacio icono={Bell} titulo="No tenés notificaciones" texto="Aquí quedan los pedidos, citas y mensajes por 30 días." /> : (
           <ul className="space-y-2">
             {visibles.map((x) => {
               const d = diaDe(x.created_at), nuevoDia = d !== dia

@@ -88,7 +88,7 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
           colonia_id: ubicacion.colonia_id, pasaje: direccionCompleta(ubicacion) ? ubicacion.pasaje : 'Va al local', casa: ubicacion.casa ?? '', referencia: ubicacion.referencia, lat: ubicacion.lat ?? null, lng: ubicacion.lng ?? null,
         },
       })
-      avisar('¡Turno reservado! Te avisamos cuando el negocio lo confirme.')
+      avisar('¡Cita pedida! Te avisamos cuando el negocio la confirme.')
       onCerrar()
       navigate(`/mis-pedidos?cita=${cita.id}`)
     } catch (e) {
@@ -100,9 +100,9 @@ export default function AgendarCita({ comercio, servicios, onCerrar }) {
   }
 
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo={`Reservar turno en ${comercio.nombre}`}
+    <Hoja abierta onCerrar={onCerrar} titulo={`Hacer cita en ${comercio.nombre}`}
       pie={<Boton tamano="lg" className="w-full" disabled={!horaValida || !servicio || (modalidad === 'a_domicilio' && !direccionCompleta(casa))} cargando={enviando} onClick={confirmar}>
-        <CalendarCheck className="h-5 w-5" /> {horaValida ? `Reservar a las ${horaTexto(aHHMM(horaValida))} · ${usd(servicio?.precio)}` : 'Elegí día y hora'}
+        <CalendarCheck className="h-5 w-5" /> {horaValida ? `Hacer cita a las ${horaTexto(aHHMM(horaValida))} · ${usd(servicio?.precio)}` : 'Elegí día y hora'}
       </Boton>}>
       {datos.cargando && !datos.data ? <Cargando /> : (
         <div className="space-y-5">

@@ -72,7 +72,7 @@ export default function DatosDemo() {
 
       <div className="rounded-2xl border-2 border-red-200 bg-red-50 p-4">
         <h3 className="flex items-center gap-2 font-extrabold text-red-900"><AlertTriangle className="h-5 w-5" /> Zona de peligro</h3>
-        <p className="mt-1 text-sm text-red-900">Borra <b>todos</b> los negocios demo y lo que se hizo con ellos: pedidos (aunque los haya hecho un vecino real), turnos, fiado, agenda, compras, venta de garaje y vendedores ambulantes demo. No toca colonias, categorías ni cuentas de personas. No se puede deshacer.</p>
+        <p className="mt-1 text-sm text-red-900">Borra <b>todos</b> los negocios demo y lo que se hizo con ellos: pedidos (aunque los haya hecho un vecino real), citas, fiado, agenda, compras, venta de garaje y vendedores ambulantes demo. No toca colonias, categorías ni cuentas de personas. No se puede deshacer.</p>
         <Boton variante="peligro" className="mt-3 w-full" disabled={!c?.comercios && !c?.garaje && !c?.rutas && !c?.productos} onClick={() => setAbierta(true)}><Trash2 className="h-4 w-4" /> Limpiar datos demo</Boton>
       </div>
 

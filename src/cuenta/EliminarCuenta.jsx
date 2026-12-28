@@ -17,7 +17,7 @@ const SE_BORRA = [
   'Tus negocios que no tienen ventas',
 ]
 const SE_QUEDA = [
-  'Los pedidos y turnos que ya terminaron quedan como registro del negocio, sin tu nombre, teléfono ni dirección',
+  'Los pedidos y citas que ya terminaron quedan como registro del negocio, sin tu nombre, teléfono ni dirección',
   'Tus negocios con ventas quedan pausados y sin dueño, como historial',
 ]
 const IDENTIDAD = 'Si verificaste tu identidad, las imágenes, tu nombre y tu DUI se conservan por los plazos de la Política de Privacidad.'

@@ -2,7 +2,7 @@
  * Modo Mostrador: pantalla para apoyar el celular en el negocio.
  * Abrir turno → desbloquea audio, pantalla siempre encendida, voz opcional.
  * El turno queda abierto (aunque se recargue la página o se salga del mostrador)
- * hasta "Cerrar turno" o hasta el fin del horario del negocio; se puede extender.
+ * hasta "Cerrar negocio" o hasta el fin del horario del negocio; se puede extender.
  */
 import { PoliticaCancelacion } from './Cancelaciones.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -142,15 +142,15 @@ export default function MostradorApp() {
     const fin = finDeTurno(comercio.horario)
     guardarTurno({ comercio_id: comercio.id, hasta: fin ? fin.toISOString() : null })
     sonarTimbre(1)
-    if (voz) hablar(fin ? `Turno abierto hasta las ${hora(fin)}. Te aviso cuando entre un pedido.` : 'Turno abierto. Te aviso cuando entre un pedido.')
+    if (voz) hablar(fin ? `Negocio abierto hasta las ${hora(fin)}. Te aviso cuando entre un pedido.` : 'Negocio abierto. Te aviso cuando entre un pedido.')
     if (comercio.estado_tienda === 'cerrado') actualizar({ estado_tienda: 'abierto' })
   }
   const cerrarTurno = async ({ automatico = false } = {}) => {
     await mantenerPantalla(false); setPantalla(false); guardarTurno(null); callar()
+    actualizar({ estado_tienda: 'cerrado' }) // los vecinos lo ven "Cerrado"
     if (automatico) {
-      actualizar({ estado_tienda: 'cerrado' })
-      avisar('Terminó tu horario: cerramos el turno y la tienda quedó "Cerrado"')
-      if (voz) hablar('Terminó tu horario. Cerré el turno.')
+      avisar('Terminó tu horario: tu negocio quedó "Cerrado"')
+      if (voz) hablar('Terminó tu horario. Cerré el negocio.')
     }
   }
   const extender = (minutos = 60) => {
@@ -210,12 +210,12 @@ export default function MostradorApp() {
   ] : empleo ? [
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList },
     ...(empleo.inventario ? [{ id: 'productos', n: 'Inventario', i: Package }] : []),
-    { id: 'agenda', n: 'Turnos', i: CalendarDays },
+    { id: 'agenda', n: 'Citas', i: CalendarDays },
   ] : porFlujo([
     ...(esOficio ? [{ id: 'dias', n: 'Mis días', i: CalendarDays }] : []),
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList, badge: nuevos.data },
     { id: 'productos', n: conTurnos || esOficio ? 'Servicios' : 'Productos', i: Package },
-    { id: 'agenda', n: 'Turnos', i: CalendarDays },
+    { id: 'agenda', n: 'Citas', i: CalendarDays },
     { id: 'clientas', n: 'Clientes', i: Users },
     { id: 'fiado', n: 'Fiado', i: BookOpen, badge: solicitudesFiado.data },
     { id: 'surtir', n: 'Comprar', i: Truck, badge: respuestasProv.data },
@@ -246,7 +246,7 @@ export default function MostradorApp() {
         </div>
         {inmueble ? null : !turno ? (
           <button type="button" onClick={abrirTurno} className="flex w-full items-center justify-center gap-2 bg-vecinal-600 py-4 text-base font-black active:bg-vecinal-700">
-            <Power className="h-6 w-6" /> Abrir turno y activar sonido
+            <Power className="h-6 w-6" /> Abrir negocio y activar sonido
           </button>
         ) : (
           <>
@@ -260,7 +260,7 @@ export default function MostradorApp() {
                 <span className="truncate">{finAviso ? `Abierto hasta ${hora(finAviso)}` : 'Abierto hasta que lo cierres'}{voz ? ' · con voz' : ''}</span></span>
               <span className="flex shrink-0 gap-1.5">
                 <button type="button" onClick={() => extender(60)} className="flex items-center gap-1 rounded-lg px-2 py-1 ring-1 ring-white/30"><TimerReset className="h-3.5 w-3.5" /> +1 h</button>
-                <button type="button" onClick={() => cerrarTurno()} className="rounded-lg px-2 py-1 ring-1 ring-white/30">Cerrar turno</button>
+                <button type="button" onClick={() => cerrarTurno()} className="rounded-lg px-2 py-1 ring-1 ring-white/30">Cerrar negocio</button>
               </span>
             </div>
             {minutosRestantes != null && minutosRestantes <= 15 && (

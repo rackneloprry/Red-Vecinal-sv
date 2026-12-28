@@ -23,7 +23,7 @@ export default function Clientas({ comercio }) {
   return (
     <div className="space-y-2">
       <ErrorCaja error={c.error} onReintentar={c.recargar} />
-      {!lista.length && <Vacio icono={Users} titulo="Todavía no hay clientes" texto="Aquí aparece quien reserve un turno con vos." />}
+      {!lista.length && <Vacio icono={Users} titulo="Todavía no hay clientes" texto="Aquí aparece quien haga una cita con vos." />}
       {lista.map((p) => (
         <article key={p.k} className="flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
           <div className="flex-1">

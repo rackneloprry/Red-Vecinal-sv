@@ -289,7 +289,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar, esD
       </div>
       <ErrorCaja error={pedidos.error} onReintentar={pedidos.recargar} />
       {pedidos.cargando && !pedidos.data ? <Cargando /> : lista.length === 0 ? (
-        <Vacio icono={ChefHat} titulo={pestana === 'nuevos' ? 'Sin pedidos nuevos' : 'Nada por aquí'} texto={turnoAbierto ? 'Te avisamos con sonido cuando entre uno.' : 'Abrí turno para recibir alertas con sonido.'} />
+        <Vacio icono={ChefHat} titulo={pestana === 'nuevos' ? 'Sin pedidos nuevos' : 'Nada por aquí'} texto={turnoAbierto ? 'Te avisamos con sonido cuando entre uno.' : 'Abrí el negocio para recibir alertas con sonido.'} />
       ) : (
         <div className="space-y-3">{lista.map((p) => <Ticket key={p.id} p={p} destacado={recientes.includes(p.id)} onAccion={accion} onPago={pago} onCancelar={setCancelar} onRegresar={setRegresar} onSolicitud={solicitud} onEditar={setEditar} onChat={(x) => setChat(x.id)} sinLeer={sinLeer[p.id]} anticipo={anticipos.porPedido[p.id]} onPedirAnticipo={esDueno ? setPedirAnticipo : null} />)}</div>
       )}

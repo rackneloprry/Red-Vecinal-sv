@@ -22,7 +22,7 @@ export default function Cancelados({ negocios, turnoAbierto, voz }) {
   const nombre = (id) => negocios.find((c) => c.id === id)?.nombre ?? 'Tu negocio'
   // Encargo, solicitud o pedido: como le dice cada negocio
   const titulo = (x) => {
-    if (x.turno) return 'Turno cancelado'
+    if (x.turno) return 'Cita cancelada'
     const f = flujoDe(taxonomia, negocios.find((c) => c.id === x.negocio))
     return f === 'encargo' ? 'Encargo cancelado' : f === 'cotizacion_servicio' ? 'Solicitud cancelada' : 'Pedido cancelado'
   }

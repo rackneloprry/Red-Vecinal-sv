@@ -1256,3 +1256,9 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await guarda([U.dueno], { titulo: 'Otra', etiqueta: 'z' })
   ok((await mias(U.cli)).length === 0, 'notificaciones: se borran a los 30 días')
 }
+
+// 039: "cita" en los mensajes
+{
+  const textos = (await db.query(`select string_agg(prosrc, ' ') t from pg_proc where proname in ('costo_cancelar_cita','cancelar_cita_cliente','cita_cancelacion_directa','pendientes_para_eliminar')`)).rows[0].t
+  ok(!/turno(?!_)/i.test(textos) && textos.includes('Cita no encontrada') && textos.includes('Tenés citas pendientes'), 'los mensajes dicen cita, no turno')
+}

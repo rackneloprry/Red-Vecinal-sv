@@ -39,7 +39,7 @@ export default function Equipo({ comercio }) {
     <section className="mb-4 space-y-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
       <div>
         <h3 className="flex items-center gap-2 font-bold text-stone-900"><Users className="h-5 w-5 text-vecinal-700" /> Empleados de {comercio.nombre}</h3>
-        <p className="mt-0.5 text-sm text-stone-600">Atienden desde su teléfono: pedidos, preguntas, turnos y abrir o cerrar. No ven tu fiado, tus compras ni tus números, ni cambian los datos del negocio.</p>
+        <p className="mt-0.5 text-sm text-stone-600">Atienden desde su teléfono: pedidos, preguntas, citas y abrir o cerrar. No ven tu fiado, tus compras ni tus números, ni cambian los datos del negocio.</p>
       </div>
       <ErrorCaja error={lista.error} onReintentar={lista.recargar} />
       {personas.map((e) => (

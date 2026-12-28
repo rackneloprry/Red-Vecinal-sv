@@ -1,7 +1,7 @@
 /**
  * Audio, voz y pantalla encendida para el Modo Mostrador y Repartidor.
  * Los navegadores exigen un toque del usuario para habilitar audio: por eso
- * existe el botón "Abrir turno y activar sonido".
+ * existe el botón "Abrir negocio y activar sonido".
  */
 let ctx = null
 let wakeLock = null

@@ -125,7 +125,7 @@ function Acceso() {
         <Boton type="submit" tamano="lg" className="w-full" cargando={cargando}>
           {modo === 'entrar' ? <><LogIn className="h-5 w-5" /> Entrar</> : modo === 'crear' ? 'Crear mi cuenta' : 'Enviar enlace'}
         </Boton>
-        {modo === 'crear' && esAnonimo && <p className="text-xs text-stone-500">Tus pedidos y turnos como invitado se quedan en tu cuenta nueva.</p>}
+        {modo === 'crear' && esAnonimo && <p className="text-xs text-stone-500">Tus pedidos y citas como invitado se quedan en tu cuenta nueva.</p>}
       </form>
     </div>
   )

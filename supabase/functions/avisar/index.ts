@@ -244,10 +244,10 @@ Deno.serve(async (req) => {
       const etiqueta = `turno-${c.id}`
       const alNegocio = (titulo: string) => mandar(eq.ids.filter((x) => x !== uid), { titulo, cuerpo: CORTO, detalle: `${c.cliente_nombre || 'Un vecino'} · ${c.servicio_nombre} · ${cuando}`, url: '/mostrador?ver=agenda', etiqueta }, eq)
       const alVecino = (titulo: string) => mandar([c.cliente_id], { titulo, cuerpo: `${c.servicio_nombre} · ${cuando}`, url: '/mis-pedidos', etiqueta })
-      if (esCliente && c.estado === 'pendiente') return json({ enviados: await alNegocio('📅 Nuevo turno') })
-      if (esCliente && c.estado === 'cancelada') return json({ enviados: await alNegocio('❌ Turno cancelado') })
-      if (!esCliente && c.estado === 'confirmada') return json({ enviados: await alVecino(`📅 ${eq.nombre} confirmó tu turno`) })
-      if (!esCliente && c.estado === 'cancelada') return json({ enviados: await alVecino(`❌ ${eq.nombre} canceló tu turno`) })
+      if (esCliente && c.estado === 'pendiente') return json({ enviados: await alNegocio('📅 Nueva cita') })
+      if (esCliente && c.estado === 'cancelada') return json({ enviados: await alNegocio('❌ Cita cancelada') })
+      if (!esCliente && c.estado === 'confirmada') return json({ enviados: await alVecino(`📅 ${eq.nombre} confirmó tu cita`) })
+      if (!esCliente && c.estado === 'cancelada') return json({ enviados: await alVecino(`❌ ${eq.nombre} canceló tu cita`) })
       return json({ enviados: 0 })
     }
     return json({ error: 'Tipo no válido' }, 400)

@@ -33,7 +33,7 @@ function Horarios({ comercio, onActualizar, esDueno }) {
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
-        {esDueno && <Interruptor id="agenda" activo={comercio.agenda_activa} onChange={(v) => onActualizar({ agenda_activa: v })} etiqueta={<span className="font-semibold">Recibir reservas de turno por la app</span>} />}
+        {esDueno && <Interruptor id="agenda" activo={comercio.agenda_activa} onChange={(v) => onActualizar({ agenda_activa: v })} etiqueta={<span className="font-semibold">Recibir citas por la app</span>} />}
         <p className="mt-1 text-xs text-stone-500">Los vecinos solo ven horas libres dentro de estos bloques. La duración sale de cada servicio.</p>
       </div>
       <ErrorCaja error={disp.error} onReintentar={disp.recargar} />
@@ -88,7 +88,7 @@ function CitasDelDia({ comercio, turnoAbierto }) {
         })}
       </div>
       <ErrorCaja error={citas.error} onReintentar={citas.recargar} />
-      {citas.cargando && !citas.data ? <Cargando /> : citas.data?.length === 0 ? <Vacio icono={CalendarDays} titulo="Sin turnos este día" /> : citas.data.map((c) => (
+      {citas.cargando && !citas.data ? <Cargando /> : citas.data?.length === 0 ? <Vacio icono={CalendarDays} titulo="Sin citas este día" /> : citas.data.map((c) => (
         <article key={c.id} className={cx('rounded-2xl bg-white p-4 ring-2', c.estado === 'en_atencion' ? 'ring-vecinal-500' : c.estado === 'pendiente' ? 'ring-amber-400' : 'ring-transparent', ['cancelada', 'completada'].includes(c.estado) && 'opacity-60')}>
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -104,7 +104,7 @@ function CitasDelDia({ comercio, turnoAbierto }) {
             {c.estado === 'pendiente' && <Boton className="flex-1" onClick={() => cambiar(c, 'confirmada')}><ThumbsUp className="h-4 w-4" /> Confirmar</Boton>}
             {['pendiente', 'confirmada'].includes(c.estado) && <Boton variante="suave" className="flex-1" onClick={() => cambiar(c, 'en_atencion')}><PlayCircle className="h-4 w-4" /> Atendiendo ahora</Boton>}
             {['confirmada', 'en_atencion'].includes(c.estado) && <Boton className="flex-1" onClick={() => cambiar(c, 'completada')}><CheckCircle2 className="h-4 w-4" /> Completar</Boton>}
-            {['pendiente', 'confirmada', 'en_atencion'].includes(c.estado) && <Boton variante="contorno" className="text-red-600" onClick={() => cambiar(c, 'cancelada')} aria-label="Cancelar turno"><XCircle className="h-4 w-4" /> Cancelar</Boton>}
+            {['pendiente', 'confirmada', 'en_atencion'].includes(c.estado) && <Boton variante="contorno" className="text-red-600" onClick={() => cambiar(c, 'cancelada')} aria-label="Cancelar cita"><XCircle className="h-4 w-4" /> Cancelar</Boton>}
           </div>
         </article>
       ))}
@@ -116,7 +116,7 @@ export default function Agenda({ comercio, onActualizar, turnoAbierto, esDueno =
   const [vista, setVista] = useState('citas')
   return (
     <div className="space-y-3">
-      <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'citas', nombre: 'Turnos' }, { id: 'horarios', nombre: 'Horarios' }]} />
+      <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'citas', nombre: 'Citas' }, { id: 'horarios', nombre: 'Horarios' }]} />
       {vista === 'citas' ? <CitasDelDia comercio={comercio} turnoAbierto={turnoAbierto} /> : <Horarios comercio={comercio} onActualizar={onActualizar} esDueno={esDueno} />}
     </div>
   )
