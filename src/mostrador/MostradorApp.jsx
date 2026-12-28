@@ -6,7 +6,7 @@
  */
 import { PoliticaCancelacion } from './Cancelaciones.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { KeyRound, ArrowLeft, Volume2, VolumeX, Power, ClipboardList, Package, CalendarDays, Settings, BarChart3, Megaphone, Store, BookOpen, Truck, TimerReset, BellRing, UserPlus, Users, Menu } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
@@ -20,6 +20,8 @@ import Tablero from './Tablero.jsx'
 import Inventario from './Inventario.jsx'
 import Anunciar from './Anunciar.jsx'
 import Clientas from './Clientas.jsx'
+import { BotonCampana } from '../components/Campana.jsx'
+import { useSinLeer } from '../hooks/useNotificaciones.js'
 import Agenda from './Agenda.jsx'
 import Ajustes from './Ajustes.jsx'
 import Invitar from './Invitar.jsx'
@@ -68,7 +70,24 @@ export default function MostradorApp() {
   const flujoActual = comercio ? flujoDe(taxonomia, comercio) : null
   // Alquiler de casas/cuartos/locales: abre en "Mis alquileres" (no hay pedidos ni turno)
   const inmueble = esInmueble(comercio)
-  useEffect(() => { setSeccion(inmueble ? 'alquileres' : flujoActual === 'cotizacion_servicio' ? 'dias' : flujoActual === 'agenda_citas' ? 'agenda' : 'pedidos') }, [comercio?.id, flujoActual, inmueble])
+  // Desde un aviso: abre ESE negocio y la pantalla que toca (?negocio=…&ver=agenda)
+  const [params, setParams] = useSearchParams()
+  const destino = useRef(null)
+  const sinLeer = useSinLeer()
+  useEffect(() => {
+    const id = params.get('negocio')
+    if (!id || !mios.data) return
+    const ver = params.get('ver') ?? 'pedidos'
+    if (activos.some((c) => c.id === id)) {
+      if (id === comercio?.id) setSeccion(ver)
+      else { destino.current = ver; setComercioId(id); guardarPref('mostrador:comercio', id) }
+    }
+    setParams((p) => { p.delete('negocio'); p.delete('ver'); return p }, { replace: true })
+  }, [params, mios.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (comercio?.id && destino.current) { setSeccion(destino.current); destino.current = null; return }
+    setSeccion(inmueble ? 'alquileres' : flujoActual === 'cotizacion_servicio' ? 'dias' : flujoActual === 'agenda_citas' ? 'agenda' : 'pedidos')
+  }, [comercio?.id, flujoActual, inmueble])
 
   // Pedidos sin atender: insignia y timbre aunque esté viendo otra pantalla
   const enPedidos = useRef(false)
@@ -214,10 +233,11 @@ export default function MostradorApp() {
             <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">{empleo ? 'Atendiendo como empleado' : 'Modo Mostrador'}</p>
             {activos.length > 1 ? (
               <select className="max-w-full truncate bg-transparent font-bold outline-none [&>option]:text-stone-900" value={comercio.id} onChange={(e) => elegir(e.target.value)}>
-                {activos.map((c) => <option key={c.id} value={c.id}>{c.estado_tienda !== 'cerrado' ? '🟢' : '⚪'} {c.nombre}</option>)}
+                {activos.map((c) => <option key={c.id} value={c.id}>{c.estado_tienda !== 'cerrado' ? '🟢' : '⚪'} {c.nombre}{sinLeer.por[c.id] ? ` (${sinLeer.por[c.id]})` : ''}</option>)}
               </select>
             ) : <p className="truncate font-bold">{comercio.nombre}</p>}
           </div>
+          <BotonCampana total={sinLeer.total} />
           <button type="button" onClick={() => { const v = !voz; setVoz(v); guardarPref('mostrador:voz', v); if (!v) callar() }}
             className={cx('flex h-11 items-center gap-1 rounded-xl px-3 text-xs font-bold ring-1', voz ? 'bg-white/15 ring-white/30' : 'ring-white/10 text-stone-400')} aria-label="Lectura por voz">
             {voz ? <Megaphone className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />} Voz

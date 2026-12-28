@@ -1235,3 +1235,24 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await db.query(`update pedidos set comprobante_url='https://x.sv/viejo.webp' where id=$1`, [ped.id])
   ok((await db.query(`select public from storage.buckets where id='comprobantes'`)).rows[0].public === false, 'comprobante: el espacio es privado y los pedidos viejos siguen sirviendo')
 }
+
+// 038: bandeja de notificaciones
+{
+  const N1 = '10000000-0000-4000-8000-000000000001'
+  const guarda = (ids, a) => db.query(`select guardar_notificacion($1::uuid[], $2::jsonb)`, [ids, JSON.stringify(a)])
+  const mias = async (u) => (await como(u, `select * from notificaciones order by created_at desc`)).rows
+  await guarda([U.dueno, U.cli], { titulo: 'Pedido nuevo', cuerpo: 'x', url: '/mostrador', etiqueta: 'pedido-1', negocio_id: N1, negocio_nombre: 'Uno' })
+  await guarda([U.dueno], { titulo: 'Mensaje', etiqueta: 'chat-1' })
+  ok((await mias(U.dueno)).length === 2 && (await mias(U.cli)).length === 1 && (await mias(U.rep)).length === 0, 'notificaciones: cada quien ve solo las suyas')
+  await como(U.dueno, `select leer_notificaciones(null, $1)`, [N1])
+  let m = await mias(U.dueno)
+  ok(m.filter((x) => !x.leida_at).length === 1 && (await mias(U.cli))[0].leida_at === null, 'notificaciones: leer un negocio no toca lo demás ni lo de otros')
+  await guarda([U.dueno], { titulo: 'Pedido cancelado', etiqueta: 'pedido-1', negocio_id: N1, negocio_nombre: 'Uno' })
+  m = await mias(U.dueno)
+  ok(m.length === 2 && m.find((x) => x.etiqueta === 'pedido-1').leida_at === null, 'notificaciones: una por asunto, lo nuevo vuelve a sin leer')
+  await falla('un usuario no crea notificaciones', U.cli, `select guardar_notificacion(array[$1]::uuid[], '{"titulo":"x","etiqueta":"y"}')`, [U.dueno])
+  await falla('un usuario no edita notificaciones', U.cli, `update notificaciones set titulo='x'`)
+  await db.exec(`update notificaciones set created_at = now() - interval '31 days' where perfil_id='${U.cli}'`)
+  await guarda([U.dueno], { titulo: 'Otra', etiqueta: 'z' })
+  ok((await mias(U.cli)).length === 0, 'notificaciones: se borran a los 30 días')
+}

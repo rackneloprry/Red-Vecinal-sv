@@ -41,6 +41,9 @@ const AVISAN = {
   marcar_anticipo_devuelto: (a) => ['anticipo', a?.p_anticipo],
   reclamar_anticipo: (a) => ['anticipo', a?.p_anticipo],
   admin_resolver_anticipo: (a) => ['anticipo', a?.p_anticipo],
+  agendar_cita: (a, r) => ['cita', r?.id],
+  actualizar_estado_cita: (a) => ['cita', a?.p_cita],
+  cancelar_cita_cliente: (a) => ['cita', a?.p_cita],
 }
 
 /** Llama una función RPC. */

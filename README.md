@@ -109,6 +109,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `035_recorridos_fiado_medicamentos.sql`: recorridos por usuario con código mensual y registro de consultas (interno), fiado en totales desde 5 personas y bloqueo de medicamentos en el inventario.
   - `036_disponible_ahora.sql`: anuncios "Disponible ahora", "Apartar" con ambulantes, "Avisame" y ventas por turnos en Inteligencia. Volver a desplegar: `supabase functions deploy avisar`. Para deshacerla: `supabase/revertir/036_revertir.sql`.
   - `037_comprobantes_privados.sql`: los comprobantes de transferencia van a un espacio privado (`comprobantes`). Volver a desplegar: `supabase functions deploy eliminar-cuenta`.
+  - `038_notificaciones.sql`: bandeja de notificaciones por negocio (`/notificaciones`). Volver a desplegar: `supabase functions deploy avisar`.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

@@ -20,6 +20,7 @@ import { Hoja, Boton, Cargando, ErrorCaja, cx } from '../components/ui.jsx'
 import Bienvenida, { FormUbicacion } from './Ubicacion.jsx'
 import EscuchandoVoz, { ErrorVoz } from '../components/EscuchandoVoz.jsx'
 import { BotonInstalarArriba } from '../components/InstalarApp.jsx'
+import Campana from '../components/Campana.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import ComidaTab from './ComidaTab.jsx'
 import ServiciosTab from './ServiciosTab.jsx'
@@ -176,6 +177,7 @@ export default function VecinoApp() {
                   <MapPin className="h-5 w-5 shrink-0" />
                   <span className="min-w-0 flex-1 text-base font-semibold leading-tight">Tu vecindario: <b className="font-black">{casa?.corto}</b></span>
                 </button>
+                <Campana />
                 <BotonInstalarArriba onCambiar={() => setEditando(true)} />
               </div>
               <div className="mt-3 grid grid-cols-2 rounded-2xl bg-black/20 p-1">

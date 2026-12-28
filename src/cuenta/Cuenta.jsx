@@ -18,6 +18,7 @@ import RegistrarComercio from '../mostrador/RegistrarComercio.jsx'
 import RegistrarRuta from '../ambulante/RegistrarRuta.jsx'
 import RegistrarProveedor from '../proveedor/RegistrarProveedor.jsx'
 import RegistrarAnunciante from '../anunciante/RegistrarAnunciante.jsx'
+import Campana from '../components/Campana.jsx'
 import { useConfigRed } from '../hooks/useConfigRed.js'
 import VerificarIdentidad, { useMiVerificacion, EstadoIdentidad } from '../components/VerificarIdentidad.jsx'
 import ReclamarNegocio from './ReclamarNegocio.jsx'
@@ -283,6 +284,7 @@ export default function Cuenta() {
       <header className="sticky top-0 z-30 flex items-center gap-2 bg-vecinal-800 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] text-white">
         <Link to="/" className="rounded-full p-2 hover:bg-white/10" aria-label="Volver"><ArrowLeft className="h-5 w-5" /></Link>
         <h1 className="flex-1 font-bold">Mi cuenta</h1>
+        <Campana />
       </header>
       <main className="space-y-4 px-4 py-4 pb-12">
         <AvisoEmpleo />

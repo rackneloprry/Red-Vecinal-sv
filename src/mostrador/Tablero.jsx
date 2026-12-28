@@ -186,6 +186,7 @@ export default function Tablero({ comercio, turnoAbierto, voz, onActualizar, esD
   const [editar, setEditar] = useState(null)
   const [params] = useSearchParams()
   const [chat, setChat] = useState(() => params.get('chat'))
+  useEffect(() => { if (params.get('chat')) setChat(params.get('chat')) }, [params])
   const [pedirAnticipo, setPedirAnticipo] = useState(null)
   const anticipos = useAnticipos({ comercioId: comercio.id })
   const sinLeer = useChatsSinLeer({ abierto: chat })
