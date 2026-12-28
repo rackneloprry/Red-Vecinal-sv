@@ -6,14 +6,15 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, MapPin, Phone, MessageCircle, Sparkles, Share2, ShoppingBag, ChevronDown, BadgeCheck, Flag, Package, Navigation } from 'lucide-react'
+import { Clock, MapPin, Phone, MessageCircle, Sparkles, Share2, ShoppingBag, ChevronDown, BadgeCheck, Flag, Package, Navigation, CalendarDays } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { rpc } from '../lib/supabase.js'
 import { estadoHorario, rangoTexto } from '../lib/horario.js'
-import { DIAS, haceCuanto, enlaceMapa } from '../lib/formato.js'
-import { enlaceWhatsApp, soloDigitos } from '../lib/agendaDias.js'
-import { nombreRubro, esInmueble } from '../lib/negocio.js'
-import { Hoja, Boton, Confirmar, InsigniaDemo, cx } from '../components/ui.jsx'
+import { DIAS, haceCuanto, enlaceMapa, usd } from '../lib/formato.js'
+import { enlaceWhatsApp, soloDigitos, textoDias } from '../lib/agendaDias.js'
+import { nombreRubro, esInmueble, flujoDe } from '../lib/negocio.js'
+import PedirDias, { CalendarioDias, useAgenda } from '../components/PedirDias.jsx'
+import { Hoja, Boton, Cargando, Confirmar, ErrorCaja, InsigniaDemo, cx } from '../components/ui.jsx'
 import { LogoNegocio, BotonFavorito } from '../components/Negocio.jsx'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import { Valoracion, ElegirEstrellas, EstrellasFijas } from '../components/Valoracion.jsx'
@@ -128,8 +129,46 @@ function Resenas({ comercio }) {
   )
 }
 
+/** Lo que ofrece y cuánto cuesta, sin salir del perfil */
+function Servicios({ comercio, productos, oficio }) {
+  return (
+    <section>
+      <h3 className="text-xl font-black">Servicios y precios</h3>
+      {comercio.tarifa_referencia && <p className="mt-1 text-lg font-bold text-vecinal-700">{comercio.tarifa_referencia}</p>}
+      {productos.length > 0 ? (
+        <ul className="mt-1 divide-y divide-stone-100">
+          {productos.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 py-2.5">
+              {p.imagen_url && <FotoAmpliable src={p.imagen_url} titulo={p.nombre} className="h-14 w-14 rounded-xl" />}
+              <div className="min-w-0 flex-1"><p className="text-base font-bold text-stone-900">{p.nombre}</p>{p.descripcion && <p className="text-sm text-stone-600">{p.descripcion}</p>}</div>
+              <p className="shrink-0 text-right text-base font-black text-stone-900">{Number(p.precio) > 0 ? <>{oficio && <span className="block text-xs font-semibold text-stone-500">Desde</span>}{usd(p.precio)}</> : 'A convenir'}</p>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-1 text-base text-stone-600">{comercio.tarifa_referencia ? 'El precio final depende del trabajo.' : `Todavía no publicó precios. ${oficio ? 'Contale qué necesitás y te da el suyo.' : 'Preguntale directo.'}`}</p>}
+    </section>
+  )
+}
+
+function DiasLibres({ comercio, marcados, setMarcados }) {
+  const a = useAgenda(comercio)
+  return (
+    <section>
+      <h3 className="text-xl font-black">Días libres</h3>
+      <p className="mb-2 text-base text-stone-600 first-letter:uppercase">{marcados.size ? textoDias([...marcados]) : 'Tocá los días que querés pedirle.'}</p>
+      <ErrorCaja error={a.error} onReintentar={a.recargar} />
+      {a.cargando && !a.data ? <Cargando /> : <CalendarioDias dias={a.dias} pedidos={a.pedidos} valor={marcados} onChange={setMarcados} />}
+    </section>
+  )
+}
+
 export default function PerfilNegocio({ comercio, productos = [], onPedir, onCerrar }) {
   const { coloniaPorId, taxonomia, avisar, resenasActivas } = useApp()
+  const flujo = flujoDe(taxonomia, comercio)
+  const inmueble = esInmueble(comercio)
+  const oficio = flujo === 'cotizacion_servicio' && !inmueble
+  const [marcados, setMarcados] = useState(() => new Set())
+  const [pedir, setPedir] = useState(false)
   const col = coloniaPorId[comercio.colonia_id]
   const tel = comercio.telefono_contacto || comercio.telefono || ''
   const mapa = enlaceMapa(comercio)
@@ -138,10 +177,10 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
     const texto = `Mirá ${comercio.nombre} en Red Vecinal: ${enlace}`
     try { if (navigator.share) await navigator.share({ text: texto }); else { await navigator.clipboard.writeText(texto); avisar('Enlace copiado') } } catch { /* canceló */ }
   }
-  const textoPedir = esInmueble(comercio) ? 'Ver lo que alquila' : comercio.categoria === 'comida' ? 'Ver productos y pedir' : 'Ver servicios y precios'
+  const textoPedir = inmueble ? 'Ver lo que alquila' : flujo === 'agenda_citas' ? 'Hacer cita' : 'Ver productos y pedir'
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={comercio.nombre}
-      pie={onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
+      pie={oficio ? <Boton tamano="lg" className="w-full" onClick={() => setPedir(true)}><CalendarDays className="h-5 w-5" /> {marcados.size > 1 ? `Pedir estos ${marcados.size} días` : marcados.size ? 'Pedir este día' : 'Pedir un día'}</Boton> : onPedir ? <Boton tamano="lg" className="w-full" onClick={onPedir}><ShoppingBag className="h-5 w-5" /> {textoPedir}{productos.length ? ` (${productos.length})` : ''}</Boton> : null}>
       <div className="space-y-5">
         {comercio.logo_url
           ? <FotoAmpliable src={comercio.logo_url} titulo={comercio.nombre} lupa className="block aspect-[16/10] w-full rounded-2xl ring-1 ring-stone-200" />
@@ -162,6 +201,8 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
           </div>
         )}
         {comercio.descripcion && <p className="text-base text-stone-700">{comercio.descripcion}</p>}
+        {comercio.categoria !== 'comida' && !inmueble && <Servicios comercio={comercio} productos={productos} oficio={oficio} />}
+        {oficio && <DiasLibres comercio={comercio} marcados={marcados} setMarcados={setMarcados} />}
         <div className="space-y-2">
           <p className="flex items-start gap-2 text-base text-stone-700"><MapPin className="mt-0.5 h-5 w-5 shrink-0 text-stone-500" /> {[comercio.pasaje, col?.nombre].filter(Boolean).join(', ') || 'Dirección no indicada'}</p>
           {mapa && <a href={mapa} target="_blank" rel="noreferrer" className="ml-7 inline-flex items-center gap-1 text-base font-bold text-vecinal-700 underline"><Navigation className="h-4 w-4" /> Cómo llegar</a>}
@@ -185,6 +226,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
         <button type="button" onClick={compartir} className="flex w-full items-center justify-center gap-2 py-2 text-base font-bold text-vecinal-700"><Share2 className="h-5 w-5" /> Compartir este negocio</button>
         {resenasActivas && <Resenas comercio={comercio} />}
       </div>
+      {pedir && <PedirDias comercio={comercio} inicial={[...marcados]} onCerrar={() => setPedir(false)} onListo={onCerrar} />}
     </Hoja>
   )
 }

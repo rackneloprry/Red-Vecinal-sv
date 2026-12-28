@@ -86,23 +86,30 @@ export function CalendarioDias({ dias, pedidos, valor, onChange }) {
   )
 }
 
-export default function PedirDias({ comercio, solicitud, rol = 'cliente', descripcion = '', onCerrar, onListo }) {
-  const { avisar, perfil, ubicacion, setUbicacion, zona } = useApp()
-  const [marcados, setMarcados] = useState(() => new Set(solicitud?.prop_dias ?? solicitud?.dias ?? []))
-  const [texto, setTexto] = useState(descripcion)
-  const [tel, setTel] = useState(perfil?.telefono ?? '')
-  const [paso, setPaso] = useState('dias') // dias → datos → direccion (solo al pedir por primera vez)
-  const [enviando, setEnviando] = useState(false)
+/** Agenda de un oficio: días de los próximos dos meses y cuáles ya pidió alguien */
+export function useAgenda(comercio, suyo) {
   const d = useConsulta(async () => {
     const [marcas, pedidos] = await Promise.all([supabase.rpc('agenda_publica', { p_comercios: [comercio.id], p_dias: DIAS }), supabase.rpc('dias_pedidos', { p_comercio: comercio.id })])
     if (marcas.error) throw new Error('No se pudieron cargar los días')
     return { marcas: marcas.data ?? [], pedidos: new Set(pedidos.data ?? []) }
   }, [comercio.id])
-  // Los días que ya tiene esta misma solicitud no la estorban
+  // Los días que ya tiene esa misma solicitud no la estorban
+  const dias = diasDeAgenda(comercio, (d.data?.marcas ?? []).filter((m) => !(m.estado === 'ocupado' && suyo?.(m.fecha))), DIAS)
+  return { ...d, dias, pedidos: d.data?.pedidos ?? new Set() }
+}
+
+export default function PedirDias({ comercio, solicitud, rol = 'cliente', descripcion = '', inicial = [], onCerrar, onListo }) {
+  const { avisar, perfil, ubicacion, setUbicacion, zona } = useApp()
+  const [marcados, setMarcados] = useState(() => new Set(solicitud?.prop_dias ?? solicitud?.dias ?? inicial))
+  const [texto, setTexto] = useState(descripcion)
+  const [tel, setTel] = useState(perfil?.telefono ?? '')
+  const [paso, setPaso] = useState(inicial.length ? 'datos' : 'dias') // dias → datos → direccion (solo al pedir por primera vez)
+  const [enviando, setEnviando] = useState(false)
   const s = solicitud
-  const suyo = (f) => s && (s.prop_dias?.includes(f) || (s.aprobada_at && s.dias.includes(f)))
-  const dias = diasDeAgenda(comercio, (d.data?.marcas ?? []).filter((m) => !(m.estado === 'ocupado' && suyo(m.fecha))), DIAS)
+  const d = useAgenda(comercio, (f) => s && (s.prop_dias?.includes(f) || (s.aprobada_at && s.dias.includes(f))))
+  const dias = d.dias
   const nuevo = !s
+  const quien = comercio.nombre.split(' —')[0]
   const elegidos = dias.filter((x) => x.estado === 'libre' && marcados.has(x.fecha)).map((x) => x.fecha)
   const falta = texto.trim().length < 5 ? 'Escribí qué necesitás' : soloTel(tel).length < 8 ? 'Escribí tu teléfono' : null
   const seguir = () => {
@@ -131,7 +138,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
           <button type="button" onClick={() => setPaso('dias')} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Cambiar</button></div>
         <Campo etiqueta="¿Qué necesitás?"><textarea rows={3} maxLength={500} className={inputClase} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej. repellar una pared" /></Campo>
         <Campo etiqueta="Tu teléfono"><input className={inputClase} inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="7000-0000" /></Campo>
-        <p className="text-sm text-stone-600">Todavía no es seguro: {comercio.nombre.split(' —')[0]} tiene que aprobarlo. Tu teléfono y tu dirección los ve cuando te aprueba.</p>
+        <p className="text-sm text-stone-600">Todavía no es seguro: {quien} tiene que aprobarlo. Tu teléfono y tu dirección los ve cuando te aprueba.</p>
       </div>
     </Hoja>
   )
@@ -143,7 +150,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
         <div className="flex min-h-[44px] items-center justify-between gap-3"><p className="text-[15px] text-stone-600">Tocá cada día, o deslizá el dedo de lado para marcar varios de una semana.</p>
           {elegidos.length > 1 && <button type="button" onClick={() => setMarcados(new Set())} className="min-h-[44px] shrink-0 text-sm font-bold text-stone-700 underline">Quitar todos</button>}</div>
         <ErrorCaja error={d.error} onReintentar={d.recargar} />
-        {d.cargando && !d.data ? <Cargando /> : <CalendarioDias dias={dias} pedidos={d.data?.pedidos ?? new Set()} valor={marcados} onChange={setMarcados} />}
+        {d.cargando && !d.data ? <Cargando /> : <CalendarioDias dias={dias} pedidos={d.pedidos} valor={marcados} onChange={setMarcados} />}
       </div>
     </Hoja>
   )

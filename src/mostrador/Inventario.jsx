@@ -16,6 +16,7 @@ import { Boton, Hoja, Campo, inputClase, SubirFoto, ErrorCaja, Cargando, Vacio, 
 function FormProducto({ comercio, producto, onCerrar }) {
   const { avisar, taxonomia } = useApp()
   const nuevo = !producto
+  const oficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio' && producto?.tipo !== 'producto'
   const [f, setF] = useState({
     nombre: producto?.nombre ?? '', descripcion: producto?.descripcion ?? '', precio: producto?.precio ?? '',
     tipo: producto?.tipo ?? (['agenda_citas', 'cotizacion_servicio'].includes(flujoDe(taxonomia, comercio)) ? 'servicio' : 'producto'),
@@ -61,16 +62,17 @@ function FormProducto({ comercio, producto, onCerrar }) {
         <Boton className="flex-1" tamano="lg" disabled={!valido} cargando={guardando} onClick={guardar}>Guardar</Boton>
       </div>}>
       <div className="space-y-4">
-        <Segmentado valor={f.tipo} onChange={set('tipo')} opciones={[{ id: 'producto', nombre: 'Producto (se pide)' }, { id: 'servicio', nombre: 'Servicio (se agenda)' }]} />
+        {!oficio && <Segmentado valor={f.tipo} onChange={set('tipo')} opciones={[{ id: 'producto', nombre: 'Producto (se pide)' }, { id: 'servicio', nombre: 'Servicio (se agenda)' }]} />}
         <div className="flex gap-3">
           <SubirFoto compacto valor={imagen} onChange={setImagen} carpeta="productos" />
           <div className="flex-1 space-y-2">
             <input className={inputClase} placeholder="Nombre" value={f.nombre} onChange={set('nombre')} maxLength={100} />
-            <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-stone-500">$</span><input className={cx(inputClase, 'pl-7')} inputMode="decimal" placeholder="Precio" value={f.precio} onChange={set('precio')} /></div>
+            <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-stone-500">$</span><input className={cx(inputClase, 'pl-7')} inputMode="decimal" placeholder={oficio ? 'Desde' : 'Precio'} value={f.precio} onChange={set('precio')} /></div>
           </div>
         </div>
         <Campo etiqueta="Descripción (opcional)"><input className={inputClase} value={f.descripcion} onChange={set('descripcion')} maxLength={200} /></Campo>
-        {f.tipo === 'servicio' ? (
+        {oficio && <p className="text-sm text-stone-600">Los vecinos ven “Desde” y tu precio. Si depende del trabajo, poné 0 y sale “A convenir”.</p>}
+        {oficio ? null : f.tipo === 'servicio' ? (
           <Campo etiqueta="Duración">
             <select className={inputClase} value={f.duracion_min} onChange={set('duracion_min')}>{[15, 20, 30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{m} minutos</option>)}</select>
           </Campo>
@@ -95,7 +97,7 @@ function FormProducto({ comercio, producto, onCerrar }) {
 }
 
 export default function Inventario({ comercio }) {
-  const { avisar } = useApp()
+  const { avisar, taxonomia } = useApp()
   const [editar, setEditar] = useState(null)
   const [lista, setLista] = useState(false)
   const prods = useConsulta(() => q(supabase.from('productos_servicios').select('*').eq('comercio_id', comercio.id).order('orden').order('nombre')), [comercio.id],
@@ -123,7 +125,7 @@ export default function Inventario({ comercio }) {
                   <p className="truncate font-semibold text-stone-900">{p.nombre}</p>
                   <p className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
                     {usd(p.precio)}
-                    {p.tipo === 'servicio' && <span>· {p.duracion_min} min</span>}
+                    {p.tipo === 'servicio' && flujoDe(taxonomia, comercio) !== 'cotizacion_servicio' && <span>· {p.duracion_min} min</span>}
                     {p.es_combo && <span className="rounded bg-maiz-100 px-1 font-bold text-maiz-700">COMBO</span>}
                     {p.incluye_envio_gratis && <Gift className="h-3.5 w-3.5 text-fuchsia-600" />}
                     {!p.activo && <span>· oculto</span>}

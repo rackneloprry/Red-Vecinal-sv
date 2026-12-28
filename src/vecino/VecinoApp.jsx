@@ -118,7 +118,7 @@ export default function VecinoApp() {
   const pedirDesdePerfil = (c) => {
     abrirPerfil(null)
     if (c.categoria === 'comida') setTiendaId(c.id)
-    else { setVista('servicios'); setSubInicial(c.subcategoria); setBusqueda(''); window.scrollTo({ top: 0 }) }
+    else { setVista('servicios'); setSubInicial(c.subcategoria); setBusqueda(c.nombre); window.scrollTo({ top: 0 }) }
   }
   const perfil = perfilC && (
     <PerfilNegocio comercio={perfilC} productos={catalogo.data?.porComercio[perfilC.id] ?? []} onPedir={() => pedirDesdePerfil(perfilC)} onCerrar={() => abrirPerfil(null)} />
