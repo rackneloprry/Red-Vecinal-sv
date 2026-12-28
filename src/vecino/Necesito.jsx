@@ -8,7 +8,7 @@ import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { PARA_CUANDO, cuandoVisita, nombreOficio, oficiosDe, soloTel, useAbrirChat } from '../lib/trabajos.js'
 import { direccionCompleta, haceCuanto, usd } from '../lib/formato.js'
 import { Boton, Campo, Confirmar, Hoja, InsigniaDemo, SubirFoto, inputClase, cx } from '../components/ui.jsx'
-import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
+import ChatTrabajo, { BotonEscribir, textoContactar } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 import { Preguntas, usePreguntas } from '../components/Preguntas.jsx'
 import MisDias from './MisDias.jsx'
@@ -18,7 +18,7 @@ export default function Necesito() {
   const { sesion } = useApp()
   const uid = sesion?.user?.id
   const [nuevo, setNuevo] = useState(false)
-  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
+  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, created_at, comercios(nombre, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
   const preguntas = usePreguntas('cliente', uid)
   const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
@@ -122,7 +122,7 @@ function MiTrabajo({ t, onCambio, onChat }) {
                 {t.estado === 'abierto' && p.tipo === 'precio' && <Boton onClick={() => setAceptar(p)}>Acepto</Boton>}
                 {t.estado === 'pactado' && <Boton onClick={() => setDias(p.comercios)}>Elegir los días</Boton>}
                 {t.estado === 'abierto' && p.tipo === 'visita' && !p.visita_ok && <Boton onClick={() => responder(p, 'visita', 'Listo: ya puede ver tu dirección')}>Que venga</Boton>}
-                <BotonEscribir sinLeer={nuevos(p.comercio_id)} onClick={() => onChat(p.comercio_id, p.comercios?.nombre)} />
+                <BotonEscribir texto={textoContactar(t.mensajes_trabajo.filter((m) => m.comercio_id === p.comercio_id), 'cliente')} sinLeer={nuevos(p.comercio_id)} onClick={() => onChat(p.comercio_id, p.comercios?.nombre)} />
                 {t.estado === 'abierto' && <button type="button" onClick={() => responder(p, 'rechazar', 'Listo, ya no te aparece')} className="min-h-[44px] px-2 text-sm font-bold text-stone-600 underline">No, gracias</button>}
               </div>
             </li>

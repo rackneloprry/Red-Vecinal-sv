@@ -15,6 +15,12 @@ const RAPIDAS = {
   cliente: ['¿Cuánto me cobra?', '¿Cuándo puede venir?', '¿Incluye los materiales?', 'Gracias 🙏'],
 }
 
+/** "Responder" si lo último lo dijo el otro, o si todavía no hay mensajes y su solicitud trae una pregunta. */
+export function textoContactar(mensajes, rol, descripcion = '') {
+  const ultimo = [...mensajes].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]
+  return (ultimo ? ultimo.rol !== rol : rol === 'comercio' && /[¿?]/.test(descripcion)) ? 'Responder' : 'Contactar'
+}
+
 export function BotonEscribir({ sinLeer = 0, onClick, texto = 'Contactar', className }) {
   return (
     <button type="button" onClick={onClick} aria-label={sinLeer ? `${texto}, ${sinLeer} mensajes nuevos` : texto}

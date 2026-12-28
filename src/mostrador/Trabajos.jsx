@@ -11,7 +11,7 @@ import MePiden, { sinLeer } from './MePiden.jsx'
 import { esAlquiler } from '../lib/negocio.js'
 import { hoySV } from '../lib/agendaDias.js'
 import { Preguntas, sinLeerDe, usePreguntas } from '../components/Preguntas.jsx'
-import ChatTrabajo, { BotonEscribir } from '../components/ChatTrabajo.jsx'
+import ChatTrabajo, { BotonEscribir, textoContactar } from '../components/ChatTrabajo.jsx'
 import { Boton, Campo, Cargando, ErrorCaja, Hoja, Segmentado, Vacio, inputClase, cx } from '../components/ui.jsx'
 
 const num = (t) => Number(String(t ?? '').replace(',', '.')) || 0
@@ -24,12 +24,12 @@ export default function Trabajos({ comercio }) {
   const d = useConsulta(async () => {
     const [subs, trabajos] = await Promise.all([
       q(supabase.from('comercio_subcategorias').select('subcategorias(slug)').eq('comercio_id', comercio.id)),
-      q(supabase.from('trabajos').select('*, colonias(corto), trabajos_contacto(nombre, pasaje, casa, referencia), propuestas(*), mensajes_trabajo(id, comercio_id, rol, leido_at)').neq('cliente_id', uid).order('created_at', { ascending: false }).limit(100)),
+      q(supabase.from('trabajos').select('*, colonias(corto), trabajos_contacto(nombre, pasaje, casa, referencia), propuestas(*), mensajes_trabajo(id, comercio_id, rol, leido_at, created_at)').neq('cliente_id', uid).order('created_at', { ascending: false }).limit(100)),
     ])
     const hago = subs.map((s) => s.subcategorias?.slug)
-    return trabajos.map((t) => ({ ...t, mia: t.propuestas.find((p) => p.comercio_id === comercio.id) ?? null, nuevos: t.mensajes_trabajo.filter((m) => m.comercio_id === comercio.id && m.rol === 'cliente' && !m.leido_at).length, contacto: [t.trabajos_contacto].flat()[0] ?? null, hago: t.oficio === 'otro' || hago.includes(t.oficio) || hago.includes('manitas') }))
+    return trabajos.map((t) => ({ ...t, mia: t.propuestas.find((p) => p.comercio_id === comercio.id) ?? null, contactar: textoContactar(t.mensajes_trabajo.filter((m) => m.comercio_id === comercio.id), 'comercio', t.descripcion), nuevos: t.mensajes_trabajo.filter((m) => m.comercio_id === comercio.id && m.rol === 'cliente' && !m.leido_at).length, contacto: [t.trabajos_contacto].flat()[0] ?? null, hago: t.oficio === 'otro' || hago.includes(t.oficio) || hago.includes('manitas') }))
   }, [comercio.id, uid], { tablas: [{ tabla: 'trabajos' }, { tabla: 'propuestas', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_trabajo', filtro: `comercio_id=eq.${comercio.id}` }] })
-  const dias = useConsulta(async () => (await q(supabase.from('solicitudes_dias').select('*, colonias(corto), solicitudes_dias_contacto(nombre, pasaje, casa, referencia), mensajes_dias(id, rol, leido_at)').eq('comercio_id', comercio.id).neq('estado', 'cancelada').order('desde').limit(200)))
+  const dias = useConsulta(async () => (await q(supabase.from('solicitudes_dias').select('*, colonias(corto), solicitudes_dias_contacto(nombre, pasaje, casa, referencia), mensajes_dias(id, rol, leido_at, created_at)').eq('comercio_id', comercio.id).neq('estado', 'cancelada').order('desde').limit(200)))
     .filter((s) => s.estado !== 'aprobada' || s.hasta >= hoySV()), [comercio.id], { tablas: [{ tabla: 'solicitudes_dias', filtro: `comercio_id=eq.${comercio.id}` }, { tabla: 'mensajes_dias' }] })
   const preguntas = usePreguntas('comercio', comercio.id)
   const pregunta = useSearchParams()[0].get('hablarpregunta') // viene de un aviso
@@ -79,7 +79,7 @@ function Tarjeta({ t, onProponer, onRetirar, onChat }) {
           {c && <><p className="mt-2 text-stone-800"><b>{c.nombre}</b> · {direccionTexto(c)}{c.referencia ? ` · ${c.referencia}` : ''}</p></>}
         </div>
       )}
-      {(t.estado === 'abierto' || p?.estado === 'aceptada') && <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" sinLeer={t.nuevos} onClick={onChat} />}
+      {(t.estado === 'abierto' || p?.estado === 'aceptada') && <BotonEscribir className="mt-3 min-h-[48px] w-full text-base" texto={t.contactar} sinLeer={t.nuevos} onClick={onChat} />}
       {t.estado === 'abierto' && (
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Boton onClick={() => onProponer('precio')}>{mandada && p.tipo === 'precio' ? 'Cambiar precio' : 'Dar precio'}</Boton>
