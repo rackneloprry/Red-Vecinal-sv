@@ -237,7 +237,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
                 {resenasActivas && comercio.num_resenas > 0 && <Valoracion comercio={comercio} />}
                 <Horario comercio={comercio} oficio />
               </div>
-              {!esMio && <button type="button" onClick={() => setContactar(true)} className="mt-0.5 inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-[15px] font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>}
+              <button type="button" onClick={() => (esMio ? avisar('Este negocio es tuyo. Así lo ven los vecinos') : setContactar(true))} className="mt-0.5 inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-[15px] font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>
             </div>
           </div>
         ) : <>
