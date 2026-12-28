@@ -17,7 +17,7 @@ export default function Necesito() {
   const { sesion } = useApp()
   const uid = sesion?.user?.id
   const [nuevo, setNuevo] = useState(false)
-  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre, telefono, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
+  const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, comercios(nombre, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
   const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
   useAbrirChat(Boolean(mios.data), (tid, cid) => {
@@ -41,7 +41,7 @@ export default function Necesito() {
 // Teléfono del oficio con el que se está hablando
 function telDe({ trabajo: t, comercioId }) {
   const c = (t.propuestas.find((p) => p.comercio_id === comercioId) ?? t.mensajes_trabajo.find((m) => m.comercio_id === comercioId))?.comercios
-  return c?.telefono_contacto || c?.telefono
+  return c?.telefono_contacto
 }
 
 function Publicar({ onCerrar, onListo }) {

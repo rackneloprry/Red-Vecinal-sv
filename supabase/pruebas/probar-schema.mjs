@@ -1438,3 +1438,25 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await como(U.dueno, `select aprobar_dias($1)`, [await pedir(U.cli, 30, 31)])
   ok((await db.query(`select count(*)::int n from agenda_oficios where solicitud_id is not null`)).rows[0].n >= 1, 'días: se puede volver a poner')
 }
+
+// 046: el teléfono de registro del negocio es privado
+{
+  const id = (await como(U.dueno, `insert into comercios(owner_id,nombre,telefono,colonia_id,pasaje,subcategoria,categoria,estado_tienda) values ($1,'Tel Privado','7555-1234','c10-1','P','albanileria','servicios','cerrado') returning id, telefono`, [U.dueno])).rows[0]
+  await db.query(`select set_config('red.rpc','1',false)`); await db.query(`update comercios set estado_aprobacion='activo' where id=$1`, [id.id]); await db.query(`select set_config('red.rpc','',false)`)
+  const pub = async (u) => (await como(u, `select telefono, telefono_contacto from comercios where id=$1`, [id.id])).rows[0]
+  const priv = async (u) => (await como(u, `select telefono from comercios_privado where comercio_id=$1`, [id.id])).rows[0]?.telefono ?? null
+  ok(id.telefono === null && (await pub(U.cli)).telefono === null && await priv(U.cli) === null && await priv(U.dueno) === '7555-1234' && await priv(U.admin) === '7555-1234', 'negocio: el teléfono de registro lo ven solo el dueño y el coordinador')
+  await como(U.dueno, `update comercios set telefono_contacto='7555-1234' where id=$1`, [id.id])
+  ok((await pub(U.cli)).telefono_contacto === '7555-1234', 'negocio: si el dueño quiere, su teléfono es público')
+  await como(U.dueno, `update comercios set telefono_contacto=null where id=$1`, [id.id])
+  ok((await pub(U.cli)).telefono_contacto === null && await priv(U.dueno) === '7555-1234', 'negocio: lo puede ocultar sin perder el de registro')
+  await como(U.dueno, `update comercios set telefono='7555-9999' where id=$1`, [id.id])
+  ok((await pub(U.cli)).telefono === null && await priv(U.dueno) === '7555-9999', 'negocio: cambiarlo tampoco lo publica')
+  await falla('escribir directo el privado', U.dueno, `update comercios_privado set telefono='1' where comercio_id=$1`, [id.id])
+  ok((await db.query(`select count(*)::int n from comercios where telefono is not null`)).rows[0].n === 0, 'negocio: ningún teléfono de registro queda en la tabla pública')
+  const leer = (r) => readFileSync(new URL(r, import.meta.url), 'utf8')
+  await db.exec(leer('../revertir/046_revertir.sql'))
+  ok((await db.query(`select telefono t from comercios where id=$1`, [id.id])).rows[0].t === '7555-9999', 'negocio: se puede deshacer sin perder números')
+  await db.exec(leer('../migraciones/046_telefono_negocio.sql')); await db.exec(leer('../migraciones/046_telefono_negocio.sql'))
+  ok(await priv(U.dueno) === '7555-9999' && (await pub(U.cli)).telefono === null, 'negocio: se puede volver a poner')
+}

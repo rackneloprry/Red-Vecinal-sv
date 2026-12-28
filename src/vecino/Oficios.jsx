@@ -19,7 +19,7 @@ const mensajeOficio = (taxonomia, c) => (esAlquiler(taxonomia, c)
   : 'Hola, lo vi en Red Vecinal. ¿Tiene disponibilidad para un trabajo?')
 
 export function telefonoDe(c) {
-  return c.telefono_contacto || c.telefono || ''
+  return c.telefono_contacto || ''
 }
 
 export function TarjetaOficio({ comercio, marcas }) {

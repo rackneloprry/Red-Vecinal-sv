@@ -12,7 +12,7 @@ import { Store, ArrowLeft, ArrowRight, IdCard, Clock, Pencil, ShieldCheck } from
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import SelectorRubro, { guardarExtras } from '../components/SelectorRubro.jsx'
-import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx } from '../components/ui.jsx'
+import { Hoja, Boton, Campo, inputClase, SubirFoto, ErrorCaja, cx, Interruptor } from '../components/ui.jsx'
 import DireccionConMapa from '../components/DireccionConMapa.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import VerificarIdentidad, { useMiVerificacion } from '../components/VerificarIdentidad.jsx'
@@ -31,7 +31,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
   const borrador = useEstadoBorrador('comercio')
   const [paso, setPaso] = useBorrador('comercio', 'paso', 0)
   const [rubro, setRubro] = useBorrador('comercio', 'rubro', { principal: null, extras: [], texto: '' })
-  const [f, setF] = useBorrador('comercio', 'f', { nombre: '', colonia_id: ubicacion?.colonia_id ?? '', pasaje: '', telefono: '', descripcion: '', horario: '' })
+  const [f, setF] = useBorrador('comercio', 'f', { nombre: '', colonia_id: ubicacion?.colonia_id ?? '', pasaje: '', telefono: '', mostrar_tel: false, descripcion: '', horario: '' })
   const [punto, setPunto] = useBorrador('comercio', 'punto', null)
   const [logo, setLogo] = useBorrador('comercio', 'logo', null)
   const [verificar, setVerificar] = useState(null)
@@ -61,7 +61,7 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
     try {
       const nuevo = await q(supabase.from('comercios').insert({
         owner_id: sesion.user.id, nombre: f.nombre.trim(), categoria: 'comida', subcategoria: rubro.principal, rubro_texto: rubro.principal?.startsWith('otros-') ? (rubro.texto || null) : null,
-        colonia_id: f.colonia_id, pasaje: f.pasaje.trim(), telefono: f.telefono.trim(),
+        colonia_id: f.colonia_id, pasaje: f.pasaje.trim(), telefono: f.telefono.trim(), telefono_contacto: f.mostrar_tel ? f.telefono.trim() : null,
         lat: punto ? Math.round(punto.lat * 1e6) / 1e6 : null, lng: punto ? Math.round(punto.lng * 1e6) / 1e6 : null,
         descripcion: f.descripcion.trim() || null, horario: f.horario.trim() || null, logo_url: logo,
         agenda_activa: false, estado_tienda: 'cerrado',
@@ -140,7 +140,8 @@ export default function RegistrarComercio({ onCerrar, onListo }) {
 
         {paso === 2 && (
           <>
-            <Campo etiqueta="Teléfono del negocio" ayuda="Solo lo ve el equipo de Red Vecinal, para confirmar el negocio."><input className={cx(inputClase, 'text-lg')} inputMode="tel" value={f.telefono} onChange={set('telefono')} maxLength={15} /></Campo>
+            <Campo etiqueta="Teléfono del negocio" ayuda="Es para confirmar tu negocio. Vos decidís si también lo ven los vecinos."><input className={cx(inputClase, 'text-lg')} inputMode="tel" value={f.telefono} onChange={set('telefono')} maxLength={15} /></Campo>
+            <Interruptor id="tel-publico" activo={f.mostrar_tel} onChange={(v) => setF((x) => ({ ...x, mostrar_tel: v }))} etiqueta="Mostrar mi teléfono a los vecinos" />
             <p className="text-sm font-bold text-stone-500">Lo que sigue es opcional</p>
             <Campo etiqueta="Horario"><input className={inputClase} value={f.horario} onChange={set('horario')} maxLength={80} placeholder="Ej. 8:00 AM a 6:00 PM" /></Campo>
             <Campo etiqueta="Algo más que quieras contar"><textarea className={cx(inputClase, 'min-h-[70px]')} value={f.descripcion} onChange={set('descripcion')} maxLength={300} /></Campo>

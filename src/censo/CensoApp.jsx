@@ -187,7 +187,7 @@ function FormCenso({ coloniasPermitidas, inicial, onRegistrado, onGuardadoSinSen
 function Corregir({ reg, onCerrar, onListo }) {
   const { avisar } = useApp()
   const c = reg.comercios
-  const [f, setF] = useState({ nombre: c.nombre, telefono: c.telefono ?? '', direccion: c.pasaje ?? '', horario: c.horario ?? '' })
+  const [f, setF] = useState({ nombre: c.nombre, telefono: [c.comercios_privado].flat()[0]?.telefono ?? '', direccion: c.pasaje ?? '', horario: c.horario ?? '' })
   const [enviando, setEnviando] = useState(false)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   return (
@@ -207,7 +207,7 @@ function Corregir({ reg, onCerrar, onListo }) {
 function MisRegistros({ uid, esAdmin }) {
   const { coloniaPorId, avisar } = useApp()
   const [corregir, setCorregir] = useState(null)
-  let consulta = supabase.from('censo_registros').select('*, comercios(id, nombre, estado_aprobacion, colonia_id, pasaje, telefono, horario)').order('created_at', { ascending: false }).limit(100)
+  let consulta = supabase.from('censo_registros').select('*, comercios(id, nombre, estado_aprobacion, colonia_id, pasaje, horario, comercios_privado(telefono))').order('created_at', { ascending: false }).limit(100)
   if (!esAdmin) consulta = consulta.eq('censado_por', uid)
   const lista = useConsulta(() => q(consulta), [uid, esAdmin], { tablas: [{ tabla: 'censo_registros' }, { tabla: 'comercios' }] })
   if (lista.cargando && !lista.data) return <Cargando />

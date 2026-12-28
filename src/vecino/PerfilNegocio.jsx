@@ -170,7 +170,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
   const [marcados, setMarcados] = useState(() => new Set())
   const [pedir, setPedir] = useState(false)
   const col = coloniaPorId[comercio.colonia_id]
-  const tel = comercio.telefono_contacto || comercio.telefono || ''
+  const tel = comercio.telefono_contacto || ''
   const mapa = enlaceMapa(comercio)
   const enlace = `${window.location.origin}/negocio/${comercio.id}`
   const compartir = async () => {

@@ -141,7 +141,7 @@ function IdentidadPorRevisar() {
   )
 }
 
-const SELECT_CENSO = '*, censista:perfiles!censo_registros_censado_por_fkey(nombre), comercios!inner(*, productos_servicios(nombre, precio))'
+const SELECT_CENSO = '*, censista:perfiles!censo_registros_censado_por_fkey(nombre), comercios!inner(*, comercios_privado(telefono), productos_servicios(nombre, precio))'
 
 function PorRevisar() {
   const { coloniaPorId, avisar } = useApp()
@@ -171,7 +171,7 @@ function PorRevisar() {
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{c.nombre}</p>
                 <p className="text-xs text-stone-500"><NombreRubro comercio={c} /> · {coloniaPorId[c.colonia_id]?.corto} · {direccionTexto(c)}</p>
-                <p className="text-xs text-stone-500">Tel. {c.telefono} · {c.horario || 'sin horario'}{enlaceMapa(c) && <> · <a href={enlaceMapa(c)} target="_blank" rel="noreferrer" className="font-semibold text-sky-700 underline">ver en mapa</a></>}</p>
+                <p className="text-xs text-stone-500">Tel. {[c.comercios_privado].flat()[0]?.telefono || '—'} · {c.horario || 'sin horario'}{enlaceMapa(c) && <> · <a href={enlaceMapa(c)} target="_blank" rel="noreferrer" className="font-semibold text-sky-700 underline">ver en mapa</a></>}</p>
               </div>
             </div>
             {c.productos_servicios?.length > 0 && <p className="mt-2 text-sm text-stone-700">{c.productos_servicios.map((p) => `${p.nombre} ${usd(p.precio)}`).join(' · ')}</p>}

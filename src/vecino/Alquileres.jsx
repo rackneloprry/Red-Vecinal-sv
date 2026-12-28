@@ -12,7 +12,7 @@ import { EtiquetaProximidad } from '../components/ui.jsx'
 import { LogoNegocio, NombreRubro, BotonFavorito, NombreNegocio } from '../components/Negocio.jsx'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
 
-export const telefonoAlquiler = (c) => c.telefono_contacto || c.telefono || ''
+export const telefonoAlquiler = (c) => c.telefono_contacto || ''
 export const disponibles = (productos) => (productos ?? []).filter((p) => p.activo !== false && p.stock !== 0)
 export const precioAlquiler = (p) => `${usd(p.precio)} ${PERIODOS[p.periodo] ?? 'al mes'}`
 

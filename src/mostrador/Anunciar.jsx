@@ -31,7 +31,7 @@ export default function Anunciar({ comercio }) {
   }
   const quitar = async (id) => { try { await rpc('terminar_anuncio', { p_id: id }); mios.recargar() } catch (e) { avisar(e.message, 'error') } }
   return (
-    <div className="space-y-2">
+    <div className="mt-3 space-y-2">
       <button type="button" onClick={() => setAbierta(true)} className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-comal-500 text-base font-black text-white active:scale-[.99]"><Megaphone className="h-5 w-5" /> {opciones[0] === 'espacio_libre' ? (flujoDe(taxonomia, comercio) === 'cotizacion_servicio' ? 'Anunciar que tengo días libres' : 'Anunciar que tengo espacio') : 'Anunciar que ya hay'}</button>
       {vigentes.map((a) => (
         <div key={a.id} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-stone-200">

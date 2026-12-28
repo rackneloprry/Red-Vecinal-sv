@@ -67,7 +67,7 @@ export function EtiquetaMio({ comercio }) {
 
 /** El negocio todavía no publicó productos ni servicios: se dice claro y se puede preguntar directo. */
 export function SinPublicar({ comercio }) {
-  const tel = comercio?.telefono_contacto || comercio?.telefono || ''
+  const tel = comercio?.telefono_contacto || ''
   const digitos = String(tel).replace(/\D/g, '')
   const wa = digitos ? `https://wa.me/${digitos.length === 8 ? `503${digitos}` : digitos}?text=${encodeURIComponent(`Hola, lo vi en Red Vecinal. ¿Qué tiene disponible y a qué precio?`)}` : null
   return (

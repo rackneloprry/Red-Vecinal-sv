@@ -5,11 +5,12 @@
  * El vecino solo ve "libre / ocupado"; el precio se arregla directo con él.
  */
 import { useState } from 'react'
-import { CalendarDays, Phone, BadgeDollarSign, Save, Lock } from 'lucide-react'
+import { CalendarDays, BadgeDollarSign, Save, Lock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { diasDeAgenda, hoySV, sumarDias, DIAS_CORTOS, DIAS_LARGOS, diaSemana, fechaCorta } from '../lib/agendaDias.js'
+import TelefonoPublico from '../components/TelefonoPublico.jsx'
 import { Boton, Hoja, Campo, Cargando, ErrorCaja, cx, inputClase } from '../components/ui.jsx'
 
 export default function AgendaOficio({ comercio, onActualizar }) {
@@ -19,7 +20,7 @@ export default function AgendaOficio({ comercio, onActualizar }) {
     .gte('fecha', desde).lte('fecha', sumarDias(desde, 60)).order('fecha')), [comercio.id, desde],
   { tablas: [{ tabla: 'agenda_oficios', filtro: `comercio_id=eq.${comercio.id}` }] })
   const [dia, setDia] = useState(null)
-  const [datos, setDatos] = useState({ tarifa: comercio.tarifa_referencia ?? '', tel: comercio.telefono_contacto ?? comercio.telefono ?? '', dias: comercio.dias_laborales ?? [1, 2, 3, 4, 5, 6] })
+  const [datos, setDatos] = useState({ tarifa: comercio.tarifa_referencia ?? '', dias: comercio.dias_laborales ?? [1, 2, 3, 4, 5, 6] })
   const [guardando, setGuardando] = useState(false)
 
   const dias = diasDeAgenda({ ...comercio, dias_laborales: datos.dias }, marcas.data ?? [], 42, desde)
@@ -28,7 +29,7 @@ export default function AgendaOficio({ comercio, onActualizar }) {
 
   const guardarDatos = async () => {
     setGuardando(true)
-    const ok = await onActualizar({ tarifa_referencia: datos.tarifa.trim() || null, telefono_contacto: datos.tel.trim() || null, dias_laborales: [...datos.dias].sort() })
+    const ok = await onActualizar({ tarifa_referencia: datos.tarifa.trim() || null, dias_laborales: [...datos.dias].sort() })
     if (ok) avisar('Datos guardados')
     setGuardando(false)
   }
@@ -73,9 +74,7 @@ export default function AgendaOficio({ comercio, onActualizar }) {
         <Campo etiqueta={<span className="flex items-center gap-1"><BadgeDollarSign className="h-4 w-4" /> Tarifa de referencia (opcional)</span>} ayuda='Si lo dejás vacío dice "A convenir".'>
           <input className={inputClase} maxLength={60} placeholder="Ej. $25 / día · Visita desde $10" value={datos.tarifa} onChange={(e) => setDatos((x) => ({ ...x, tarifa: e.target.value }))} />
         </Campo>
-        <Campo etiqueta={<span className="flex items-center gap-1"><Phone className="h-4 w-4" /> Teléfono para que te llamen</span>}>
-          <input className={inputClase} inputMode="tel" maxLength={20} placeholder="7XXX-XXXX" value={datos.tel} onChange={(e) => setDatos((x) => ({ ...x, tel: e.target.value }))} />
-        </Campo>
+        <TelefonoPublico comercio={comercio} onActualizar={onActualizar} />
         <Boton className="w-full" cargando={guardando} onClick={guardarDatos}><Save className="h-4 w-4" /> Guardar</Boton>
       </div>
 

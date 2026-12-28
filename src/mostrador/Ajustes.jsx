@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Save, Lock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
+import TelefonoPublico from '../components/TelefonoPublico.jsx'
 import { Boton, Campo, inputClase, Interruptor, SubirFoto, cx } from '../components/ui.jsx'
 import { EditorHorario } from './PerfilDueno.jsx'
 
@@ -55,7 +56,8 @@ export default function Ajustes({ comercio, onActualizar }) {
           <p className="mb-2 text-xs text-stone-500">Con esto los vecinos ven “Abierto · cierra a las 7 p. m.”, como en Google.</p>
           <EditorHorario valor={f.horario_semana} onChange={set('horario_semana')} />
         </div>
-        <Campo etiqueta="Teléfono para pedidos grandes (opcional)"><input className={inputClase} inputMode="tel" value={f.telefono_mayoreo ?? ''} onChange={set('telefono_mayoreo')} maxLength={20} placeholder="7XXX-XXXX" /></Campo>
+        <TelefonoPublico comercio={comercio} onActualizar={onActualizar} />
+        <Campo etiqueta="Teléfono para pedidos grandes (opcional)" ayuda="Si lo ponés, lo ven los vecinos."><input className={inputClase} inputMode="tel" value={f.telefono_mayoreo ?? ''} onChange={set('telefono_mayoreo')} maxLength={20} placeholder="7XXX-XXXX" /></Campo>
         <Campo etiqueta="Sobre pedidos grandes y encargos (opcional)"><input className={inputClase} value={f.nota_mayoreo ?? ''} onChange={set('nota_mayoreo')} maxLength={200} placeholder="Ej.: más de 100 tortillas, con un día de anticipación" /></Campo>
       </Seccion>
       <Seccion titulo="Tiempo de espera (ETA honesta)">

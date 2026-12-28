@@ -32,7 +32,7 @@ function Comercios() {
   const [elegido, setFiltro] = useState(null)
   const [buscar, setBuscar] = useState('')
   const [ficha, setFicha] = useState(null)
-  const lista = useConsulta(() => q(supabase.from('comercios').select('*').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'comercios' }] })
+  const lista = useConsulta(() => q(supabase.from('comercios').select('*, comercios_privado(telefono)').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'comercios' }] })
   const cambiar = async (c, estado) => { try { await rpc('admin_estado_comercio', { p_comercio: c.id, p_estado: estado }); avisar(`${c.nombre}: ${estado}`); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
   const cuantos = (e) => (lista.data ?? []).filter((c) => c.estado_aprobacion === e).length
   // Sin nada por aprobar se abre en los activos, no en una lista vacía
@@ -50,7 +50,7 @@ function Comercios() {
             <div className="min-w-0 flex-1">
               <p className="font-bold">{c.nombre} <InsigniaDemo visible={c.es_demo} className="align-middle" /></p>
               <p className="text-xs text-stone-500"><NombreRubro comercio={c} /> · {coloniaPorId[c.colonia_id]?.nombre} · {c.pasaje}{c.casa ? ` #${c.casa}` : ''}</p>
-              <p className="text-xs text-stone-500">Tel. {c.telefono || '—'} · registrado {haceCuanto(c.created_at)}</p>
+              <p className="text-xs text-stone-500">Tel. {[c.comercios_privado].flat()[0]?.telefono || '—'} · registrado {haceCuanto(c.created_at)}</p>
               {c.requiere_verificacion && <div className="mt-1"><ChipDui estado={dui[c.owner_id]} /></div>}
               {c.descripcion && <p className="mt-1 text-sm text-stone-600">{c.descripcion}</p>}
             </div>
