@@ -18,7 +18,7 @@ export default function Necesito() {
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }] : [] })
   return (
     <div className="space-y-3">
-      <button type="button" onClick={() => setNuevo(true)} className="flex w-full items-center gap-3 rounded-2xl bg-comal-500 p-4 text-left text-white active:scale-[.99]">
+      <button type="button" onClick={async () => { if (await pedirAutorizacion()) setNuevo(true) }} className="flex w-full items-center gap-3 rounded-2xl bg-comal-500 p-4 text-left text-white active:scale-[.99]">
         <Hammer className="h-8 w-8 shrink-0" />
         <span><span className="block text-lg font-black leading-tight">¿Qué necesitás que te hagan?</span><span className="text-[15px]">Publicalo y te mandan precio o vienen a ver</span></span>
       </button>
