@@ -38,7 +38,7 @@ export function PedirAutorizacion() {
         <Boton disabled={!marcada} cargando={guardando} onClick={aceptar}>Aceptar y continuar</Boton>
       </div>}>
       <p className="mb-4 text-base leading-snug text-stone-700">Red Vecinal necesita algunos datos, como tu nombre, teléfono y dirección, para que funcionen tus pedidos, citas y mensajes.</p>
-      <Casilla marcada={marcada} onChange={setMarcada}>Acepto que Red Vecinal use mis datos y los guarde con proveedores fuera del país, como explica la <Politica />.</Casilla>
+      <Casilla marcada={marcada} onChange={setMarcada}>Acepto que Red Vecinal use mis datos y los guarde en servidores en Estados Unidos, como explica la <Politica />.</Casilla>
       <p className="mt-3 text-sm text-stone-600">Este permiso se puede retirar cuando quieras desde Mi cuenta. Al continuar, también aceptas las <a href="/terminos" target="_blank" rel="noreferrer" className="font-semibold text-vecinal-700 underline">Condiciones del Servicio</a>.</p>
     </Hoja>
   )
