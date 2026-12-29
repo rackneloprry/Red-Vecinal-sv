@@ -59,7 +59,7 @@ export default function Ajustes({ comercio, onActualizar }) {
           <EditorHorario valor={f.horario_semana} onChange={set('horario_semana')} />
         </div>
         <TelefonoPublico comercio={comercio} onActualizar={onActualizar} />
-        {comercio.categoria === 'comida' && (
+        {comercio.categoria === 'comida' && comercio.recibe_preguntas != null && (
           <div className="rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
             <Interruptor id="recibe-preguntas" activo={comercio.recibe_preguntas !== false} onChange={(v) => onActualizar({ recibe_preguntas: v })} etiqueta="Recibir preguntas de los vecinos" />
             <p className="mt-2 text-sm text-stone-600">{comercio.recibe_preguntas !== false ? 'Te pueden preguntar si tenés un producto.' : 'No te llegan preguntas nuevas.'}</p>

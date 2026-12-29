@@ -1,4 +1,4 @@
--- Deshace la 049: vuelve el máximo de 15 tiendas y de 15 preguntas por hora, y se quita el interruptor.
+-- Deshace la 049: todas las tiendas vuelven a recibir preguntas y se quita el interruptor.
 create or replace function public.preguntar_tiendas(p_texto text, p_comercios uuid[], p_colonia text, p_nombre text default null)
 returns uuid
 language plpgsql security definer set search_path = public as $$
@@ -24,6 +24,3 @@ begin
   return v_id;
 end $$;
 alter table public.comercios drop column if exists recibe_preguntas;
--- "not valid": las preguntas ya hechas a más de 15 se quedan como están
-alter table public.preguntas_tienda drop constraint if exists preguntas_tienda_comercios_check;
-alter table public.preguntas_tienda add constraint preguntas_tienda_comercios_check check (cardinality(comercios) between 1 and 15) not valid;

@@ -1544,7 +1544,9 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   ok(!(await db.query(`select recibe_preguntas r from comercios where id=$1`, [ts[0]])).rows[0].r, 'preguntas: solo su dueño lo cambia')
   await db.query(`insert into comercios(owner_id,nombre,categoria,subcategoria,colonia_id,pasaje,casa,estado_aprobacion) select owner_id,'Prueba '||g,categoria,subcategoria,colonia_id,coalesce(pasaje,'1'),coalesce(casa,'1'),'activo' from comercios, generate_series(1,20) g where id=$1`, [ts[0]])
   const mas = (await db.query(`select id from comercios where nombre like 'Prueba %'`)).rows.map((x) => x.id)
-  ok((await pide(mas)).length === 20, 'preguntas: sin máximo de tiendas')
+  ok((await pide(mas)).length === 15, 'preguntas: hasta 15 tiendas')
+  await db.query(`insert into preguntas_tienda(cliente_id,colonia_id,texto,comercios) select $1,'c10-1','x?',array[$2::uuid] from generate_series(1,15)`, [U.cli, mas[0]])
+  await falla('más de 15 preguntas en una hora', U.cli, `select preguntar_tiendas('¿Tiene pollo?', $1, 'c10-1')`, [mas])
   await db.query(`delete from comercios where id = any($1)`, [mas])
   await db.exec(leer('../revertir/049_revertir.sql')); await db.exec(leer('../migraciones/049_recibe_preguntas.sql')); await db.exec(leer('../migraciones/049_recibe_preguntas.sql')); ok(true, 'preguntas: se puede deshacer y volver a poner')
 }

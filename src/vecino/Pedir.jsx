@@ -158,6 +158,8 @@ function ResultadoFrase({ comercio, cercanas, resultado, onCerrar, onListo }) {
   )
 }
 
+const MAX_TIENDAS = 15 // por pregunta, igual que en la base
+
 /** Hoja para preguntar: a todas las cercanas de una vez, o a las que el vecino elija (también de más lejos). */
 export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas = [], catalogo = null, onCerrar, onEnviada }) {
   const { zona: ubicacion, avisar, compararNegocios, coloniaPorId } = useApp()
@@ -175,7 +177,8 @@ export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas
     if (soloComercio && !ids.has(soloComercio.id) && !otras.some((c) => c.id === soloComercio.id)) otras.push(soloComercio)
     return { cerca: cercanas.filter(recibe).sort(orden), lejos: otras.filter(recibe).sort(orden) }
   }, [cercanas, catalogo, soloComercio, compararNegocios])
-  const destinos = elegir ? [...cerca, ...lejos].filter((c) => marcadas.has(c.id)) : cerca
+  const destinos = elegir ? [...cerca, ...lejos].filter((c) => marcadas.has(c.id)) : cerca.slice(0, MAX_TIENDAS)
+  const lleno = marcadas.size >= MAX_TIENDAS
   const marcar = (id) => setMarcadas((m) => { const n = new Set(m); if (!n.delete(id)) n.add(id); return n })
   const grupos = [['Cerca de vos', cerca], ['Más lejos', lejos]].map(([t, l]) => [t, l.filter((c) => normalizar(c.nombre).includes(normalizar(filtro.trim())))]).filter(([, l]) => l.length)
   const voz = useVoz({ onTexto: (t) => setTexto(t) })
@@ -207,20 +210,21 @@ export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas
         <EscuchandoVoz voz={voz} ejemplo="Por ejemplo: “¿Tenés Maseca?”" />
         {cerca.length + lejos.length === 0 ? <p className="text-base text-stone-600">Por ahora ninguna tienda recibe preguntas.</p> : (
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="A quién preguntar">
-            {[[false, cerca.length === 1 ? 'A la tienda cercana' : `A las ${cerca.length} cercanas`], [true, 'Elegir tiendas']].map(([v, t]) => (
+            {[[false, cerca.length === 1 ? 'A la tienda cercana' : `A las ${Math.min(cerca.length, MAX_TIENDAS)} cercanas`], [true, 'Elegir tiendas']].map(([v, t]) => (
               <button key={t} type="button" disabled={!v && !cerca.length} aria-pressed={elegir === v} onClick={() => setElegir(v)} className={cx('min-h-[48px] rounded-xl px-3 text-base font-bold ring-1 disabled:opacity-50', elegir === v ? 'bg-vecinal-700 text-white ring-vecinal-700' : 'bg-white text-stone-700 ring-stone-300')}>{t}</button>
             ))}
           </div>
         )}
         {elegir && (
           <div className="space-y-3">
+            {lleno && <p className="text-base font-bold text-stone-700">Podés elegir hasta {MAX_TIENDAS} tiendas.</p>}
             {cerca.length + lejos.length > 8 && <input className={inputClase} value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar tienda" aria-label="Buscar tienda" />}
             {grupos.map(([t, l]) => (
               <div key={t}>
                 <p className="mb-1 text-sm font-bold text-stone-500">{t}</p>
                 <ul className="divide-y divide-stone-100">{l.map((c) => (
                   <li key={c.id}><label className="flex min-h-[52px] cursor-pointer items-center gap-3">
-                    <input type="checkbox" className="h-6 w-6 shrink-0 accent-vecinal-700" checked={marcadas.has(c.id)} onChange={() => marcar(c.id)} />
+                    <input type="checkbox" className="h-6 w-6 shrink-0 accent-vecinal-700" checked={marcadas.has(c.id)} disabled={lleno && !marcadas.has(c.id)} onChange={() => marcar(c.id)} />
                     <span className="min-w-0 flex-1"><span className="block truncate text-base font-bold text-stone-900">{c.nombre}</span>{t === 'Más lejos' && <span className="block truncate text-sm text-stone-500">{coloniaPorId[c.colonia_id]?.corto ?? coloniaPorId[c.colonia_id]?.nombre}</span>}</span>
                     <EstadoTienda comercio={c} />
                   </label></li>
