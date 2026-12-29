@@ -1749,4 +1749,10 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   for (let i = 0; i < 9; i++) await db.query(`insert into reportes_contenido(tabla,ref,reportado_por,motivo,con_cuenta) values ('comercios',$1,$2,'ilegal',true)`, [`00000000-0000-0000-0000-00000000010${i}`, V[3]]); await falla('más de 10 reportes al día', V[3], `select reportar_contenido('comercios',$1,'ilegal')`, [com])
   await db.exec(leer('../revertir/055_revertir.sql')); ok((await cola()).length >= 0, '055: se puede deshacer'); await db.exec(leer('../migraciones/055_reportar_y_fotos.sql')); await db.exec(leer('../migraciones/055_reportar_y_fotos.sql')); ok(true, '055: y volver a poner')
   }
+
+  // 056: borrar notificaciones
+  await db.query(`select guardar_notificacion($1, '{"titulo":"Hola","etiqueta":"x1","url":"/"}')`, [[U.cli, U.dueno]])
+  const cuantas = async (u) => (await db.query(`select count(*)::int n from notificaciones where perfil_id=$1 and etiqueta='x1'`, [u])).rows[0].n
+  await como(U.cli, `delete from notificaciones where etiqueta='x1'`); ok(await cuantas(U.cli) === 0 && await cuantas(U.dueno) === 1, 'notificaciones: cada quien borra solo las suyas')
+  await db.exec(leer('../revertir/056_revertir.sql')); await falla('borrar tras deshacer', U.dueno, `delete from notificaciones`); await db.exec(leer('../migraciones/056_borrar_notificaciones.sql')); await db.exec(leer('../migraciones/056_borrar_notificaciones.sql')); ok(true, '056: se puede deshacer y volver a poner')
 }

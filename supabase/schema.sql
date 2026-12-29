@@ -9257,3 +9257,10 @@ grant execute on function public.reportar_contenido(text, text, text, text, uuid
 do $$ begin if exists (select 1 from pg_roles where rolname = 'service_role') then
   grant execute on function public.fotos_chat_por_borrar(), public.fotos_chat_borradas(text[]) to service_role;
 end if; end $$;
+
+-- =============================================================================
+-- Migración 056 · Cada persona puede borrar sus propias notificaciones. Re-ejecutable.
+-- =============================================================================
+grant delete on public.notificaciones to authenticated;
+drop policy if exists notificaciones_borrar on public.notificaciones;
+create policy notificaciones_borrar on public.notificaciones for delete to authenticated using (perfil_id = (select auth.uid()));
