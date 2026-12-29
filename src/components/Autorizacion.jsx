@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { TEXTO_IDENTIDAD_ANTES, VERSION, alPedir, guardarAutorizacion } from '../lib/autorizacion.js'
+import { TEXTO_IDENTIDAD_ANTES, VERSION, alPedir, comprobarCuenta, guardarAutorizacion } from '../lib/autorizacion.js'
 import { Boton, Hoja } from './ui.jsx'
 
 const Politica = () => <a href="/privacidad" target="_blank" rel="noreferrer" className="font-semibold text-vecinal-700 underline">Política de Privacidad</a>
@@ -20,11 +20,16 @@ export const CasillaIdentidad = (p) => <Casilla {...p}>{TEXTO_IDENTIDAD_ANTES}<P
 
 /** Se monta una vez en App: muestra la casilla cuando pedirAutorizacion() la necesita. */
 export function PedirAutorizacion() {
-  const { avisar } = useApp()
+  const { avisar, cuentaReal, sesion, cerrarSesion } = useApp()
   const [resolver, setResolver] = useState(null)
   const [marcada, setMarcada] = useState(false)
   const [guardando, setGuardando] = useState(false)
   useEffect(() => alPedir((r) => { setMarcada(false); setResolver(() => r) }), [])
+  // Volvió de Google con una cuenta que nunca aceptó: se le pregunta a ella; si no quiere, la sesión se cierra
+  const cuenta = cuentaReal ? sesion.user.id : null
+  useEffect(() => {
+    if (cuenta) comprobarCuenta(cuenta).then((ok) => { if (!ok) cerrarSesion() }).catch(() => { /* sin conexión: se comprueba la próxima vez */ })
+  }, [cuenta]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!resolver) return null
   const cerrar = (v) => { resolver(v); setResolver(null) }
   const aceptar = async () => {

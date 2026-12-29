@@ -39,10 +39,29 @@ export async function completarPendiente(uid) {
   escribir(PENDIENTE, null)
 }
 
+/**
+ * Entrar con Google: si en este teléfono ya se aceptó, no se pregunta antes de saber quién entra.
+ * Al volver de Google, comprobarCuenta() mira si ESA cuenta aceptó; solo se le pregunta si no.
+ */
+const COMPROBAR = 'rv:aut-comprobar'
+const clavesDatos = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith('rv:aut:datos:')) } catch { return [] } }
+export async function autorizarEntrada() {
+  if (clavesDatos().some((k) => leer(k) === VERSION)) { escribir(COMPROBAR, '1'); return true }
+  return pedirAutorizacion()
+}
+/** false = la cuenta que acaba de entrar no quiso aceptar. */
+export async function comprobarCuenta(uid) {
+  if (!leer(COMPROBAR)) return true
+  await completarPendiente(uid)
+  const ok = await estaAutorizado() || await pedirAutorizacion()
+  escribir(COMPROBAR, null)
+  return ok
+}
+
 export async function retirarAutorizacion() {
   const uid = await uidActual()
   await rpc('retirar_autorizacion')
-  for (const t of ['datos', 'identidad']) escribir(clave(uid, t), null)
+  for (const k of [...clavesDatos(), clave(uid, 'identidad')]) escribir(k, null)
   escribir(PENDIENTE, null)
 }
 

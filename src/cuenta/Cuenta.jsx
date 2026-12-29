@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, LogIn, LogOut, Store, Bike, Route, ShieldCheck, Mail, KeyRound, UserRound, Clock, CheckCircle2, Truck, Megaphone, ClipboardList, LifeBuoy } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { estaAutorizado, pedirAutorizacion, retirarAutorizacion } from '../lib/autorizacion.js'
+import { autorizarEntrada, estaAutorizado, pedirAutorizacion, retirarAutorizacion } from '../lib/autorizacion.js'
 import { AutorizarIdentidad } from '../components/Autorizacion.jsx'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -100,7 +100,7 @@ function Acceso() {
   }
 
   const google = async () => {
-    if (!(await pedirAutorizacion())) return
+    if (!(await autorizarEntrada())) return
     setError(null); setEntrando(true)
     const opciones = { provider: 'google', options: { redirectTo: volver } }
     // Un invitado con pedidos, citas o listas se une a su Google (los conserva); si no tiene nada, entra directo
