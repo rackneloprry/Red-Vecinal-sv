@@ -4,16 +4,17 @@
  * taxonomía (para no cargar toda la librería); si alguno falta, se usa Store.
  */
 import {
-  Utensils, Wheat, Flame, ChefHat, Sandwich, Package, Croissant, Cake, CupSoda, Store, ShoppingBasket, Apple, Egg, Droplets,
+  Utensils, Flame, ChefHat, Sandwich, Package, Croissant, Cake, CupSoda, Store, ShoppingBasket, Apple, Egg, Droplets,
   FlameKindling, SprayCan, Smartphone, Printer, BookOpen, FileText, Palette, Shirt, Tags, GraduationCap, Footprints, Gem, Sparkles,
   Hammer, BrickWall, Wrench, PlugZap, PaintRoller, Trees, Tv, Drill, Brush, WashingMachine, Sofa, Baby, HeartHandshake, Scissors,
   Ruler, Stamp, Pencil, BookOpenCheck, Music, WandSparkles, House, Hand, Eye, HandHeart, Car, PawPrint, Dog, Bath, Bone,
   PartyPopper, Armchair, Gift, Speaker, Truck, Bike, Bus, Megaphone, PocketKnife, Sprout, Recycle, Tag, PackageOpen, Repeat,
   KeyRound, BedDouble, Warehouse, CarFront, IceCreamCone,
 } from 'lucide-react'
+import Elote from './Elote.jsx'
 
 const ICONOS = {
-  Utensils, Wheat, Flame, ChefHat, Sandwich, Package, Croissant, Cake, CupSoda, Store, ShoppingBasket, Apple, Egg, Droplets,
+  Utensils, Wheat: Elote, Flame, ChefHat, Sandwich, Package, Croissant, Cake, CupSoda, Store, ShoppingBasket, Apple, Egg, Droplets,
   FlameKindling, SprayCan, Smartphone, Printer, BookOpen, FileText, Palette, Shirt, Tags, GraduationCap, Footprints, Gem, Sparkles,
   Hammer, BrickWall, Wrench, PlugZap, PaintRoller, Trees, Tv, Drill, Brush, WashingMachine, Sofa, Baby, HeartHandshake, Scissors,
   Ruler, Stamp, Pencil, BookOpenCheck, Music, WandSparkles, House, Hand, Eye, HandHeart, Car, PawPrint, Dog, Bath, Bone,

@@ -5,7 +5,8 @@
  * Cada tienda se abre en una hoja con sus productos (la misma tarjeta de siempre).
  */
 import { useMemo, useState } from 'react'
-import { ChevronRight, Footprints, ShoppingBag, Store, Wheat, Croissant, Flame, ChefHat, Scissors, Tag, Truck, Search, UtensilsCrossed, KeyRound, Hammer, Sparkles, Package } from 'lucide-react'
+import { ChevronRight, Footprints, ShoppingBag, Store, Croissant, Flame, ChefHat, Scissors, Tag, Truck, Search, UtensilsCrossed, KeyRound, Hammer, Sparkles, Package } from 'lucide-react'
+import Elote from '../components/Elote.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -34,7 +35,7 @@ import { AvisoInvitacion } from '../components/Invitacion.jsx'
 
 /** Los 8 botones: a qué pantalla llevan y con qué filtro. */
 export const ATAJOS = [
-  { id: 'tortillas', n: 'Tortillas', i: Wheat, cl: 'bg-maiz-100 text-maiz-700', vista: 'comida', sub: 'tortilleria-molino' },
+  { id: 'tortillas', n: 'Tortillas', i: Elote, cl: 'bg-maiz-100 text-maiz-700', vista: 'comida', sub: 'tortilleria-molino' },
   { id: 'pan', n: 'Pan', i: Croissant, cl: 'bg-maiz-100 text-maiz-700', vista: 'comida', sub: 'pan-de-la-tarde' },
   { id: 'pupusas', n: 'Pupusas', i: Flame, cl: 'bg-orange-100 text-comal-600', vista: 'comida', sub: 'pupuseria' },
   { id: 'tienda', n: 'Tienda', i: Store, cl: 'bg-vecinal-100 text-vecinal-700', vista: 'comida', sub: 'tienda' },
