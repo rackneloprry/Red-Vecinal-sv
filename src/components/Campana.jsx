@@ -27,11 +27,13 @@ export function LeerAviso() {
   useEffect(() => {
     const p = new URLSearchParams(search)
     const etiqueta = p.get('aviso')
-    if (!etiqueta) return
-    rpc('leer_notificaciones', { p_etiqueta: etiqueta }).catch(() => {})
+    const deDias = pathname === '/' && (p.has('hablardias') || /^dias-/.test(etiqueta ?? '')) // los días con un oficio están en "Mis citas"
+    if (!etiqueta && !deDias) return
+    if (etiqueta) rpc('leer_notificaciones', { p_etiqueta: etiqueta }).catch(() => {})
     p.delete('aviso')
-    if (pathname === '/' && /^(dias|propuesta)-/.test(etiqueta)) p.set('mias', '1') // abre "Mis publicaciones"
-    navigate({ pathname, search: p.toString() }, { replace: true })
+    if (deDias || (pathname === '/mis-pedidos' && /^turno-/.test(etiqueta ?? ''))) { p.delete('ver'); p.set('vista', 'citas') }
+    if (pathname === '/' && /^propuesta-/.test(etiqueta ?? '')) p.set('mias', '1') // abre "Mis publicaciones"
+    navigate({ pathname: deDias ? '/mis-pedidos' : pathname, search: p.toString() }, { replace: true })
   }, [pathname, search, navigate])
   return null
 }

@@ -32,6 +32,7 @@ import { FiadoProvider } from './Fiado.jsx'
 import { useCatalogo } from '../hooks/useCatalogo.js'
 import { useAvisoRespuestas } from './Pedir.jsx'
 import { horaSV, renglonesDeFrase } from '../lib/entender.js'
+import { hoySV } from '../lib/agendaDias.js'
 import { juntar } from '../lib/compras.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { BarraVarios, ResultadoVarios } from './BuscadorVarios.jsx'
@@ -136,14 +137,15 @@ export default function VecinoApp() {
   const activos = useConsulta(
     async () => {
       if (!uid) return 0
-      const [p, c] = await Promise.all([
+      const [p, c, d] = await Promise.all([
         supabase.from('pedidos').select('id', { count: 'exact', head: true }).eq('cliente_id', uid).not('estado', 'in', '(entregado,cancelado)'),
-        supabase.from('citas').select('id', { count: 'exact', head: true }).eq('cliente_id', uid).in('estado', ['pendiente', 'confirmada', 'en_atencion']),
+        supabase.from('citas').select('id', { count: 'exact', head: true }).eq('cliente_id', uid).in('estado', ['pendiente', 'confirmada', 'en_atencion']).gte('fecha', hoySV()),
+        supabase.from('solicitudes_dias').select('id', { count: 'exact', head: true }).eq('cliente_id', uid).neq('estado', 'cancelada').gte('hasta', hoySV()),
       ])
-      return (p.count ?? 0) + (c.count ?? 0)
+      return (p.count ?? 0) + (c.count ?? 0) + (d.count ?? 0)
     },
     [uid],
-    { tablas: uid ? [{ tabla: 'pedidos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'citas', filtro: `cliente_id=eq.${uid}` }] : [] },
+    { tablas: uid ? [{ tabla: 'pedidos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'citas', filtro: `cliente_id=eq.${uid}` }, { tabla: 'solicitudes_dias', filtro: `cliente_id=eq.${uid}` }] : [] },
   )
 
   const ir = (v, sub = null) => { setVista(v); setSubInicial(sub); setBusqueda(''); window.scrollTo({ top: 0 }) }
@@ -265,7 +267,7 @@ export default function VecinoApp() {
             <Home className="h-6 w-6" /> Inicio
           </button>
           <Link to="/mis-pedidos" className="relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold text-stone-600">
-            <Receipt className="h-6 w-6" /> Mis pedidos
+            <Receipt className="h-6 w-6" /> <span className="whitespace-nowrap text-[12px] tracking-tight">Pedidos y citas</span>
             {activos.data > 0 && <span className="absolute right-[22%] top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-maiz-400 px-1 text-[11px] font-black text-stone-900">{activos.data}</span>}
           </Link>
           <Link to="/listas" className="flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold text-stone-600"><ListChecks className="h-6 w-6" /> Mis listas</Link>

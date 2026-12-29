@@ -5,15 +5,15 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bike, Footprints, CalendarDays, Receipt, Store, Home, XCircle, Clock, PencilLine, MessageSquareWarning, Undo2, Repeat2, Loader2 } from 'lucide-react'
+import { ArrowLeft, Bike, Footprints, Receipt, XCircle, Clock, PencilLine, MessageSquareWarning, Undo2, Repeat2, Loader2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
-import { usd, hora, fechaHora, fechaLarga, horaTexto, minutosHasta } from '../lib/formato.js'
-import { ESTADO_CITA } from '../lib/negocio.js'
+import { usd, hora, fechaHora, minutosHasta } from '../lib/formato.js'
 import { Boton, Cargando, ErrorCaja, Vacio, Segmentado, Confirmar, Hoja, cx } from '../components/ui.jsx'
 import { MiLibreta } from './Fiado.jsx'
+import { MisCitas, useMisCitas } from './MisCitas.jsx'
 import EditarPedido from './EditarPedido.jsx'
 import { HojaMotivo, MOTIVOS_CLIENTE } from '../components/Motivo.jsx'
 import { AvisoActivarAvisos } from '../components/AvisosTelefono.jsx'
@@ -202,31 +202,13 @@ function TarjetaPedido({ p, destacado, onCancelar, onCambiar, onSolicitar, onCha
   )
 }
 
-function TarjetaCita({ c, destacada, onCancelar }) {
-  const pasos = ['pendiente', 'confirmada', 'en_atencion', 'completada']
-  return (
-    <article className={cx('rounded-2xl bg-white p-4 shadow-card ring-1', destacada ? 'ring-2 ring-vecinal-500' : 'ring-stone-200/70')}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-bold text-stone-900">{c.servicio_nombre}</p>
-          <p className="text-xs text-stone-500">{c.comercios?.nombre}</p>
-        </div>
-        <span className="flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-bold text-stone-700">{c.modalidad === 'en_local' ? <><Store className="h-3 w-3" /> En local</> : <><Home className="h-3 w-3" /> A domicilio</>}</span>
-      </div>
-      <p className="mt-2 flex items-center gap-2 text-sm text-stone-800"><CalendarDays className="h-4 w-4 text-vecinal-700" /><span className="capitalize">{fechaLarga(c.fecha)}</span> · <b>{horaTexto(c.hora_inicio)}</b></p>
-      {c.estado === 'cancelada' ? <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Cancelada {c.cancelada_por === 'comercio' ? 'por el negocio' : ''}</p>
-        : <Linea pasos={pasos.map((k) => [k, ESTADO_CITA[k]])} actual={c.estado} />}
-      <p className="mt-2 text-sm font-semibold text-stone-800">{usd(c.precio)} <span className="font-normal text-stone-500">(se paga al atenderte)</span></p>
-      {['pendiente', 'confirmada'].includes(c.estado) && <Boton variante="contorno" tamano="sm" className="mt-3 w-full text-red-600" onClick={() => onCancelar(c)}><XCircle className="h-4 w-4" /> Cancelar cita</Boton>}
-    </article>
-  )
-}
-
 export default function MisPedidos() {
   const { sesion, avisar } = useApp()
   const uid = sesion?.user?.id
   const [params] = useSearchParams()
-  const [vista, setVista] = useState(params.get('cita') ? 'citas' : params.get('vista') === 'libreta' ? 'libreta' : 'pedidos')
+  const [vista, setVista] = useState(params.get('cita') || params.get('vista') === 'citas' || params.has('hablardias') ? 'citas' : params.get('vista') === 'libreta' ? 'libreta' : 'pedidos')
+  // Un aviso puede cambiar la dirección con esta pantalla ya abierta
+  useEffect(() => { if (params.get('vista') === 'citas' || params.has('hablardias')) setVista('citas') }, [params])
   const [cancelar, setCancelar] = useState(null)
   const [cancelando, setCancelando] = useState(false)
   const [editar, setEditar] = useState(null)
@@ -249,10 +231,7 @@ export default function MisPedidos() {
     () => q(supabase.from('pedidos').select('*, comercios(nombre, pasaje), pedido_items(*)').eq('cliente_id', uid).order('created_at', { ascending: false }).limit(40)),
     [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'pedidos', filtro: `cliente_id=eq.${uid}` }] : [] },
   )
-  const citas = useConsulta(
-    () => q(supabase.from('citas').select('*, comercios(nombre, pasaje)').eq('cliente_id', uid).order('fecha', { ascending: false }).order('hora_inicio', { ascending: false }).limit(40)),
-    [uid], { activo: Boolean(uid), tablas: uid ? [{ tabla: 'citas', filtro: `cliente_id=eq.${uid}` }] : [] },
-  )
+  const citas = useMisCitas(uid)
 
   // Aviso cuando un pedido cambia de estado (listo para retirar, en camino…)
   useEffect(() => {
@@ -313,8 +292,9 @@ export default function MisPedidos() {
     setCancelando(true)
     try {
       await rpc('cancelar_cita_cliente', { p_cita: cancelar.item.id, p_monto_visto: Number(costo?.monto ?? 0) })
-      avisar('Cancelado')
+      avisar('Cita cancelada')
       setCancelar(null)
+      citas.recargar()
     } catch (e) { avisar(e.message, 'error') } finally { setCancelando(false) }
   }
 
@@ -322,10 +302,10 @@ export default function MisPedidos() {
     <div className="mx-auto min-h-dvh max-w-md bg-stone-100">
       <header className="sticky top-0 z-30 flex items-center gap-2 bg-vecinal-800 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] text-white">
         <Link to="/" className="rounded-full p-2 hover:bg-white/10" aria-label="Volver"><ArrowLeft className="h-5 w-5" /></Link>
-        <h1 className="flex-1 font-bold">Mis pedidos y citas</h1>
+        <h1 className="flex-1 font-bold">Pedidos y citas</h1>
       </header>
       <main className="space-y-3 px-4 py-4 pb-12">
-        <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Citas', cuenta: (citas.data ?? []).filter((c) => ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)).length }, { id: 'libreta', nombre: '📒 Libreta' }]} />
+        <Segmentado valor={vista} onChange={setVista} opciones={[{ id: 'pedidos', nombre: 'Pedidos', cuenta: activosP.length }, { id: 'citas', nombre: 'Mis citas', cuenta: citas.proximas.filter((e) => e.estado !== 'cancelada').length }, { id: 'libreta', nombre: '📒 Libreta' }]} />
         {(multas.data ?? []).length > 0 && (
           <div className="rounded-2xl bg-red-50 p-3 ring-1 ring-red-200">
             <p className="text-sm font-black text-red-900">Tenés multas por cancelar tarde</p>
@@ -351,13 +331,7 @@ export default function MisPedidos() {
           </>
         )}
         {vista === 'libreta' && <MiLibreta />}
-        {vista === 'citas' && (
-          <>
-            <ErrorCaja error={citas.error} onReintentar={citas.recargar} />
-            {citas.cargando && !citas.data ? <Cargando /> : (citas.data ?? []).length === 0 ? <Vacio icono={CalendarDays} titulo="No tenés citas" />
-              : citas.data.map((c) => <TarjetaCita key={c.id} c={c} destacada={params.get('cita') === c.id} onCancelar={(item) => setCancelar({ tipo: 'cita', item })} />)}
-          </>
-        )}
+        {vista === 'citas' && <MisCitas m={citas} destacada={params.get('cita')} onCancelar={(item) => setCancelar({ tipo: 'cita', item })} />}
       </main>
       {chatId && (pedidos.data ?? []).some((x) => x.id === chatId) && (
         <ChatPedido rol="cliente" pedido={pedidos.data.find((x) => x.id === chatId)} titulo={`Chat con ${pedidos.data.find((x) => x.id === chatId).comercios?.nombre ?? 'el negocio'}`} onCerrar={() => setChatId(null)} />

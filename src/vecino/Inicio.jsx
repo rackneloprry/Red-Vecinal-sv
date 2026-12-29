@@ -20,6 +20,7 @@ import TarjetaComercio from './TarjetaComercio.jsx'
 import { TarjetaAlquiler } from './Alquileres.jsx'
 import NegociosLejanos, { useNegociosLejanos, coincideNegocio } from './NegociosLejanos.jsx'
 import { esInmueble, flujoDe } from '../lib/negocio.js'
+import { ProximaCita } from './MisCitas.jsx'
 import Disponible from './Disponible.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
@@ -142,6 +143,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   return (
     <section className="space-y-6">
       <AvisoInvitacion />
+      <ProximaCita />
       <MisPreguntas catalogo={catalogo} abrirCarrito={abrirCarrito} />
 
       <Disponible />

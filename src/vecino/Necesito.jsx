@@ -13,7 +13,6 @@ import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import ChatTrabajo, { BotonEscribir, textoContactar } from '../components/ChatTrabajo.jsx'
 import PedirDias from '../components/PedirDias.jsx'
 import { Preguntas, sinLeerDe, usePreguntas } from '../components/Preguntas.jsx'
-import MisDias, { diasNuevos, useMisDias } from './MisDias.jsx'
 import { FormUbicacion } from './Ubicacion.jsx'
 
 export default function Necesito() {
@@ -23,19 +22,18 @@ export default function Necesito() {
   const mios = useConsulta(() => q(supabase.from('trabajos').select('*, propuestas(*, comercios(id, nombre, telefono_contacto, es_demo, dias_laborales)), mensajes_trabajo(id, comercio_id, rol, leido_at, created_at, comercios(nombre, telefono_contacto))').eq('cliente_id', uid).in('estado', ['abierto', 'pactado']).order('created_at', { ascending: false })), [uid],
     { activo: Boolean(uid), tablas: uid ? [{ tabla: 'trabajos', filtro: `cliente_id=eq.${uid}` }, { tabla: 'propuestas' }, { tabla: 'mensajes_trabajo' }] : [] })
   const preguntas = usePreguntas('cliente', uid)
-  const dias = useMisDias(uid)
   // Lo mío va en su propio apartado: aquí solo se ve cuánto hay y si llegó algo nuevo
   const [abierto, setAbierto] = useState(false)
   const [params, setParams] = useSearchParams()
-  const pide = ['mias', 'hablar', 'hablardias', 'hablarpregunta'].some((k) => params.has(k)) // desde un aviso o el menú
+  const pide = ['mias', 'hablar', 'hablarpregunta'].some((k) => params.has(k)) // desde un aviso o el menú
   useEffect(() => {
     if (!pide) return
     setAbierto(true)
     if (params.has('mias')) setParams((p) => { p.delete('mias'); return p }, { replace: true })
   }, [pide]) // eslint-disable-line react-hooks/exhaustive-deps
-  const total = (mios.data?.length ?? 0) + (dias.data?.length ?? 0) + (preguntas.data?.length ?? 0)
+  const total = (mios.data?.length ?? 0) + (preguntas.data?.length ?? 0)
   const nuevas = (mios.data ?? []).filter((t) => t.mensajes_trabajo.some((m) => m.rol === 'comercio' && !m.leido_at) || (t.estado === 'abierto' && t.propuestas.some((p) => p.estado === 'enviada' && !p.visita_ok))).length
-    + diasNuevos(dias.data) + (preguntas.data ?? []).filter((c) => sinLeerDe(c, 'cliente')).length
+    + (preguntas.data ?? []).filter((c) => sinLeerDe(c, 'cliente')).length
   const [chat, setChat] = useState(null) // { trabajo, comercioId, nombre }
   useAbrirChat(Boolean(mios.data), (tid, cid) => {
     const t = mios.data.find((x) => x.id === tid)
@@ -58,10 +56,9 @@ export default function Necesito() {
       {abierto && (
         <Hoja abierta onCerrar={() => setAbierto(false)} titulo="Mis publicaciones">
           <div className="space-y-3">
-            {mios.data && dias.data && preguntas.data && total === 0 && <p className="py-8 text-center text-base text-stone-600">No tenés publicaciones ni solicitudes.</p>}
+            {mios.data && preguntas.data && total === 0 && <p className="py-8 text-center text-base text-stone-600">No tenés publicaciones ni preguntas.</p>}
             {(mios.data ?? []).map((t) => <MiTrabajo key={t.id} t={t} onCambio={mios.recargar} onChat={(comercioId, nombre) => setChat({ trabajo: t, comercioId, nombre })} />)}
-            {(dias.data?.length > 0 || preguntas.data?.length > 0) && mios.data?.length > 0 && <h3 className="pt-2 text-lg font-black text-stone-900">Días y preguntas</h3>}
-            <MisDias d={dias} />
+            {preguntas.data?.length > 0 && mios.data?.length > 0 && <h3 className="pt-2 text-lg font-black text-stone-900">Preguntas</h3>}
             <Preguntas rol="cliente" d={preguntas} />
           </div>
         </Hoja>

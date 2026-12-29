@@ -147,7 +147,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
     try {
       if (nuevo) await rpc('solicitar_dias', { p: { comercio_id: comercio.id, dias: elegidos, descripcion: texto, fotos: fotos.map((f) => f.ruta), contacto: { ...u, nombre: u.nombre || perfil?.nombre, telefono: tel } } })
       else await rpc(rol === 'negocio' ? 'proponer_dias' : 'cambiar_dias', { p_id: s.id, p_dias: elegidos })
-      avisar(rol === 'negocio' ? 'Listo. Te avisamos si acepta' : 'Enviado. Te avisamos cuando te responda')
+      avisar(rol === 'negocio' ? 'Listo. Te avisamos si acepta' : 'Enviado. Lo ves en Mis citas y te avisamos cuando responda')
       onListo?.(); onCerrar()
     } catch (e) { avisar(e.message, 'error'); setPaso(nuevo && !/ocupado|pasó|trabaja|próximos/.test(e.message) ? 'datos' : 'dias'); d.recargar() } finally { setEnviando(false) }
   }
