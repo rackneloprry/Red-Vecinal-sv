@@ -34,7 +34,7 @@ function Solicitudes({ proveedor }) {
       <p className="flex items-center gap-1 text-xs text-stone-500"><MapPin className="h-3 w-3 shrink-0" />{coloniaPorId[s.comercios?.colonia_id]?.corto} · {direccionTexto(s.comercios)} · {haceCuanto(s.created_at)}</p>
       <p className="mt-2 rounded-xl bg-stone-50 p-2.5 text-sm text-stone-800">“{s.mensaje}”</p>
       {s.respuesta && <p className="mt-1 text-xs text-stone-500">Tu respuesta: {s.respuesta}</p>}
-      {s.comercios?.telefono_contacto && <a href={`tel:${s.comercios.telefono_contacto}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-vecinal-700"><Phone className="h-4 w-4" />{s.comercios.telefono}</a>}
+      {s.comercios?.telefono_contacto && <a href={`tel:${s.comercios.telefono_contacto}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-vecinal-700"><Phone className="h-4 w-4" />{s.comercios.telefono_contacto}</a>}
       {s.estado === 'pendiente' && (
         <>
           <input className={cx(inputClase, 'mt-3 text-sm')} placeholder="Respuesta (opcional): Paso el martes 9 am" maxLength={300} value={respuesta[s.id] ?? ''} onChange={(e) => setRespuesta((r) => ({ ...r, [s.id]: e.target.value }))} />
