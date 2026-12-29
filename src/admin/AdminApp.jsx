@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power, IdCard, ClipboardList as Censar, LifeBuoy, HandCoins } from 'lucide-react'
+import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power, IdCard, ClipboardList as Censar, LifeBuoy, ShieldCheck, HandCoins } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { todas, supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
@@ -13,6 +13,7 @@ import { usd, haceCuanto, hora, hoyLocal, fechaHora, normalizar, DIAS_CORTOS } f
 import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
 import DatosDemo, { AvisoDemo } from './DatosDemo.jsx'
 import Reportes from './Reportes.jsx'
+import Contenido from './Contenido.jsx'
 import Resenas from './Resenas.jsx'
 import Anticipos from './Anticipos.jsx'
 import Inteligencia, { FichaNegocio } from './Inteligencia.jsx'
@@ -328,7 +329,7 @@ export default function AdminApp() {
     { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },
     { id: 'proveedores', n: 'Proveedores', i: Truck }, { id: 'anuncios', n: 'Anuncios', i: Megaphone },
     { id: 'pedidos', n: 'Pedidos', i: ClipboardList }, { id: 'compras', n: 'Compras', i: ShoppingCart },
-    { id: 'reportes', n: 'Reportes', i: LifeBuoy }, { id: 'resenas', n: 'Reseñas', i: Star }, { id: 'anticipos', n: 'Anticipos', i: HandCoins }, { id: 'demo', n: 'Datos demo', i: FlaskConical },
+    { id: 'contenido', n: 'Contenido', i: ShieldCheck }, { id: 'reportes', n: 'Reportes', i: LifeBuoy }, { id: 'resenas', n: 'Reseñas', i: Star }, { id: 'anticipos', n: 'Anticipos', i: HandCoins }, { id: 'demo', n: 'Datos demo', i: FlaskConical },
   ]
   return (
     <div className="mx-auto min-h-dvh max-w-2xl bg-stone-100">
@@ -350,6 +351,7 @@ export default function AdminApp() {
         {vista === 'inteligencia' && <Inteligencia />}
         {vista === 'demo' && <DatosDemo />}
         {vista === 'reportes' && <Reportes />}
+        {vista === 'contenido' && <Contenido />}
         {vista === 'resenas' && <Resenas />}
         {vista === 'anticipos' && <Anticipos />}
         {vista === 'personas' && <Personas />}

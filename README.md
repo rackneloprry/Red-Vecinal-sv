@@ -125,6 +125,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `051_trabajos_hechos.sql`: hasta 10 fotos de trabajos terminados en el perfil de un oficio (`comercios.fotos_trabajos`).
   - `052_apelar_resenas.sql`: solo califica quien ya recibió un pedido, una cita o un trabajo por la app; el negocio apela una reseña y el coordinador decide si se queda.
   - `053_seguridad.sql`: datos bancarios fuera del catálogo, tope de pedidos y citas por hora, sin listado de fotos públicas y limpieza de visitas vacías (60 días).
+  - `054_contenido_prohibido.sql`: filtro de palabras (las claras no se publican; las dudosas le quedan al coordinador para revisar). El filtro de fotos corre en el teléfono (`src/lib/revisarFoto.js`).
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

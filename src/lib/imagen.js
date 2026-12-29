@@ -2,7 +2,8 @@
  * Compresión de imágenes en el navegador antes de subirlas a Supabase Storage.
  * Máximo 800 px en el lado mayor, WebP (o JPEG si el navegador no soporta WebP) calidad 0.7.
  */
-import { supabase } from './supabase.js'
+import { supabase, rpc } from './supabase.js'
+import { revisarFoto } from './revisarFoto.js'
 
 const BUCKET = 'imagenes-red'
 const MAX_LADO = 800
@@ -49,7 +50,7 @@ export async function comprimirImagen(archivo, maxLado = MAX_LADO) {
     tipo = 'image/jpeg'
   }
   if (!blob) throw new Error('No se pudo comprimir la imagen')
-  return { blob, tipo, ancho, alto, bytesOriginal: archivo.size, bytesFinal: blob.size }
+  return { blob, tipo, ancho, alto, canvas, bytesOriginal: archivo.size, bytesFinal: blob.size }
 }
 
 /**
@@ -59,23 +60,28 @@ export async function comprimirImagen(archivo, maxLado = MAX_LADO) {
 export async function subirImagen(archivo, carpeta) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Necesitás una sesión para subir fotos')
-  const { blob, tipo } = await comprimirImagen(archivo)
+  const { blob, tipo, canvas } = await comprimirImagen(archivo)
+  const pasa = await revisarFoto(canvas) // desnudos: no sube y avisa
   const ext = tipo === 'image/webp' ? 'webp' : 'jpg'
   const ruta = `${user.id}/${carpeta}/${crypto.randomUUID()}.${ext}`
   const { error } = await supabase.storage.from(BUCKET).upload(ruta, blob, { contentType: tipo, cacheControl: '31536000', upsert: false })
   if (error) throw new Error(`No se pudo subir la foto: ${error.message}`)
-  return supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl
+  const url = supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl
+  if (pasa === null) rpc('foto_sin_revisar', { p_url: url }).catch(() => {}) // el filtro no cargó: la mira el coordinador
+  return url
 }
 
 /**
  * Fotos de DUI: van al bucket PRIVADO "identidad" (solo el coordinador las ve y se
  * borran al decidir). Más resolución para que se lea el documento. Devuelve la ruta.
  * Con bucket 'comprobantes': los ve quien los subió y el negocio del pedido.
+ * Lo que va a otra persona pasa por el filtro; lo que solo ve el coordinador (DUI, capturas de reportes), no.
  */
 export async function subirFotoPrivada(archivo, carpeta = 'dui', bucket = 'identidad') {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Necesitás una sesión para subir fotos')
-  const { blob, tipo } = await comprimirImagen(archivo, 1400)
+  const { blob, tipo, canvas } = await comprimirImagen(archivo, 1400)
+  if (bucket !== 'identidad') await revisarFoto(canvas)
   const ruta = `${user.id}/${carpeta}/${crypto.randomUUID()}.${tipo === 'image/webp' ? 'webp' : 'jpg'}`
   const { error } = await supabase.storage.from(bucket).upload(ruta, blob, { contentType: tipo, upsert: false })
   if (error) throw new Error(`No se pudo subir la foto: ${error.message}`)

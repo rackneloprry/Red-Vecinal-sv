@@ -232,7 +232,7 @@ export function SubirFoto({ valor, onChange, carpeta, etiqueta = 'Agregar foto',
           className={cx('flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 text-xs font-semibold text-stone-500 transition hover:border-vecinal-400',
             compacto ? 'h-20 w-20' : 'aspect-[4/3] w-full')}>
           {subiendo ? <Loader2 className="h-6 w-6 animate-spin" /> : compacto ? <ImagePlus className="h-6 w-6" /> : <Camera className="h-7 w-7" />}
-          {subiendo ? 'Comprimiendo…' : etiqueta}
+          {subiendo ? 'Revisando…' : etiqueta}
         </button>
       )}
     </div>

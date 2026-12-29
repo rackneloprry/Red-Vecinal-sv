@@ -52,6 +52,7 @@ export function Privacidad() {
       <L>
         <li>Prestación, administración, cobro y mejora de los servicios.</li>
         <li>Verificación de identidad, prevención de fraudes y gestión de reclamaciones.</li>
+        <li>Detección automática de contenido prohibido en los textos y las imágenes. Las imágenes se analizan en el dispositivo del usuario.</li>
         <li>Presentación de contenidos, avisos, promociones y recomendaciones en función de la zona y de la actividad del usuario en la plataforma.</li>
         <li>Análisis interno del uso de la plataforma y de las interacciones entre sus usuarios.</li>
         <li>Elaboración de información estadística disociada, que no permite identificar a sus titulares y que podrá ser compartida o comercializada.</li>
@@ -122,14 +123,15 @@ export function Terminos() {
       <H>5. Productos y conductas prohibidos</H>
       <L>
         <li>Medicamentos de cualquier tipo, con o sin prescripción médica.</li>
-        <li>Armas, municiones, explosivos y sustancias controladas.</li>
+        <li>Armas, municiones, explosivos, drogas y sustancias controladas.</li>
+        <li>Contenido o servicios de carácter sexual, en textos, imágenes, mensajes o notas de voz.</li>
         <li>Productos robados, falsificados, de contrabando, vencidos, adulterados o sin el registro exigido.</li>
         <li>Cualquier otro producto o servicio cuya comercialización esté prohibida o restringida por la ley.</li>
         <li>La suplantación de identidad, los pedidos falsos, el acoso y toda acción que afecte el funcionamiento de la plataforma.</li>
       </L>
 
       <H>6. Medidas ante incumplimientos</H>
-      <p>Red Vecinal podrá retirar publicaciones, suspender o cancelar cuentas, conservar la información pertinente y comunicar los hechos a las autoridades competentes. Red Vecinal no realiza una revisión previa de la totalidad de las publicaciones.</p>
+      <p>Red Vecinal podrá retirar publicaciones, suspender o cancelar cuentas, conservar la información pertinente y comunicar los hechos a las autoridades competentes. Podrá aplicar filtros automáticos a los textos e imágenes para detectar contenido prohibido. Red Vecinal no realiza una revisión previa de la totalidad de las publicaciones.</p>
 
       <H>7. Limitación de responsabilidad</H>
       <L>

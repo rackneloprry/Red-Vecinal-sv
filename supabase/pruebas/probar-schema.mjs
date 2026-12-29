@@ -1669,4 +1669,33 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await como(U.dueno, `update comercios set datos_transferencia='Banco Y' where id=$1`, [com])
   await db.exec(leer('../revertir/053_revertir.sql')); ok((await db.query(`select datos_transferencia d from comercios where id=$1`, [com])).rows[0].d === 'Banco Y', '053: al deshacer, los datos vuelven')
   await db.exec(leer('../migraciones/053_seguridad.sql')); await db.exec(leer('../migraciones/053_seguridad.sql')); ok(await banco(U.dueno) === 'Banco Y', '053: se puede deshacer y volver a poner')
+
+  // 054: contenido prohibido
+  await db.exec(`revoke all on palabras_vigiladas, contenido_por_revisar from anon, authenticated`)
+  const pal = async (t) => (await db.query(`select (palabra_vigilada($1)).*`, [t])).rows[0]
+  for (const t of ['Vendo MARIHUANA', 'marihuanaaa buena', 'm4r1huana', 'm.a.r.i.h.u.a.n.a', 'Cocaína', 'contenido de OnlyFans', 'armas  de fuego', 'servicios sexuales']) ok((await pal(t)).accion === 'bloquea', `palabras: frena "${t}"`)
+  for (const t of ['Coca Cola 2 litros', 'Pan francés', 'Revolver la mezcla y repellar', 'Chapeo de monte', 'Pollo', 'Hierba buena', 'Granada de fuego (planta)', 'Crema para el cabello', 'Masaje relajante', 'Churros', 'Piedra pómez', 'Lomo de aguja', 'Pipa de agua', 'Pan con pavo', 'Motaje de llantas', 'Cristal para ventana', 'Lsdkfj', '7000-0000', '']) ok((await pal(t)).palabra === null, `palabras: deja pasar "${t}"`)
+  ok((await pal('Pistola de silicón')).accion === 'revisa' && (await pal('vendo mota y marihuana')).palabra === 'marihuana', 'palabras: dudosa se revisa; la clara manda')
+  const prod = (n) => uno(U.dueno, `insert into productos_servicios(comercio_id,nombre,precio) values ($1,$2,1) returning id`, [com, n])
+  await falla('publicar droga', U.dueno, `insert into productos_servicios(comercio_id,nombre,precio) values ($1,'Marihuana',1)`, [com])
+  const bueno = await prod('Pan simple'); await falla('cambiarle el nombre después', U.dueno, `update productos_servicios set nombre='marihuana' where id=$1`, [bueno.id])
+  const dud = await prod('Pistola de agua'); const cola = async () => (await como(U.admin, `select * from admin_contenido()`)).rows
+  let fila = (await cola()).find((x) => x.ref === dud.id); ok(fila && fila.palabra === 'pistola' && fila.autor_id === U.dueno, 'palabras: la dudosa se publica y queda para revisar')
+  await falla('el negocio ve la lista por revisar', U.dueno, `select * from admin_contenido()`); await falla('leer las palabras', U.dueno, `select * from palabras_vigiladas`); await falla('leer lo pendiente directo', U.dueno, `select * from contenido_por_revisar`)
+  await como(U.admin, `select admin_resolver_contenido($1,true)`, [fila.id]); await como(U.dueno, `update productos_servicios set precio=2 where id=$1`, [dud.id]); ok(!(await cola()).some((x) => x.ref === dud.id), 'palabras: aprobada no vuelve a salir por cambiar el precio')
+  await como(U.dueno, `update productos_servicios set nombre='Pistola de balines' where id=$1`, [dud.id]); fila = (await cola()).find((x) => x.ref === dud.id); ok(fila, 'palabras: si cambia el texto, se revisa otra vez')
+  await como(U.admin, `select admin_resolver_contenido($1,false)`, [fila.id]); ok((await db.query(`select activo from productos_servicios where id=$1`, [dud.id])).rows[0].activo === false, 'palabras: el coordinador la quita')
+  await falla('volver a ponerla', U.dueno, `update productos_servicios set activo=true where id=$1`, [dud.id])
+  const mp = (await db.query(`select id from pedidos where comercio_id=$1 and cliente_id is not null order by created_at desc limit 1`, [com])).rows[0]
+  const chat = (t) => como(U.dueno, `select enviar_mensaje_pedido($1,$2)`, [mp.id, t]).then(() => '', (e) => e.message)
+  const ch1 = await chat('te vendo marihuana'), ch2 = await chat('traigo la pistola de silicón'); ok(/No se permite/.test(ch1) && !/No se permite/.test(ch2), `palabras: el chat frena solo las claras (${ch2.slice(0, 60)})`)
+  ok(!(await cola()).some((x) => x.tabla.startsWith('mensajes')), 'palabras: los chats no le llegan al coordinador')
+  const url = `https://x.supabase.co/storage/v1/object/public/imagenes-red/${U.dueno}/productos/a.webp`
+  await como(U.dueno, `select foto_sin_revisar($1)`, [url]); await falla('avisar de una foto ajena', U.cli, `select foto_sin_revisar($1)`, [url]); fila = (await cola()).find((x) => x.tabla === 'foto'); ok(fila?.ref === url, 'fotos: la que no se pudo revisar le queda al coordinador')
+  await como(U.admin, `select admin_resolver_contenido($1,false)`, [fila.id]); ok(!(await cola()).some((x) => x.tabla === 'foto'), 'fotos: resuelta')
+  await como(U.admin, `select admin_palabra('Tortuga  Carey','bloquea')`); await falla('palabra nueva', U.dueno, `insert into productos_servicios(comercio_id,nombre,precio) values ($1,'aretes de tortuga carey',1)`, [com]); await como(U.admin, `select admin_palabra('tortuga carey',null)`); await prod('aretes de tortuga carey')
+  await falla('cambiar palabras sin permiso', U.dueno, `select admin_palabra('pan','bloquea')`); await falla('palabra con signos', U.admin, `select admin_palabra('a.*','bloquea')`)
+  await como(U.admin, `update comercios set descripcion='campaña contra la marihuana' where id=$1`, [com]); ok(true, 'palabras: el coordinador sí puede')
+  await como(U.admin, `select admin_palabra('crack',null)`); await db.exec(leer('../migraciones/054_contenido_prohibido.sql')); ok((await pal('crack')).palabra === null, 'palabras: al repetir la migración se respeta tu lista')
+  await db.exec(leer('../revertir/054_revertir.sql')); await prod('marihuana'); await db.exec(leer('../migraciones/054_contenido_prohibido.sql')); ok(true, '054: se puede deshacer y volver a poner')
 }
