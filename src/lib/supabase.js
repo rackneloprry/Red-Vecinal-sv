@@ -62,6 +62,8 @@ const AVISAN = {
   actualizar_estado_cita: (a) => ['cita', a?.p_cita],
   cancelar_cita_cliente: (a) => ['cita', a?.p_cita],
   pedir_cambio_cita: (a) => ['cambio_cita', a?.p_fecha ? a?.p_cita : null],
+  apelar_resena: (a, r) => ['apelacion', r],
+  admin_resolver_apelacion: (a) => ['apelacion', a?.p_id],
   responder_cambio_cita: (a) => ['cambio_cita', a?.p_cita],
 }
 

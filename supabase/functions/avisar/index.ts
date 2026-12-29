@@ -268,6 +268,21 @@ Deno.serve(async (req) => {
       if (!esCliente && ['aceptado', 'rechazado'].includes(c.cambio_estado)) return json({ enviados: await mandar([c.cliente_id], { titulo: c.cambio_estado === 'aceptado' ? `✅ ${eq.nombre} aceptó el cambio` : `${eq.nombre} no puede a esa hora`, cuerpo: `${c.cambio_estado === 'aceptado' ? 'Tu cita es' : 'Tu cita sigue'} el ${cuando(c.fecha, c.hora_inicio)}`, url: '/mis-pedidos', etiqueta }) })
       return json({ enviados: 0 })
     }
+    // Apelar una reseña (052). Nunca se le dice al negocio quién la escribió.
+    if (cuerpo.tipo === 'apelacion') {
+      const { data: a } = await db.from('apelaciones_resena').select('*, resenas(autor_id)').eq('id', cuerpo.id).single()
+      if (!a || (a.estado === 'pendiente' ? a.creada_por : a.resuelta_por) !== uid || !(await primeraVez(`ap:${a.id}:${a.estado}:${a.updated_at}`))) return json({ enviados: 0 })
+      const eq = await equipoDe(a.comercio_id)
+      const etiqueta = `apelacion-${a.id}`
+      if (a.estado === 'pendiente') {
+        const { data: ad } = await db.from('perfiles').select('id').eq('rol', 'admin')
+        return json({ enviados: await mandar((ad ?? []).map((x) => x.id), { titulo: '⚖️ Apelaron una reseña', cuerpo: CORTO, detalle: eq.nombre, url: '/admin?ver=apeladas', etiqueta }) })
+      }
+      const quitada = a.estado === 'se_quita'
+      let n = await mandar([eq.ids[0]], { titulo: quitada ? '✅ Se quitó la reseña' : 'La reseña se queda', cuerpo: CORTO, detalle: quitada ? 'Ya no cuenta en tus estrellas' : 'La revisamos y cumple las reglas', url: '/mostrador?ver=numeros', etiqueta }, eq)
+      if (quitada) n += await mandar([a.resenas.autor_id], { titulo: 'Quitamos tu reseña', cuerpo: CORTO, detalle: `${eq.nombre} · Podés corregirla`, url: `/negocio/${a.comercio_id}`, etiqueta: `resena-${a.resena_id}` })
+      return json({ enviados: n })
+    }
     // Trabajos que publica un vecino (040)
     if (cuerpo.tipo === 'trabajo') {
       const { data: t } = await db.from('trabajos').select('*').eq('id', cuerpo.id).single()

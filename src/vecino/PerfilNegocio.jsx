@@ -62,9 +62,11 @@ function Resenas({ comercio }) {
   const [escribiendo, setEscribiendo] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [reportar, setReportar] = useState(null)
+  const [mio, setMio] = useState(null) // { puede, quitada, corregida } (migración 052)
   // Los comentarios solo se muestran si el coordinador los habilitó; las estrellas siempre
   const [publicos, setPublicos] = useState(false)
   const cargar = () => {
+    if (cuentaReal) rpc('mi_resena_estado', { p_comercio: comercio.id }).then((r) => setMio(r?.[0] ?? null)).catch(() => setMio(null))
     rpc('comentarios_visibles', { p_comercio: comercio.id }).then((v) => setPublicos(v === true)).catch(() => setPublicos(false))
     return rpc('resenas_de', { p_comercio: comercio.id }).then((r) => setLista(r ?? [])).catch(() => setLista([]))
   }
@@ -85,6 +87,7 @@ function Resenas({ comercio }) {
         <h3 className="text-xl font-black">Reseñas</h3>
         <Valoracion comercio={comercio} grande />
       </div>
+      {mio?.quitada && !escribiendo && <p className="rounded-xl bg-amber-50 p-3 text-base text-amber-950 ring-1 ring-amber-200">{mio.corregida ? 'Corregiste tu reseña. El equipo la revisa antes de mostrarla.' : 'El equipo quitó tu reseña y ya no cuenta. Podés corregirla.'}</p>}
       {!esMio && (escribiendo ? (
         <div className="space-y-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
           <p className="text-base font-bold">¿Cómo te fue con {comercio.nombre}?</p>
@@ -100,6 +103,8 @@ function Resenas({ comercio }) {
           </div>
           {mia && <button type="button" onClick={borrar} className="w-full py-1 text-center text-sm font-semibold text-red-700 underline">Borrar mi reseña</button>}
         </div>
+      ) : cuentaReal && mio?.puede === false ? (
+        <p className="rounded-xl bg-stone-100 p-3 text-base text-stone-700">Podés calificarlo después de recibir un pedido, una cita o un trabajo por la app.</p>
       ) : cuentaReal ? (
         <Boton variante="contorno" className="w-full" onClick={abrirForm}>{mia ? 'Cambiar mi reseña' : 'Escribir una reseña'}</Boton>
       ) : (

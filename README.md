@@ -123,6 +123,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `049_recibe_preguntas.sql`: el vecino elige a qué tiendas preguntar (hasta 15) y cada tienda decide si recibe preguntas (`comercios.recibe_preguntas`).
   - `050_reagendar_cita.sql`: el vecino pide otra hora para su cita; si ya estaba confirmada, no se mueve hasta que el negocio acepte.
   - `051_trabajos_hechos.sql`: hasta 10 fotos de trabajos terminados en el perfil de un oficio (`comercios.fotos_trabajos`).
+  - `052_apelar_resenas.sql`: solo califica quien ya recibió un pedido, una cita o un trabajo por la app; el negocio apela una reseña y el coordinador decide si se queda.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

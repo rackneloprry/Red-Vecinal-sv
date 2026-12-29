@@ -677,6 +677,9 @@ await falla('sin permiso de inventario no cambia el stock', UE, `select ajustar_
 // ── 022 · Perfil del negocio y reseñas ──
 await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
 await db.exec(`update config_red set valor = 'true' where clave in ('resenas_publicas', 'resenas_activas')`) // en 022 los comentarios eran públicos; la 023 los vuelve privados
+// 052: para calificar hay que haber sido atendido
+await falla('calificar sin haber comprado', UV1, `select escribir_resena($1, 5)`, [com])
+for (const u of [UV1, UV2]) await db.query(`insert into citas (comercio_id, servicio_nombre, cliente_id, fecha, hora_inicio, hora_fin, modalidad, precio, estado) values ($1, 'Prueba 052', $2, current_date - 1, '05:00', '05:30', 'en_local', 1, 'completada')`, [com, u])
 await falla('sin cuenta no se reseña', U.cli, `select escribir_resena($1, 5, 'Muy rico')`, [com])
 await falla('el dueño no reseña su propio negocio', U.dueno, `select escribir_resena($1, 5, 'El mejor')`, [com])
 await falla('estrellas fuera de 1 a 5 no', UV1, `select escribir_resena($1, 6)`, [com])
@@ -1590,4 +1593,36 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   ok(!(await fotosDe(U.otro, [])), 'trabajos hechos: otro no las toca')
   await falla('más de 10 fotos', of.owner_id, `update comercios set fotos_trabajos=$2 where id=$1`, [of.id, Array(11).fill('x')])
   await db.exec(leer('../revertir/051_revertir.sql')); await db.exec(leer('../migraciones/051_trabajos_hechos.sql')); await db.exec(leer('../migraciones/051_trabajos_hechos.sql')); ok(true, 'trabajos hechos: se puede deshacer y volver a poner')
+
+  // 052: apelar
+  await db.query(`update resenas set oculta=false where comercio_id=$1`, [com]); await db.query(`update config_red set valor='true' where clave='resenas_activas'`); await db.query(`select recalcular_valoracion($1)`, [com])
+  const nota = async () => (await db.query(`select num_resenas n, valoracion::float v from comercios where id=$1`, [com])).rows[0]
+  await como(UV1, `select escribir_resena($1, 1, 'Mala')`, [com]); const n0 = await nota()
+  const ve = async (u) => (await como(u, `select * from resenas_del_negocio($1)`, [com])).rows
+  const lista = await ve(U.dueno), mala = lista.find((x) => x.estrellas === 1)
+  ok(mala && mala.compro && mala.hay_texto && mala.texto === null && !JSON.stringify(lista).includes('autor') && Object.keys(mala).length === 10, 'apelar: el negocio ve estrellas sin saber quién')
+  await falla('otro ve las reseñas del negocio', UV2, `select * from resenas_del_negocio($1)`, [com])
+  await falla('apelar siendo otro', UV2, `select apelar_resena($1,'falsa')`, [mala.id])
+  await falla('apelar sin motivo', U.dueno, `select apelar_resena($1,null)`, [mala.id])
+  await falla('apelar "otro" sin explicar', U.dueno, `select apelar_resena($1,'otro')`, [mala.id])
+  const ap = (await uno(U.dueno, `select apelar_resena($1,'falsa','Nunca lo atendimos ese día') id`, [mala.id])).id
+  ok((await nota()).n === n0.n, 'apelar: sigue contando hasta que se decide')
+  await falla('apelar dos veces', U.dueno, `select apelar_resena($1,'falsa')`, [mala.id])
+  await falla('el negocio lee las apelaciones', U.dueno, `select * from admin_apelaciones()`)
+  await falla('el negocio se resuelve solo', U.dueno, `select admin_resolver_apelacion($1,false)`, [ap])
+  await falla('leer la tabla directo', U.dueno, `select * from apelaciones_resena`)
+  const pa = (await como(U.admin, `select * from admin_apelaciones()`)).rows[0]
+  ok(pa.id === ap && pa.compras >= 1 && pa.texto === 'Mala' && pa.estado === 'pendiente', 'apelar: el coordinador ve todo')
+  await como(U.admin, `select admin_resolver_apelacion($1,false)`, [ap])
+  ok((await nota()).n === n0.n - 1 && (await ve(U.dueno)).find((x) => x.id === mala.id).apelacion === 'se_quita', 'apelar: se quita y deja de contar')
+  await falla('resolver dos veces', U.admin, `select admin_resolver_apelacion($1,true)`, [ap])
+  ok((await uno(UV1, `select * from mi_resena_estado($1)`, [com])).quitada === true, 'apelar: el vecino sabe que se la quitaron')
+  await como(UV1, `select escribir_resena($1, 3, 'Tardaron')`, [com])
+  ok((await nota()).n === n0.n - 1 && (await como(U.admin, `select estado from admin_apelaciones()`)).rows[0].estado === 'corregida', 'apelar: corregida espera al coordinador')
+  await como(U.admin, `select admin_resolver_apelacion($1,true)`, [ap])
+  ok((await nota()).n === n0.n, 'apelar: corregida vuelve a contar')
+  await falla('apelar de nuevo lo ya resuelto', U.dueno, `select apelar_resena($1,'falsa')`, [mala.id])
+  await como(UV1, `select escribir_resena($1, 2, 'Otra cosa')`, [com]); ok((await uno(U.dueno, `select apelar_resena($1,'competencia') id`, [mala.id])).id, 'apelar: si la cambian, se puede apelar otra vez')
+  await falla('contar compras ajenas', UV1, `select veces_atendido($1,$2)`, [com, UV2])
+  await db.exec(leer('../revertir/052_revertir.sql')); await db.exec(leer('../migraciones/052_apelar_resenas.sql')); await db.exec(leer('../migraciones/052_apelar_resenas.sql')); ok(true, 'apelar: se puede deshacer y volver a poner')
 }

@@ -10,7 +10,8 @@ import { rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { useConfigRed } from '../hooks/useConfigRed.js'
 import { haceCuanto } from '../lib/formato.js'
-import { Cargando, ErrorCaja, Vacio, Segmentado, Interruptor, cx } from '../components/ui.jsx'
+import { MOTIVOS_APELAR } from '../lib/apelar.js'
+import { Boton, Cargando, Confirmar, ErrorCaja, Vacio, Segmentado, Interruptor, cx } from '../components/ui.jsx'
 import { EstrellasFijas } from '../components/Valoracion.jsx'
 
 function Visibilidad() {
@@ -38,17 +39,60 @@ function Visibilidad() {
   )
 }
 
+/** Lo que los negocios apelaron (migración 052). El coordinador decide si la reseña se queda. */
+function Apelaciones() {
+  const { avisar } = useApp()
+  const d = useConsulta(() => rpc('admin_apelaciones', {}), [])
+  const [decidir, setDecidir] = useState(null) // { a, queda }
+  const [enviando, setEnviando] = useState(false)
+  const resolver = async () => {
+    setEnviando(true)
+    try { await rpc('admin_resolver_apelacion', { p_id: decidir.a.id, p_queda: decidir.queda }); avisar(decidir.queda ? 'La reseña se queda' : 'La reseña se quitó'); setDecidir(null) } catch (e) { avisar(e.message, 'error') } finally { setEnviando(false); d.recargar() }
+  }
+  const l = d.data ?? []
+  return (
+    <div className="space-y-3">
+      <ErrorCaja error={d.error} onReintentar={d.recargar} />
+      {d.cargando && !d.data ? <Cargando /> : !l.length ? <Vacio icono={Flag} titulo="Ningún negocio ha apelado" /> : l.map((a) => {
+        const abierta = ['pendiente', 'corregida'].includes(a.estado)
+        return (
+          <article key={a.id} className={cx('rounded-2xl bg-white p-4 ring-1', abierta ? 'ring-2 ring-comal-500' : 'opacity-80 ring-stone-200')}>
+            <p className="flex items-center gap-1.5 text-base font-bold text-stone-900"><Store className="h-4 w-4 shrink-0" /> {a.comercio}</p>
+            <p className="mt-1 text-base"><b>{MOTIVOS_APELAR[a.motivo]}</b>{a.detalle && `: ${a.detalle}`}</p>
+            <div className="mt-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+              <div className="flex flex-wrap items-center gap-2"><b>{a.autor}</b><EstrellasFijas n={a.estrellas} /><span className="text-xs text-stone-500">{haceCuanto(a.resena_at)}</span></div>
+              <p className="mt-1 text-base">{a.texto ?? 'Solo estrellas, sin comentario.'}</p>
+              <p className={cx('mt-1 text-sm font-semibold', a.compras ? 'text-vecinal-700' : 'text-red-700')}>{a.compras ? `El negocio lo atendió ${a.compras} ${a.compras === 1 ? 'vez' : 'veces'} por la app` : 'No aparece ninguna compra por la app'}</p>
+            </div>
+            {a.estado === 'corregida' && <p className="mt-2 text-base font-bold text-comal-700">La persona la corrigió. ¿Vuelve a mostrarse?</p>}
+            {abierta ? (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Boton variante="contorno" onClick={() => setDecidir({ a, queda: true })}>Se queda</Boton>
+                <Boton variante="contorno" onClick={() => setDecidir({ a, queda: false })}>Se quita</Boton>
+              </div>
+            ) : <p className="mt-2 text-sm font-bold text-stone-600">{a.estado === 'se_queda' ? 'Decidiste que se queda' : 'Decidiste quitarla'}</p>}
+          </article>
+        )
+      })}
+      <Confirmar abierta={Boolean(decidir)} cargando={enviando} titulo={decidir?.queda ? '¿La reseña se queda?' : '¿Quitar la reseña?'}
+        texto={decidir?.queda ? 'Sigue contando en las estrellas. Le avisamos al negocio.' : 'Deja de contar en las estrellas. Le avisamos al negocio y a quien la escribió, que puede corregirla.'}
+        textoOk={decidir?.queda ? 'Se queda' : 'Quitar'} peligro={!decidir?.queda} onOk={resolver} onCancelar={() => setDecidir(null)} />
+    </div>
+  )
+}
+
 export default function Resenas() {
   const { avisar } = useApp()
-  const [filtro, setFiltro] = useState('todas')
-  const lista = useConsulta(() => rpc('admin_resenas', { p_filtro: filtro, p_limite: 200 }), [filtro])
+  const [filtro, setFiltro] = useState(() => (new URLSearchParams(window.location.search).get('ver') === 'apeladas' ? 'apeladas' : 'todas'))
+  const lista = useConsulta(() => rpc('admin_resenas', { p_filtro: filtro === 'apeladas' ? 'todas' : filtro, p_limite: 200 }), [filtro])
   const ocultar = async (r) => { try { await rpc('admin_ocultar_resena', { p_resena: r.id, p_oculta: !r.oculta }); avisar(r.oculta ? 'Reseña visible otra vez' : 'Reseña oculta: ya no cuenta en las estrellas'); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
   const porNegocio = async (r) => { try { await rpc('admin_resenas_negocio', { p_comercio: r.comercio_id, p_visibles: !r.resenas_visibles }); avisar(r.resenas_visibles ? `Comentarios de ${r.comercio} privados otra vez` : `Comentarios de ${r.comercio} visibles para todos`); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
   const datos = lista.data ?? []
   return (
     <div className="space-y-3">
       <Visibilidad />
-      <Segmentado valor={filtro} onChange={setFiltro} opciones={[{ id: 'todas', nombre: 'Todas' }, { id: 'con_texto', nombre: 'Con comentario' }, { id: 'reportadas', nombre: 'Reportadas' }, { id: 'ocultas', nombre: 'Ocultas' }]} />
+      <Segmentado valor={filtro} onChange={setFiltro} className="no-scrollbar max-w-full overflow-x-auto" opciones={[{ id: 'todas', nombre: 'Todas' }, { id: 'apeladas', nombre: 'Apeladas' }, { id: 'con_texto', nombre: 'Con comentario' }, { id: 'reportadas', nombre: 'Reportadas' }, { id: 'ocultas', nombre: 'Ocultas' }]} />
+      {filtro === 'apeladas' ? <Apelaciones /> : <>
       <ErrorCaja error={lista.error} onReintentar={lista.recargar} />
       {lista.cargando && !lista.data ? <Cargando /> : datos.length === 0 ? <Vacio icono={Star} titulo="Sin reseñas aquí" /> : datos.map((r) => (
         <article key={r.id} className={cx('rounded-2xl bg-white p-4 ring-1', r.oculta ? 'opacity-70 ring-stone-300' : r.reportes > 0 ? 'ring-red-300' : 'ring-stone-200')}>
@@ -69,6 +113,7 @@ export default function Resenas() {
           </div>
         </article>
       ))}
+      </>}
     </div>
   )
 }
