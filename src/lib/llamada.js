@@ -18,10 +18,37 @@ async function red() {
   } catch { return DIRECTA }
 }
 
+const VOZ = { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
 export async function abrirMicrofono() {
-  try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) } catch (e) {
+  try { return await navigator.mediaDevices.getUserMedia({ audio: VOZ }) } catch (e) {
     throw new Error(e?.name === 'NotAllowedError' ? 'Permití el micrófono en tu teléfono para poder llamar' : 'No se pudo usar el micrófono')
   }
+}
+
+/**
+ * Altavoz o auricular. En Android, Chrome los presenta como "micrófonos" (Speakerphone, Headset earpiece)
+ * y el que se abre decide también por dónde se oye. Devuelve null si el teléfono no deja elegir (iPhone,
+ * computadora) o si hay audífonos conectados: ahí el sonido ya va a los audífonos.
+ */
+export async function salidas() {
+  const lista = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'audioinput')
+  const id = (re) => lista.find((d) => re.test(d.label))?.deviceId
+  if (id(/bluetooth|wired|usb/i)) return null
+  const altavoz = id(/speakerphone/i), auricular = id(/earpiece/i)
+  return altavoz && auricular ? { altavoz, auricular } : null
+}
+
+/** Cambia por dónde se oye sin cortar la llamada. Devuelve el micrófono nuevo; si falla, sigue el de antes. */
+export async function cambiarSalida(pc, microfono, deviceId, mudo) {
+  const nuevo = await navigator.mediaDevices.getUserMedia({ audio: { ...VOZ, deviceId: { exact: deviceId } } })
+  const [pista] = nuevo.getAudioTracks()
+  pista.enabled = !mudo
+  try {
+    if (pc.signalingState === 'closed') throw new Error('terminó')
+    await pc.getSenders().find((s) => s.track?.kind === 'audio' || !s.track)?.replaceTrack(pista)
+  } catch (e) { pista.stop(); throw e }
+  microfono?.getTracks().forEach((t) => t.stop())
+  return nuevo
 }
 
 /** Conexión lista para ofrecer o responder. alCambiar recibe el estado: connected, disconnected, failed… */

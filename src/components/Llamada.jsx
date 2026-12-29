@@ -1,11 +1,11 @@
 /** Pantalla de la llamada dentro de la app: llamar, sonar, contestar, hablar y colgar (migración 048). */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
+import { Ear, Mic, MicOff, Phone, PhoneOff, Volume2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { desbloquearAudio, sonarTimbre } from '../lib/alertas.js'
-import { abrirMicrofono, alLlamar, conectar, llamarPorApp, ofrecer, puedeLlamar, responder } from '../lib/llamada.js'
+import { abrirMicrofono, alLlamar, cambiarSalida, conectar, llamarPorApp, ofrecer, puedeLlamar, responder, salidas } from '../lib/llamada.js'
 import { cx } from './ui.jsx'
 
 const SUENA_MS = 45000
@@ -25,6 +25,9 @@ export default function Llamadas() {
   const [ll, setLl] = useState(null) // { id, nombre, fase: saliendo | entrante | conectando | hablando, oferta }
   const [mudo, setMudo] = useState(false)
   const [seg, setSeg] = useState(0)
+  const [salida, setSalida] = useState(null) // { altavoz, auricular, en } si el teléfono deja elegir por dónde se oye
+  const cambiando = useRef(false)
+  const [tapada, setTapada] = useState(false) // con el auricular en la oreja, la mejilla no toca los botones
   const actual = useRef(null)
   actual.current = ll
   const pc = useRef(null)
@@ -43,7 +46,7 @@ export default function Llamadas() {
     if (audio.current) audio.current.srcObject = null
     if (actual.current?.id) vistas.current.add(actual.current.id)
     navigator.vibrate?.(0)
-    actual.current = null; setLl(null); setMudo(false); setSeg(0)
+    actual.current = null; setLl(null); setMudo(false); setSeg(0); setSalida(null); setTapada(false)
     if (texto) avisar(texto, tipo)
   }, [avisar])
   const colgar = useCallback((texto) => {
@@ -151,6 +154,36 @@ export default function Llamadas() {
     return undefined
   }, [fase])
 
+  // Ya hablando se sabe si el teléfono tiene altavoz y auricular para elegir. Empieza en altavoz.
+  const verSalidas = useCallback(async () => {
+    const s = await salidas()
+    if (actual.current?.fase === 'hablando') setSalida((x) => (s ? { ...s, en: x?.en ?? 'altavoz' } : null))
+  }, [])
+  useEffect(() => {
+    if (fase !== 'hablando') return undefined
+    verSalidas()
+    navigator.mediaDevices.addEventListener?.('devicechange', verSalidas) // conectó o quitó audífonos
+    return () => navigator.mediaDevices.removeEventListener?.('devicechange', verSalidas)
+  }, [fase, verSalidas])
+  const cambiarA = async (en) => {
+    if (cambiando.current || !salida || !pc.current) return
+    cambiando.current = true
+    const v = vez.current
+    try {
+      const m = await cambiarSalida(pc.current, mic.current, salida[en], mudo)
+      if (v !== vez.current) { m.getTracks().forEach((t) => t.stop()); return }
+      mic.current = m
+      setSalida((x) => x && { ...x, en })
+    } catch { if (v === vez.current) avisar('Tu teléfono no dejó cambiar el sonido', 'error') } finally { cambiando.current = false }
+  }
+
+  const auricular = fase === 'hablando' && salida?.en === 'auricular'
+  useEffect(() => {
+    if (!auricular || tapada) return undefined
+    const t = setTimeout(() => setTapada(true), 5000)
+    return () => clearTimeout(t)
+  }, [auricular, tapada, mudo])
+
   const callar = () => { const n = !mudo; mic.current?.getAudioTracks().forEach((t) => { t.enabled = !n }); setMudo(n) }
   return (
     <>
@@ -168,18 +201,23 @@ export default function Llamadas() {
               <Redondo texto="Contestar" onClick={contestar}><Phone className="h-9 w-9" /></Redondo>
             </> : <>
               {fase === 'hablando' && <Redondo gris activo={mudo} texto={mudo ? 'Activar micrófono' : 'Silenciar'} onClick={callar}>{mudo ? <MicOff className="h-8 w-8" /> : <Mic className="h-8 w-8" />}</Redondo>}
+              {fase === 'hablando' && salida && <Redondo gris activo={salida.en === 'altavoz'} texto={salida.en === 'altavoz' ? 'Altavoz' : 'Auricular'} etiqueta={salida.en === 'altavoz' ? 'Quitar altavoz' : 'Poner altavoz'} onClick={() => cambiarA(salida.en === 'altavoz' ? 'auricular' : 'altavoz')}>{salida.en === 'altavoz' ? <Volume2 className="h-8 w-8" /> : <Ear className="h-8 w-8" />}</Redondo>}
               <Redondo rojo texto="Colgar" onClick={() => colgar()}><PhoneOff className="h-9 w-9" /></Redondo>
             </>}
           </div>
+          {auricular && tapada && (
+            <button type="button" onDoubleClick={() => setTapada(false)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setTapada(false) }}
+              className="absolute inset-0 touch-manipulation bg-black px-8 text-center text-lg font-bold text-white/60">En llamada. Tocá dos veces para ver los botones</button>
+          )}
         </div>
       )}
     </>
   )
 }
 
-function Redondo({ rojo, gris, activo, texto, onClick, children }) {
+function Redondo({ rojo, gris, activo, texto, etiqueta, onClick, children }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={gris ? Boolean(activo) : undefined} className="flex w-28 flex-col items-center gap-2 text-center text-base font-bold active:scale-95">
+    <button type="button" onClick={onClick} aria-label={etiqueta} aria-pressed={gris && !etiqueta ? Boolean(activo) : undefined} className="flex w-[6.5rem] flex-col items-center gap-2 text-center text-base font-bold active:scale-95">
       <span className={cx('flex h-20 w-20 items-center justify-center rounded-full text-white', rojo ? 'bg-red-600' : gris ? (activo ? 'bg-white/50' : 'bg-white/20') : 'bg-[#16a34a]')}>{children}</span>{texto}
     </button>
   )
