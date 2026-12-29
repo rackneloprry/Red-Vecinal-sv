@@ -17,6 +17,8 @@ import PedirDias, { CalendarioDias, useAgenda } from '../components/PedirDias.js
 import { Contactar } from '../components/Preguntas.jsx'
 import { Hoja, Boton, Cargando, Confirmar, ErrorCaja, InsigniaDemo, cx } from '../components/ui.jsx'
 import { LogoNegocio, BotonFavorito } from '../components/Negocio.jsx'
+import { TrabajosHechos } from '../components/TrabajosHechos.jsx'
+import { resenasDemo } from '../lib/resenasDemo.js'
 import { FotoAmpliable } from '../components/VisorFoto.jsx'
 import { Valoracion, ElegirEstrellas, EstrellasFijas } from '../components/Valoracion.jsx'
 
@@ -133,6 +135,31 @@ function Resenas({ comercio }) {
   )
 }
 
+/** Solo en negocios de ejemplo. Cada reseña dice que es de ejemplo, también si se comparte una captura. */
+function ResenasDeEjemplo({ comercio }) {
+  const d = resenasDemo(comercio)
+  if (!d) return null
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2"><h3 className="text-xl font-black">Reseñas</h3><Valoracion comercio={comercio} grande /></div>
+      <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">Este negocio es de ejemplo. Estas reseñas no son de personas reales.</p>
+      <ul className="space-y-3">
+        {d.lista.map((r) => (
+          <li key={r.id} className="rounded-2xl bg-white p-3 ring-1 ring-stone-200">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-base font-bold">{r.autor}</span><EstrellasFijas n={r.estrellas} />
+              <span className="text-xs text-stone-500">{haceCuanto(r.created_at)}</span>
+              <span className="ml-auto rounded-full bg-stone-200 px-2 py-0.5 text-xs font-bold text-stone-700">Ejemplo</span>
+            </div>
+            <p className="mt-1 text-base text-stone-800">{r.texto}</p>
+            {r.respuesta && <div className="mt-2 rounded-xl bg-stone-50 p-2.5 text-sm ring-1 ring-stone-200"><b>Respuesta del negocio:</b> {r.respuesta}</div>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ListaPrecios({ productos, oficio }) {
   return (
     <ul className="mt-1">
@@ -234,7 +261,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
             <div className="mt-1 flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="text-base leading-snug text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
-                {resenasActivas && comercio.num_resenas > 0 && <Valoracion comercio={comercio} />}
+                {(comercio.es_demo || (resenasActivas && comercio.num_resenas > 0)) && <Valoracion comercio={comercio} />}
                 <Horario comercio={comercio} oficio />
               </div>
               <button type="button" onClick={() => (esMio ? avisar('Este negocio es tuyo. Así lo ven los vecinos') : setContactar(true))} className="mt-0.5 inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-[15px] font-bold text-white active:scale-95"><MessageCircle className="h-5 w-5" /> Contactar</button>
@@ -250,10 +277,11 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
               <BotonFavorito comercio={comercio} />
             </div>
             <p className="text-base text-stone-600">{nombreRubro(taxonomia, comercio)}</p>
-            {resenasActivas && (comercio.num_resenas > 0 ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
+            {(resenasActivas || comercio.es_demo) && (comercio.num_resenas > 0 || comercio.es_demo ? <Valoracion comercio={comercio} grande /> : <p className="text-sm text-stone-500">Sin reseñas todavía</p>)}
           </div>
           <Horario comercio={comercio} />
         </>}
+        {oficio && <TrabajosHechos comercio={comercio} />}
         {comercio.lo_especial && (
           <div className="flex gap-3 rounded-2xl bg-maiz-50 p-3.5 text-amber-950 ring-1 ring-maiz-200">
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-maiz-600" />
@@ -285,7 +313,8 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
           </div>
         )}
         <button type="button" onClick={compartir} className="flex w-full items-center justify-center gap-2 py-2 text-base font-bold text-vecinal-700"><Share2 className="h-5 w-5" /> Compartir este negocio</button>
-        {resenasActivas && <Resenas comercio={comercio} />}
+        {comercio.es_demo && <ResenasDeEjemplo comercio={comercio} />}
+        {resenasActivas && !comercio.es_demo && <Resenas comercio={comercio} />}
       </div>
       {contactar && <Contactar comercio={comercio} onCerrar={() => setContactar(false)} />}
       {verServicios && <HojaServicios comercio={comercio} productos={productos} onCerrar={() => setVerServicios(false)} />}

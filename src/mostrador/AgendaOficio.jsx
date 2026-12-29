@@ -11,6 +11,7 @@ import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { diasDeAgenda, hoySV, sumarDias, DIAS_CORTOS, DIAS_LARGOS, diaSemana, fechaCorta } from '../lib/agendaDias.js'
 import { PasarMes } from '../components/PedirDias.jsx'
+import { EditarTrabajosHechos } from '../components/TrabajosHechos.jsx'
 import TelefonoPublico from '../components/TelefonoPublico.jsx'
 import { Boton, Hoja, Campo, Cargando, ErrorCaja, Interruptor, cx, inputClase } from '../components/ui.jsx'
 
@@ -77,6 +78,7 @@ export default function AgendaOficio({ comercio, onActualizar }) {
         <Campo etiqueta={<span className="flex items-center gap-1"><BadgeDollarSign className="h-4 w-4" /> Tarifa de referencia (opcional)</span>} ayuda='Si lo dejás vacío dice "A convenir".'>
           <input className={inputClase} maxLength={60} placeholder="Ej. $25 / día · Visita desde $10" value={datos.tarifa} onChange={(e) => setDatos((x) => ({ ...x, tarifa: e.target.value }))} />
         </Campo>
+        {comercio.fotos_trabajos !== undefined && <EditarTrabajosHechos comercio={comercio} onActualizar={onActualizar} />}
         <TelefonoPublico comercio={comercio} onActualizar={onActualizar} />
         <div className="space-y-1 rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
           <Interruptor id="recibe-llamadas" activo={comercio.recibe_llamadas !== false} onChange={(v) => onActualizar({ recibe_llamadas: v })} etiqueta="Recibir llamadas por la app" />

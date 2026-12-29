@@ -1583,4 +1583,11 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('reagendar más de 5 veces', U.cli, `select pedir_cambio_cita($1,$2,'15:30')`, [c1.id, d5])
   await falla('usar la revisión interna', U.cli, `select revisar_hora_cita(c, $2, '15:30') from citas c where id=$1`, [c1.id, d5])
   await db.exec(leer('../revertir/050_revertir.sql')); await db.exec(leer('../migraciones/050_reagendar_cita.sql')); await db.exec(leer('../migraciones/050_reagendar_cita.sql')); ok(true, 'reagendar: se puede deshacer y volver a poner')
+
+  // 051: trabajos hechos
+  const fotosDe = async (u, l) => (await como(u, `update comercios set fotos_trabajos=$2 where id=$1 returning cardinality(fotos_trabajos) n`, [of.id, l])).rows[0]?.n
+  ok(await fotosDe(of.owner_id, ['https://a/1.webp', 'https://a/2.webp']) === 2, 'trabajos hechos: el dueño las sube')
+  ok(!(await fotosDe(U.otro, [])), 'trabajos hechos: otro no las toca')
+  await falla('más de 10 fotos', of.owner_id, `update comercios set fotos_trabajos=$2 where id=$1`, [of.id, Array(11).fill('x')])
+  await db.exec(leer('../revertir/051_revertir.sql')); await db.exec(leer('../migraciones/051_trabajos_hechos.sql')); await db.exec(leer('../migraciones/051_trabajos_hechos.sql')); ok(true, 'trabajos hechos: se puede deshacer y volver a poner')
 }

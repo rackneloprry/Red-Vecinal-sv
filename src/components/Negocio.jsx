@@ -91,7 +91,7 @@ export function NombreNegocio({ comercio }) {
     <h3>
       <button type="button" onClick={() => abrirPerfil(comercio.id)} aria-label={`Ver el perfil de ${comercio.nombre}`} className="-my-1.5 w-full py-1.5 text-left font-bold leading-tight text-stone-900 active:text-vecinal-700">
         {comercio.nombre}<ChevronRight className="ml-0.5 inline h-4 w-4 align-[-2px] text-stone-400" /> <InsigniaDemo visible={comercio.es_demo} className="align-middle" />
-        {resenasActivas && comercio.num_resenas > 0 && <span className="mt-0.5 block text-sm"><Valoracion comercio={comercio} /></span>}
+        {(comercio.es_demo || (resenasActivas && comercio.num_resenas > 0)) && <span className="mt-0.5 block text-sm"><Valoracion comercio={comercio} /></span>}
       </button>
     </h3>
   )

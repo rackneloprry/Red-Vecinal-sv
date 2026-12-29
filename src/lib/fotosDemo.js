@@ -24,6 +24,13 @@ const F = {
   '7a59b6bc-aa72-496e-9a0e-4c4eef6bed42': [30021734, { Camisa: 6068961, Pantalón: 2129970, Tenis: 11545378 }],
   'cba6e433-4427-44f5-9789-8831aa80005b': [3997384, { Manicure: 4677846, 'Uñas acrílicas': 10632142, Pedicure: 17056222, Pestañas: 7755523 }],
 }
+// Trabajos hechos de los oficios de ejemplo
+const T = {
+  'dd603d86-6548-4fb0-95b6-9a098a3ef213': [12276522, 6835174, 11806476, 19688828, 38561969, 10443918],
+  'a7ca5108-206d-4e3d-8d0e-a738265c5e44': [15591111, 7031719, 33792074, 5691588, 6419128],
+  'cef2eb9e-f62c-467a-b7de-03e91a6b5a72': [18655878, 7203775, 7873720, 27689900],
+  'e8e9b33f-36e4-43a7-8296-a3ce375fdaa9': [4717526, 33995724, 15621210],
+}
 const url = (n) => (n ? `/fotos-demo/${n}` : null)
 
 /** Pone las fotos de muestra en el catálogo ya cargado (solo en los de ejemplo y donde no haya foto propia). */
@@ -34,7 +41,7 @@ export function conFotosDemo({ comercios, porComercio }) {
       const f = c.es_demo && F[c.id]
       if (!f) return c
       productos[c.id] = (porComercio[c.id] ?? []).map((p) => (p.imagen_url ? p : { ...p, imagen_url: url(Object.entries(f[1]).find(([k]) => p.nombre.startsWith(k))?.[1]) }))
-      return c.logo_url ? c : { ...c, logo_url: url(f[0]) }
+      return { ...c, logo_url: c.logo_url ?? url(f[0]), fotos_trabajos: c.fotos_trabajos?.length ? c.fotos_trabajos : (T[c.id] ?? []).map(url) }
     }),
     porComercio: productos,
   }
