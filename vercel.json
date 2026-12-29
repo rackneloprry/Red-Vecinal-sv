@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/fotos-demo/:id(\\d+)", "destination": "https://images.pexels.com/photos/:id/pexels-photo-:id.jpeg?auto=compress&cs=tinysrgb&w=600" },
+    { "source": "/fotos-demo/:id(\\d+)", "destination": "https://images.pexels.com/photos/:id/pexels-photo-:id.jpeg?auto=compress&cs=tinysrgb&w=800" },
     { "source": "/((?!assets/|api/|.*\\..*).*)", "destination": "/index.html" }
   ],
   "headers": [

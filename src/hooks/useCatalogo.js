@@ -1,4 +1,5 @@
 import { supabase, q } from '../lib/supabase.js'
+import { conFotosDemo } from '../lib/fotosDemo.js'
 import { useConsulta } from './useConsulta.js'
 
 /** Catálogo de comercios activos y sus productos, en vivo. */
@@ -10,6 +11,6 @@ export function useCatalogo() {
     ])
     const porComercio = {}
     for (const p of productos) (porComercio[p.comercio_id] ??= []).push(p)
-    return { comercios, porComercio }
+    return conFotosDemo({ comercios, porComercio })
   }, [], { tablas: [{ tabla: 'comercios' }, { tabla: 'productos_servicios' }], guardarComo: 'catalogo' })
 }
