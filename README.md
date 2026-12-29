@@ -121,6 +121,7 @@ El script crea todo esto, y se puede volver a ejecutar sin romper nada:
   - `047_servicios_grupos.sql`: servicios por grupos y precios inventados en los negocios de ejemplo de oficios.
   - `048_contactar_llamadas.sql`: preguntar a un oficio, chat cuando responde y llamadas dentro de la app (sin grabar). Función `llamada-red`; para que conecte con datos móviles necesita los secretos `CLOUDFLARE_TURN_ID` y `CLOUDFLARE_TURN_TOKEN`.
   - `049_recibe_preguntas.sql`: el vecino elige a qué tiendas preguntar (hasta 15) y cada tienda decide si recibe preguntas (`comercios.recibe_preguntas`).
+  - `050_reagendar_cita.sql`: el vecino pide otra hora para su cita; si ya estaba confirmada, no se mueve hasta que el negocio acepte.
 - **Lista de colonias:** después de `schema.sql` o de la 010, ejecutá `supabase/datos/colonias_sv.sql` (unas 5,500 colonias, caseríos y pueblos de OpenStreetMap, © colaboradores de OpenStreetMap, licencia ODbL). Se puede re-ejecutar: no duplica ni pisa colonias.
 - También podés volver a ejecutar `schema.sql` completo. Tampoco borra datos.
 

@@ -7,7 +7,7 @@ import { Plus, Trash2, CalendarDays, Store, Home, CheckCircle2, PlayCircle, XCir
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { hoyLocal, horaTexto, DIAS, DIAS_CORTOS, usd, direccionTexto, enlaceMapa } from '../lib/formato.js'
+import { hoyLocal, horaTexto, fechaLarga, DIAS, DIAS_CORTOS, usd, direccionTexto, enlaceMapa } from '../lib/formato.js'
 import { ESTADO_CITA } from '../lib/negocio.js'
 import { sonarTimbre } from '../lib/alertas.js'
 import { Boton, Hoja, Campo, inputClase, Interruptor, ErrorCaja, Cargando, Vacio, Segmentado, cx } from '../components/ui.jsx'
@@ -72,19 +72,49 @@ function Horarios({ comercio, onActualizar, esDueno }) {
   )
 }
 
+/** Vecinos que piden pasar su cita confirmada a otra hora (migración 050), sin importar el día. */
+function PidenCambio({ comercio, turnoAbierto, onListo }) {
+  const { avisar } = useApp()
+  const [enviando, setEnviando] = useState(null)
+  const d = useConsulta(() => q(supabase.from('citas').select('*').eq('comercio_id', comercio.id).eq('estado', 'confirmada').eq('cambio_estado', 'pedido').order('cambio_at')), [comercio.id],
+    { tablas: [{ tabla: 'citas', filtro: `comercio_id=eq.${comercio.id}` }], onCambio: (p) => { if (p.eventType === 'UPDATE' && p.new?.cambio_estado === 'pedido' && turnoAbierto) sonarTimbre(1) } })
+  const responder = async (c, acepta) => {
+    setEnviando(c.id)
+    try {
+      await rpc('responder_cambio_cita', { p_cita: c.id, p_acepta: acepta, p_fecha: c.cambio_fecha, p_hora: c.cambio_hora })
+      avisar(acepta ? 'Listo, quedó a la nueva hora' : 'Le avisamos que sigue a su hora'); onListo()
+    } catch (e) { avisar(e.message, 'error') } finally { setEnviando(null); d.recargar() }
+  }
+  return (d.data ?? []).map((c) => (
+    <article key={c.id} className="rounded-2xl bg-white p-4 ring-2 ring-comal-500">
+      <p className="text-base font-bold text-stone-700">{c.cliente_nombre || 'Un vecino'} pide cambiar su cita</p>
+      <p className="mt-1 text-lg font-black leading-snug text-stone-900 first-letter:uppercase">{fechaLarga(c.cambio_fecha)} · {horaTexto(c.cambio_hora)}</p>
+      <p className="text-[15px] text-stone-600">Ahora: {fechaLarga(c.fecha)} · {horaTexto(c.hora_inicio)}</p>
+      <p className="text-[15px] text-stone-600">{c.servicio_nombre}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Boton cargando={enviando === c.id} onClick={() => responder(c, true)}>Aceptar</Boton>
+        <Boton variante="contorno" disabled={enviando === c.id} onClick={() => responder(c, false)}>No puedo</Boton>
+      </div>
+    </article>
+  ))
+}
+
 function CitasDelDia({ comercio, turnoAbierto }) {
   const { avisar } = useApp()
   const [fecha, setFecha] = useState(hoyLocal())
   const citas = useConsulta(() => q(supabase.from('citas').select('*').eq('comercio_id', comercio.id).eq('fecha', fecha).order('hora_inicio')), [comercio.id, fecha],
     { tablas: [{ tabla: 'citas', filtro: `comercio_id=eq.${comercio.id}` }], onCambio: (p) => { if (p.eventType === 'INSERT' && turnoAbierto) sonarTimbre(1) } })
   const cambiar = async (c, estado) => { try { await rpc('actualizar_estado_cita', { p_cita: c.id, p_estado: estado }); citas.recargar() } catch (e) { avisar(e.message, 'error') } }
-  const dias = Array.from({ length: 7 }, (_, k) => hoyLocal(k))
+  // Los vecinos agendan hasta 14 días adelante
+  const dias = Array.from({ length: 15 }, (_, k) => hoyLocal(k))
+  const conCitas = useConsulta(async () => new Set((await q(supabase.from('citas').select('fecha').eq('comercio_id', comercio.id).in('estado', ['pendiente', 'confirmada', 'en_atencion']).gte('fecha', hoyLocal()))).map((c) => c.fecha)), [comercio.id], { tablas: [{ tabla: 'citas', filtro: `comercio_id=eq.${comercio.id}` }] })
   return (
     <div className="space-y-3">
+      <PidenCambio comercio={comercio} turnoAbierto={turnoAbierto} onListo={citas.recargar} />
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {dias.map((d, k) => {
           const dow = new Date(`${d}T12:00:00Z`).getUTCDay()
-          return <button key={d} type="button" onClick={() => setFecha(d)} className={cx('w-14 shrink-0 rounded-xl border-2 py-1.5 text-center', fecha === d ? 'border-vecinal-600 bg-vecinal-50' : 'border-stone-200 bg-white')}><span className="block text-[10px] font-bold uppercase text-stone-500">{k === 0 ? 'Hoy' : DIAS_CORTOS[dow]}</span><span className="text-lg font-black">{Number(d.slice(8))}</span></button>
+          return <button key={d} type="button" onClick={() => setFecha(d)} className={cx('w-14 shrink-0 rounded-xl border-2 py-1.5 text-center', fecha === d ? 'border-vecinal-600 bg-vecinal-50' : 'border-stone-200 bg-white')}><span className="block text-[10px] font-bold uppercase text-stone-500">{k === 0 ? 'Hoy' : DIAS_CORTOS[dow]}</span><span className="block text-lg font-black leading-tight">{Number(d.slice(8))}</span><span aria-label={conCitas.data?.has(d) ? 'Con citas' : undefined} className={cx('mx-auto block h-1.5 w-1.5 rounded-full', conCitas.data?.has(d) && 'bg-comal-500')} /></button>
         })}
       </div>
       <ErrorCaja error={citas.error} onReintentar={citas.recargar} />

@@ -1549,4 +1549,38 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('más de 15 preguntas en una hora', U.cli, `select preguntar_tiendas('¿Tiene pollo?', $1, 'c10-1')`, [mas])
   await db.query(`delete from comercios where id = any($1)`, [mas])
   await db.exec(leer('../revertir/049_revertir.sql')); await db.exec(leer('../migraciones/049_recibe_preguntas.sql')); await db.exec(leer('../migraciones/049_recibe_preguntas.sql')); ok(true, 'preguntas: se puede deshacer y volver a poner')
+
+  // 050: reagendar una cita
+  await db.query(`delete from penalizaciones where cliente_id=$1`, [U.cli])
+  const nc = (await db.query(`insert into comercios(owner_id,nombre,categoria,subcategoria,colonia_id,pasaje,casa,estado_aprobacion,agenda_activa) values ($1,'Prueba citas','belleza','unas','c10-1','1','1','activo',true) returning id`, [U.dueno])).rows[0].id
+  const ns = (await db.query(`insert into productos_servicios(comercio_id,nombre,precio,tipo,duracion_min) values ($1,'Manicure',6,'servicio',60) returning id`, [nc])).rows[0].id
+  await db.query(`insert into disponibilidad_servicios(comercio_id,dia_semana,hora_inicio,hora_fin,modalidades) select $1,g,'08:00','17:00',array['en_local'] from generate_series(0,6) g`, [nc])
+  const dm = async (n) => (await db.query(`select (hoy_sv()+$1::int)::text d`, [n])).rows[0].d
+  const [d3, d5] = [await dm(3), await dm(5)]
+  const agenda = (u, f, h) => uno(u, `select *, fecha::text f from agendar_cita($1::jsonb)`, [JSON.stringify({ servicio_id: ns, fecha: f, hora_inicio: h, modalidad: 'en_local', cliente_nombre: 'Ana' })])
+  const pc = (u, id, f, h) => uno(u, `select *, fecha::text f, cambio_fecha::text cf from pedir_cambio_cita($1,$2,$3)`, [id, f, h])
+  const rc = (u, id, a, f, h) => uno(u, `select *, fecha::text f from responder_cambio_cita($1,$2,$3,$4)`, [id, a, f, h])
+  const c1 = await agenda(U.cli, d3, '10:00'); await agenda(U.otro, d5, '09:00')
+  let x = await pc(U.cli, c1.id, d3, '10:30')
+  ok(x.hora_inicio === '10:30:00' && x.hora_fin === '11:30:00' && x.estado === 'pendiente' && !x.cambio_estado, 'reagendar: sin confirmar se cambia de una vez, aunque choque con su propia hora')
+  await como(U.dueno, `select actualizar_estado_cita($1,'confirmada')`, [c1.id])
+  await falla('reagendar la cita de otro', U.otro, `select pedir_cambio_cita($1,$2,'14:00')`, [c1.id, d5])
+  await falla('reagendar a una hora ocupada', U.cli, `select pedir_cambio_cita($1,$2,'09:30')`, [c1.id, d5])
+  await falla('reagendar fuera de horario', U.cli, `select pedir_cambio_cita($1,$2,'16:30')`, [c1.id, d5])
+  await falla('reagendar a la misma hora', U.cli, `select pedir_cambio_cita($1,$2,'10:30')`, [c1.id, d3])
+  await falla('reagendar al pasado', U.cli, `select pedir_cambio_cita($1,hoy_sv()-1,'10:00')`, [c1.id])
+  x = await pc(U.cli, c1.id, d5, '14:00')
+  ok(x.f === d3 && x.hora_inicio === '10:30:00' && x.cambio_estado === 'pedido' && x.cf === d5, 'reagendar: confirmada sigue a su hora mientras responden')
+  await falla('el vecino acepta su propio cambio', U.cli, `select responder_cambio_cita($1,true,$2,'14:00')`, [c1.id, d5])
+  await falla('el negocio acepta una hora que ya no es', U.dueno, `select responder_cambio_cita($1,true,$2,'15:00')`, [c1.id, d5])
+  x = await rc(U.dueno, c1.id, false, d5, '14:00'); ok(x.f === d3 && x.cambio_estado === 'rechazado' && x.estado === 'confirmada', 'reagendar: si no puede, la cita sigue igual')
+  await pc(U.cli, c1.id, d5, '14:00'); x = await pc(U.cli, c1.id, null, null); ok(!x.cambio_estado && x.f === d3, 'reagendar: el vecino se arrepiente')
+  await pc(U.cli, c1.id, d5, '14:00'); await agenda(U.otro, d5, '14:30')
+  await falla('aceptar una hora que se ocupó', U.dueno, `select responder_cambio_cita($1,true,$2,'14:00')`, [c1.id, d5])
+  await pc(U.cli, c1.id, d5, '11:00'); x = await rc(U.dueno, c1.id, true, d5, '11:00')
+  const oc = (await db.query(`select fecha::text f, hora_inicio h from agenda_ocupada where cita_id=$1`, [c1.id])).rows
+  ok(x.f === d5 && x.hora_fin === '12:00:00' && x.estado === 'confirmada' && oc.length === 1 && oc[0].f === d5 && oc[0].h === '11:00:00', 'reagendar: aceptada se mueve y libera la hora anterior')
+  await falla('reagendar más de 5 veces', U.cli, `select pedir_cambio_cita($1,$2,'15:30')`, [c1.id, d5])
+  await falla('usar la revisión interna', U.cli, `select revisar_hora_cita(c, $2, '15:30') from citas c where id=$1`, [c1.id, d5])
+  await db.exec(leer('../revertir/050_revertir.sql')); await db.exec(leer('../migraciones/050_reagendar_cita.sql')); await db.exec(leer('../migraciones/050_reagendar_cita.sql')); ok(true, 'reagendar: se puede deshacer y volver a poner')
 }

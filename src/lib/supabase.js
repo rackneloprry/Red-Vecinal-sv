@@ -61,6 +61,8 @@ const AVISAN = {
   agendar_cita: (a, r) => ['cita', r?.id],
   actualizar_estado_cita: (a) => ['cita', a?.p_cita],
   cancelar_cita_cliente: (a) => ['cita', a?.p_cita],
+  pedir_cambio_cita: (a) => ['cambio_cita', a?.p_fecha ? a?.p_cita : null],
+  responder_cambio_cita: (a) => ['cambio_cita', a?.p_cita],
 }
 
 /** Llama una función RPC. */

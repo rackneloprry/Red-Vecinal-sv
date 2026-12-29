@@ -3,16 +3,17 @@
  *   · citas con hora (barbería, uñas), días con un oficio y visitas para ver un trabajo publicado.
  *   · ProximaCita: la tarjeta de Inicio con lo que sigue.
  */
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarCheck, CalendarClock, CalendarDays, ChevronRight, MessageCircle } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { supabase, q } from '../lib/supabase.js'
+import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { hoySV, sumarDias, textoDias } from '../lib/agendaDias.js'
 import { horaTexto, usd } from '../lib/formato.js'
-import { Cargando, ErrorCaja, Vacio, cx } from '../components/ui.jsx'
+import { Boton, Cargando, ErrorCaja, Hoja, Vacio, cx } from '../components/ui.jsx'
 import { useMisDias, useTarjetasDias } from './MisDias.jsx'
+import { ElegirHora, useAgendaDe, useHorasLibres } from './HorasLibres.jsx'
 import { TarjetaAgenda } from './TarjetaAgenda.jsx'
 
 const laHora = (h) => horaTexto(h).replace(' ', '\u00a0') // que "PM" no quede solo en otra línea
@@ -60,7 +61,7 @@ export function useMisCitas(uid) {
 
 export function MisCitas({ m, destacada, onCancelar }) {
   const dias = useTarjetasDias(m.dias)
-  const dibujar = (e, pasada) => (e.tipo === 'dias' ? dias.tarjeta(e.x, pasada) : e.tipo === 'visita' ? <Visita key={e.id} v={e.x} e={e} /> : <Cita key={e.id} c={e.x} pasada={pasada} destacada={destacada === e.id} onCancelar={onCancelar} />)
+  const dibujar = (e, pasada) => (e.tipo === 'dias' ? dias.tarjeta(e.x, pasada) : e.tipo === 'visita' ? <Visita key={e.id} v={e.x} e={e} /> : <Cita key={e.id} c={e.x} pasada={pasada} destacada={destacada === e.id} onCancelar={onCancelar} onCambio={m.recargar} />)
   if (!m.lista) return <Cargando />
   return (
     <div className="space-y-3">
@@ -76,20 +77,55 @@ export function MisCitas({ m, destacada, onCancelar }) {
 
 const ESTADO = { pendiente: 'espera', confirmada: 'confirmada', en_atencion: 'atencion', completada: 'terminada', cancelada: 'cancelada' }
 
-function Cita({ c, pasada, destacada, onCancelar }) {
+function Cita({ c, pasada, destacada, onCancelar, onCambio }) {
+  const { avisar } = useApp()
+  const [mover, setMover] = useState(false)
   const abierta = ['pendiente', 'confirmada'].includes(c.estado) && !pasada
+  const pedido = abierta && c.cambio_estado === 'pedido' // espera al negocio (migración 050)
+  const cuandoPide = c.cambio_fecha && `${cuandoEs(c.cambio_fecha).toLowerCase()} · ${laHora(c.cambio_hora)}`
+  const retirar = async () => { try { await rpc('pedir_cambio_cita', { p_cita: c.id }); avisar('Listo, tu cita sigue igual') } catch (e) { avisar(e.message, 'error') } finally { onCambio() } }
   const vencida = pasada && ['pendiente', 'confirmada', 'en_atencion'].includes(c.estado)
   return (
     <TarjetaAgenda estado={vencida ? 'terminada' : ESTADO[c.estado]} etiqueta={vencida ? 'Ya pasó' : c.estado === 'cancelada' && c.cancelada_por === 'comercio' ? 'La canceló el negocio' : undefined} destacada={destacada}
       cuando={`${cuandoEs(c.fecha)} · ${laHora(c.hora_inicio)}`} nombre={corto(c.comercios?.nombre)} texto={`${c.servicio_nombre} · ${usd(c.precio)}`}>
       {!pasada && <p className="text-[15px] text-stone-600">{c.modalidad === 'en_local' ? 'Vas al local' : 'Llegan a tu casa'}. Pagás al terminar.</p>}
+      {pedido && <p className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-base text-sky-950 ring-1 ring-sky-200">Pediste cambiarla para <b>{cuandoPide}</b>. Mientras te responden, sigue a su hora.</p>}
+      {abierta && c.cambio_estado === 'rechazado' && <p className="mt-3 rounded-xl bg-stone-100 px-3 py-2 text-base text-stone-700">No pueden a la hora que pediste: {cuandoPide}. Tu cita sigue igual.</p>}
       {abierta && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          {pedido ? <Boton variante="contorno" onClick={retirar}>Dejarla como está</Boton> : c.cambio_estado !== undefined && <Boton onClick={() => setMover(true)}><CalendarClock className="h-5 w-5" /> Reagendar</Boton>}
           <Link to={`/negocio/${c.comercio_id}`} className="inline-flex min-h-[44px] items-center rounded-xl bg-white px-4 text-base font-bold text-stone-800 ring-1 ring-stone-300">Ver negocio</Link>
           <button type="button" onClick={() => onCancelar(c)} className="min-h-[44px] px-2 text-sm font-bold text-stone-600 underline">Cancelar</button>
         </div>
       )}
+      {mover && <Reagendar c={c} onCerrar={() => setMover(false)} onListo={onCambio} />}
     </TarjetaAgenda>
+  )
+}
+
+function Reagendar({ c, onCerrar, onListo }) {
+  const { avisar } = useApp()
+  const [enviando, setEnviando] = useState(false)
+  const agenda = useAgendaDe(c.comercio_id)
+  const min = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+  const libres = useHorasLibres(agenda.data, c.modalidad, min(c.hora_fin) - min(c.hora_inicio), c)
+  const { elegida } = libres
+  const confirmada = c.estado === 'confirmada'
+  const enviar = async () => {
+    setEnviando(true)
+    try {
+      await rpc('pedir_cambio_cita', { p_cita: c.id, p_fecha: elegida.fecha, p_hora: elegida.hora })
+      avisar(confirmada ? 'Enviado. Te avisamos cuando te responda' : 'Listo, cambiaste la hora'); onListo(); onCerrar()
+    } catch (e) { avisar(e.message, 'error'); agenda.recargar() } finally { setEnviando(false) }
+  }
+  return (
+    <Hoja abierta onCerrar={onCerrar} titulo="Reagendar" pie={<Boton tamano="lg" className="w-full" disabled={!elegida} cargando={enviando} onClick={enviar}>{elegida ? `${confirmada ? 'Pedir' : 'Cambiar a'} ${cuandoEs(elegida.fecha).toLowerCase()} · ${laHora(elegida.hora)}` : 'Elegí día y hora'}</Boton>}>
+      <div className="space-y-5">
+        <p className="text-base text-stone-700">Ahora la tenés <b>{cuandoEs(c.fecha).toLowerCase()} · {laHora(c.hora_inicio)}</b>.{confirmada && ' Sigue a esa hora hasta que el negocio acepte el cambio.'}</p>
+        <ErrorCaja error={agenda.error} onReintentar={agenda.recargar} />
+        {agenda.cargando && !agenda.data ? <Cargando /> : <ElegirHora {...libres} numeros={false} />}
+      </div>
+    </Hoja>
   )
 }
 
@@ -115,7 +151,7 @@ export function ProximaCita() {
   const responder = e.estado === 'propuesta'
   const Icono = responder ? CalendarClock : CalendarCheck
   const nombre = corto(e.x.comercios?.nombre)
-  const estado = ['pendiente'].includes(e.estado) ? 'Falta que la aprueben' : e.estado === 'en_atencion' ? 'Te están atendiendo' : 'Confirmada'
+  const estado = ['pendiente'].includes(e.estado) ? 'Falta que la aprueben' : e.estado === 'en_atencion' ? 'Te están atendiendo' : e.x.cambio_estado === 'pedido' ? 'Pediste otra hora' : 'Confirmada'
   return (
     <Link to="/mis-pedidos?vista=citas" className={cx('flex items-center gap-3 rounded-2xl p-4 active:scale-[.99]', responder ? 'bg-comal-500 text-white' : 'bg-white text-stone-900 ring-1 ring-stone-200')}>
       <Icono className={cx('h-8 w-8 shrink-0', !responder && 'text-vecinal-700')} />

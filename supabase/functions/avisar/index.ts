@@ -251,6 +251,23 @@ Deno.serve(async (req) => {
       if (!esCliente && c.estado === 'cancelada') return json({ enviados: await alVecino(`❌ ${eq.nombre} canceló tu cita`) })
       return json({ enviados: 0 })
     }
+    // Reagendar una cita (050)
+    if (cuerpo.tipo === 'cambio_cita') {
+      const { data: c } = await db.from('citas').select('*').eq('id', cuerpo.id).single()
+      if (!c?.cambio_at) return json({ enviados: 0 })
+      const eq = await equipoDe(c.comercio_id)
+      const esCliente = c.cliente_id === uid
+      if (!esCliente && !eq.ids.includes(uid)) return json({ error: 'No es tuyo' }, 403)
+      if (!(await primeraVez(`cc:${c.id}:${c.cambio_at}`))) return json({ enviados: 0 })
+      const cuando = (f: string, h: string) => new Date(`${f}T${h}-06:00`).toLocaleString('es-SV', { timeZone: 'America/El_Salvador', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
+      const etiqueta = `turno-${c.id}`
+      if (esCliente && (c.cambio_estado === 'pedido' || (!c.cambio_estado && c.estado === 'pendiente'))) {
+        const pide = c.cambio_estado === 'pedido'
+        return json({ enviados: await mandar(eq.ids.filter((x) => x !== uid), { titulo: pide ? '📅 Piden cambiar una cita' : '📅 Cambió la hora de una cita', cuerpo: CORTO, detalle: `${c.cliente_nombre || 'Un vecino'} · ${pide ? cuando(c.cambio_fecha, c.cambio_hora) : cuando(c.fecha, c.hora_inicio)}`, url: '/mostrador?ver=agenda', etiqueta }, eq) })
+      }
+      if (!esCliente && ['aceptado', 'rechazado'].includes(c.cambio_estado)) return json({ enviados: await mandar([c.cliente_id], { titulo: c.cambio_estado === 'aceptado' ? `✅ ${eq.nombre} aceptó el cambio` : `${eq.nombre} no puede a esa hora`, cuerpo: `${c.cambio_estado === 'aceptado' ? 'Tu cita es' : 'Tu cita sigue'} el ${cuando(c.fecha, c.hora_inicio)}`, url: '/mis-pedidos', etiqueta }) })
+      return json({ enviados: 0 })
+    }
     // Trabajos que publica un vecino (040)
     if (cuerpo.tipo === 'trabajo') {
       const { data: t } = await db.from('trabajos').select('*').eq('id', cuerpo.id).single()
