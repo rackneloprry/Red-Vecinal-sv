@@ -31,7 +31,10 @@ import Checkout from './Checkout.jsx'
 import { FiadoProvider } from './Fiado.jsx'
 import { useCatalogo } from '../hooks/useCatalogo.js'
 import { useAvisoRespuestas } from './Pedir.jsx'
-import { horaSV } from '../lib/entender.js'
+import { horaSV, renglonesDeFrase } from '../lib/entender.js'
+import { juntar } from '../lib/compras.js'
+import { leerPref, guardarPref } from '../lib/prefs.js'
+import { BarraVarios, ResultadoVarios } from './BuscadorVarios.jsx'
 
 const PESTANAS = [
   { id: 'comida', nombre: 'Comida', largo: 'Comida y Diario', icono: UtensilsCrossed },
@@ -94,6 +97,12 @@ export default function VecinoApp() {
   const [vista, setVista] = useState('inicio')
   const [subInicial, setSubInicial] = useState(null)
   const [busqueda, setBusqueda] = useState('')
+  // Varios productos a la vez: quedan en el teléfono por si cierra la app a medias
+  const [elegidos, setElegidosEstado] = useState(() => leerPref('buscador:elegidos', []))
+  const [buscado, setBuscado] = useState(false)
+  const [sugiriendo, setSugiriendo] = useState(false) // con las sugerencias abiertas, lo de abajo no se mueve
+  const setElegidos = useCallback((x) => { setElegidosEstado(x); guardarPref('buscador:elegidos', x.length ? x : null); if (!x.length) setBuscado(false) }, [])
+  useBotonAtras(buscado, () => setBuscado(false))
   const [editando, setEditando] = useState(false)
   const [checkout, setCheckout] = useState(false)
   const catalogo = useCatalogo()
@@ -215,11 +224,20 @@ export default function VecinoApp() {
             ) : <h1 className="mt-3.5 text-[28px] font-black leading-tight">¿Qué necesitás hoy?</h1>}
           </>
         ) : <h1 className="text-[22px] font-black leading-tight">{titulo}</h1>}
-        <div ref={cajaBuscar} className="mt-3 flex items-center gap-2.5 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5">
-          <Search className="h-[22px] w-[22px] shrink-0 text-stone-500" />
-          <input ref={campoBuscar} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar"
-            placeholder={vista === 'inicio' ? 'Ej. tortillas, huevos, barbero' : `Buscar en ${actual?.largo ?? 'la Red'}…`} className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[17px] text-stone-900 outline-none placeholder:text-stone-400" />
-          <BotonVozBuscar onTexto={setBusqueda} />
+        <div ref={cajaBuscar}>
+          {vista === 'inicio' ? (
+            <BarraVarios campo={campoBuscar} texto={busqueda} onTexto={setBusqueda} elegidos={elegidos} onElegidos={setElegidos} buscado={buscado} abierto={sugiriendo} setAbierto={setSugiriendo} catalogo={catalogo.data} ranking={ranking}
+              onBuscar={(items) => setBuscado(items.length > 0)} onNegocio={(c) => { setBusqueda(''); abrirPerfil(c.id) }}>
+              <BotonVozBuscar onTexto={(t) => { const r = renglonesDeFrase(t); if (r.length > 1 || elegidos.length) { setElegidos(juntar(elegidos, r)); setBusqueda('') } else setBusqueda(t) }} />
+            </BarraVarios>
+          ) : (
+            <div className="mt-3 flex items-center gap-2.5 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5">
+              <Search className="h-[22px] w-[22px] shrink-0 text-stone-500" />
+              <input ref={campoBuscar} type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar"
+                placeholder={`Buscar en ${actual?.largo ?? 'la Red'}…`} className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[17px] text-stone-900 outline-none placeholder:text-stone-400" />
+              <BotonVozBuscar onTexto={setBusqueda} />
+            </div>
+          )}
         </div>
       </div>
       <MenuLateral abierto={menu} onCerrar={cerrarMenu} onIr={ir} onDireccion={() => setEditando(true)} />
@@ -229,7 +247,7 @@ export default function VecinoApp() {
         {catalogo.error && <ErrorCaja error={catalogo.error} onReintentar={catalogo.recargar} />}
         {catalogo.cargando && !catalogo.data ? <Cargando /> : (
           <>
-            {vista === 'inicio' && <Inicio {...props} onIr={ir} />}
+            {vista === 'inicio' && (buscado && elegidos.length > 0 ? <ResultadoVarios elegidos={elegidos} onElegidos={setElegidos} catalogo={catalogo.data} abrirCarrito={props.abrirCarrito} onOtro={irABuscar} /> : <Inicio {...props} busqueda={sugiriendo ? '' : busqueda} onIr={ir} />)}
             {vista === 'comida' && <ComidaTab key={`c-${subInicial}`} {...props} subInicial={subInicial} />}
             {vista === 'servicios' && <ServiciosTab key={`s-${subInicial}`} {...props} subInicial={subInicial} />}
             {vista === 'garaje' && <GarajeTab busqueda={busqueda} />}
@@ -284,7 +302,7 @@ export default function VecinoApp() {
       {modalAgregar}
       {checkout && catalogo.data && (
         <Checkout catalogo={catalogo.data} onCerrar={() => setCheckout(false)}
-          onCreado={(pedido) => { setCheckout(false); navigate(`/mis-pedidos?nuevo=${pedido.id}`) }} />
+          onCreado={(pedido) => { setElegidos([]); setCheckout(false); navigate(`/mis-pedidos?nuevo=${pedido.id}`) }} />
       )}
     </div>
     </FiadoProvider>

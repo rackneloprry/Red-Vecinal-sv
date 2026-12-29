@@ -13,49 +13,12 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
-import { renglonesDeFrase, buscarEn, raiz, paquetesPara } from '../lib/entender.js'
+import { renglonesDeFrase } from '../lib/entender.js'
+import { comparar, juntar } from '../lib/compras.js'
 import { usd } from '../lib/formato.js'
 import { Boton, Hoja, Vacio, Cargando, ErrorCaja, Confirmar, cx, inputClase } from '../components/ui.jsx'
 import { CajaFrase, PreguntarHoja, useTiendasCercanas } from './Pedir.jsx'
 import { useCatalogo } from '../hooks/useCatalogo.js'
-
-/** Mejor producto de una tienda para un renglón de la lista (con existencia). */
-function mejorEn(renglon, productos) {
-  const op = buscarEn(renglon.texto, productos, 0.75).filter((p) => p.stock == null || p.stock > 0)
-  return op[0] ?? null
-}
-
-/** Compara una lista contra varias tiendas. */
-export function comparar(items, tiendas, porComercio) {
-  const porTienda = tiendas.map((c) => {
-    const lineas = items.map((it) => {
-      const p = mejorEn(it, porComercio[c.id] ?? [])
-      // "6 huevos" en una tienda que solo vende cartón de 30 → 1 cartón
-      const cant = p ? paquetesPara(p, it.cantidad || 1) : 0
-      return { it, p, cant, costo: p ? Number(p.precio) * cant : 0 }
-    })
-    const tiene = lineas.filter((l) => l.p)
-    return { comercio: c, lineas, tiene: tiene.length, total: tiene.reduce((s, l) => s + l.costo, 0) }
-  }).sort((a, b) => b.tiene - a.tiene || a.total - b.total)
-
-  // Lo más barato de cada renglón, en cualquier tienda
-  const porRenglon = items.map((it, i) => {
-    const opciones = porTienda.map((t) => ({ comercio: t.comercio, ...t.lineas[i] })).filter((x) => x.p).sort((a, b) => a.costo - b.costo)
-    return { it, opciones }
-  })
-  const nadie = porRenglon.filter((r) => !r.opciones.length).map((r) => r.it)
-  const plan = {}
-  for (const r of porRenglon) {
-    const mejor = r.opciones[0]
-    if (!mejor) continue
-    const k = mejor.comercio.id;
-    (plan[k] ??= { comercio: mejor.comercio, lineas: [], total: 0 }).lineas.push(mejor)
-    plan[k].total += mejor.costo
-  }
-  const grupos = Object.values(plan).sort((a, b) => b.lineas.length - a.lineas.length)
-  return { porTienda, porRenglon, nadie, plan: { grupos, total: grupos.reduce((s, g) => s + g.total, 0) } }
-}
-
 
 function useMiTienda(cercanas) {
   const { perfil, sesion } = useApp()
@@ -188,13 +151,7 @@ function DetalleLista({ lista, catalogo, cercanas, miTienda, elegirMiTienda, onI
   const agregar = (texto) => {
     const nuevos = renglonesDeFrase(texto)
     if (!nuevos.length) return
-    const res = [...items]
-    for (const n of nuevos) {
-      const i = res.findIndex((x) => raiz(x.texto) === raiz(n.texto))
-      if (i >= 0) res[i] = { ...res[i], cantidad: (res[i].cantidad || 1) + (n.cantidad || 1) }
-      else res.push(n)
-    }
-    onItems(res.slice(0, 60))
+    onItems(juntar(items, nuevos))
     setFrase('')
   }
   const cambiar = (i, delta) => onItems(items.map((x, j) => (j === i ? { ...x, cantidad: Math.max(1, (x.cantidad || 1) + delta) } : x)))
