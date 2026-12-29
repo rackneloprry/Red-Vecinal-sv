@@ -7,7 +7,7 @@
  *   · MisPreguntas: las respuestas de las tiendas, en vivo.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Mic, MicOff, Send, Search, Check, HelpCircle, MessageCircleQuestion, Plus, Minus, Store, X, ShoppingBag } from 'lucide-react'
+import { Mic, MicOff, Send, Search, Check, HelpCircle, MessageCircleQuestion, Plus, Minus, X, ShoppingBag } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { metrosColonias, MAX_METROS_CERCA } from '../lib/negocio.js'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
@@ -17,7 +17,7 @@ import { useVoz } from '../hooks/useVoz.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { interpretar, buscarEn, paquetesPara } from '../lib/entender.js'
 import { usd, haceCuanto, normalizar } from '../lib/formato.js'
-import { Boton, Hoja, cx, inputClase } from '../components/ui.jsx'
+import { Boton, EstadoTienda, Hoja, cx, inputClase } from '../components/ui.jsx'
 
 /** Cuadro de texto con micrófono. Al dictar, envía solo. */
 export function CajaFrase({ placeholder = '¿Qué necesitás? Ej: frijoles, café y huevos', onEnviar, compacto = false, valor, onCambio, boton = 'Buscar' }) {
@@ -158,13 +158,26 @@ function ResultadoFrase({ comercio, cercanas, resultado, onCerrar, onListo }) {
   )
 }
 
-/** Hoja para preguntar a una tienda o a las cercanas. */
-export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas = [], onCerrar, onEnviada }) {
-  const { zona: ubicacion, avisar } = useApp()
+/** Hoja para preguntar: a todas las cercanas de una vez, o a las que el vecino elija (también de más lejos). */
+export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas = [], catalogo = null, onCerrar, onEnviada }) {
+  const { zona: ubicacion, avisar, compararNegocios, coloniaPorId } = useApp()
   const [texto, setTexto] = useState(textoInicial)
-  const [a, setA] = useState(soloComercio ? 'una' : 'cercanas')
+  const [elegir, setElegir] = useState(Boolean(soloComercio))
+  const [marcadas, setMarcadas] = useState(() => new Set(soloComercio ? [soloComercio.id] : []))
+  const [filtro, setFiltro] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const destinos = a === 'una' && soloComercio ? [soloComercio] : cercanas.length ? cercanas : soloComercio ? [soloComercio] : []
+  // Cada tienda decide si recibe preguntas (migración 049)
+  const { cerca, lejos } = useMemo(() => {
+    const recibe = (c) => c.recibe_preguntas !== false
+    const ids = new Set(cercanas.map((c) => c.id))
+    const orden = (a, b) => (b.id === soloComercio?.id) - (a.id === soloComercio?.id) || compararNegocios(a, b)
+    const otras = (catalogo?.comercios ?? []).filter((c) => c.categoria === 'comida' && c.estado_aprobacion === 'activo' && c.owner_id && !ids.has(c.id))
+    if (soloComercio && !ids.has(soloComercio.id) && !otras.some((c) => c.id === soloComercio.id)) otras.push(soloComercio)
+    return { cerca: cercanas.filter(recibe).sort(orden), lejos: otras.filter(recibe).sort(orden) }
+  }, [cercanas, catalogo, soloComercio, compararNegocios])
+  const destinos = elegir ? [...cerca, ...lejos].filter((c) => marcadas.has(c.id)) : cerca
+  const marcar = (id) => setMarcadas((m) => { const n = new Set(m); if (!n.delete(id)) n.add(id); return n })
+  const grupos = [['Cerca de vos', cerca], ['Más lejos', lejos]].map(([t, l]) => [t, l.filter((c) => normalizar(c.nombre).includes(normalizar(filtro.trim())))]).filter(([, l]) => l.length)
   const voz = useVoz({ onTexto: (t) => setTexto(t) })
 
   const enviar = async () => {
@@ -177,8 +190,8 @@ export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas
   }
 
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo="Preguntar a la tienda"
-      pie={<Boton tamano="lg" className="w-full" disabled={texto.trim().length < 2 || !destinos.length} cargando={enviando} onClick={enviar}><Send className="h-5 w-5" /> Preguntar{destinos.length > 1 ? ` a ${destinos.length} tiendas` : ''}</Boton>}>
+    <Hoja abierta onCerrar={onCerrar} titulo="Preguntar a las tiendas"
+      pie={<Boton tamano="lg" className="w-full" disabled={texto.trim().length < 2 || !destinos.length} cargando={enviando} onClick={enviar}><Send className="h-5 w-5" /> {!destinos.length && elegir ? 'Elegí una tienda' : `Preguntar a ${destinos.length === 1 ? destinos[0].nombre : `${destinos.length} tiendas`}`}</Boton>}>
       <div className="space-y-3">
         <p className="text-sm text-stone-600">La pregunta <b>suena en el mostrador</b> de la tienda y te responden “sí, a tanto” o “no hay”.</p>
         <div className="relative">
@@ -192,14 +205,30 @@ export function PreguntarHoja({ textoInicial = '', soloComercio = null, cercanas
         </div>
         {voz.error && <p className="text-sm font-semibold text-comal-700">{voz.error}</p>}
         <EscuchandoVoz voz={voz} ejemplo="Por ejemplo: “¿Tenés Maseca?”" />
-        {soloComercio && cercanas.length > 1 && (
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            {[['una', `Solo a ${soloComercio.nombre}`], ['cercanas', `A las ${cercanas.length} tiendas cercanas`]].map(([id, t]) => (
-              <button key={id} type="button" onClick={() => setA(id)} className={cx('rounded-xl px-3 py-2 text-left font-semibold ring-1', a === id ? 'bg-vecinal-50 text-vecinal-900 ring-vecinal-400' : 'bg-white text-stone-600 ring-stone-200')}>{t}</button>
+        {cerca.length + lejos.length === 0 ? <p className="text-base text-stone-600">Por ahora ninguna tienda recibe preguntas.</p> : (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="A quién preguntar">
+            {[[false, cerca.length === 1 ? 'A la tienda cercana' : `A las ${cerca.length} cercanas`], [true, 'Elegir tiendas']].map(([v, t]) => (
+              <button key={t} type="button" disabled={!v && !cerca.length} aria-pressed={elegir === v} onClick={() => setElegir(v)} className={cx('min-h-[48px] rounded-xl px-3 text-base font-bold ring-1 disabled:opacity-50', elegir === v ? 'bg-vecinal-700 text-white ring-vecinal-700' : 'bg-white text-stone-700 ring-stone-300')}>{t}</button>
             ))}
           </div>
         )}
-        {!soloComercio && <p className="flex items-center gap-1.5 text-xs text-stone-500"><Store className="h-3.5 w-3.5" /> Se pregunta a {destinos.length} tienda{destinos.length === 1 ? '' : 's'} de tu vecindario y colindantes.</p>}
+        {elegir && (
+          <div className="space-y-3">
+            {cerca.length + lejos.length > 8 && <input className={inputClase} value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar tienda" aria-label="Buscar tienda" />}
+            {grupos.map(([t, l]) => (
+              <div key={t}>
+                <p className="mb-1 text-sm font-bold text-stone-500">{t}</p>
+                <ul className="divide-y divide-stone-100">{l.map((c) => (
+                  <li key={c.id}><label className="flex min-h-[52px] cursor-pointer items-center gap-3">
+                    <input type="checkbox" className="h-6 w-6 shrink-0 accent-vecinal-700" checked={marcadas.has(c.id)} onChange={() => marcar(c.id)} />
+                    <span className="min-w-0 flex-1"><span className="block truncate text-base font-bold text-stone-900">{c.nombre}</span>{t === 'Más lejos' && <span className="block truncate text-sm text-stone-500">{coloniaPorId[c.colonia_id]?.corto ?? coloniaPorId[c.colonia_id]?.nombre}</span>}</span>
+                    <EstadoTienda comercio={c} />
+                  </label></li>
+                ))}</ul>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Hoja>
   )

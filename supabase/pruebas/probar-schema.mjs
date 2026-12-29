@@ -1532,4 +1532,19 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await falla('oficio ajeno llama', U.rep, `select iniciar_llamada('consulta',$1,$2,$3)`, [cid, of.id, SDP])
   await db.exec(leer('../revertir/048_revertir.sql')); ok(!(await db.query(`select to_regclass('public.llamadas') t`)).rows[0].t, 'contactar: se puede deshacer')
   await db.exec(leer('../migraciones/048_contactar_llamadas.sql')); await db.exec(leer('../migraciones/048_contactar_llamadas.sql')); ok(true, 'contactar: se puede volver a poner')
+
+  // 049: a qué tiendas se pregunta
+  const ts = (await db.query(`select id from comercios where estado_aprobacion='activo' and owner_id=$1`, [U.dueno])).rows.map((x) => x.id)
+  const pide = async (ids) => (await db.query(`select comercios from preguntas_tienda where id=$1`, [(await uno(U.cli, `select preguntar_tiendas('¿Tiene pollo?', $1, 'c10-1') id`, [ids])).id])).rows[0].comercios
+  ok((await pide([ts[0]])).join() === ts[0], 'preguntas: solo a la elegida')
+  await como(U.dueno, `update comercios set recibe_preguntas=false where id=$1`, [ts[0]])
+  await falla('preguntar a quien no recibe', U.cli, `select preguntar_tiendas('¿Tiene pollo?', $1, 'c10-1')`, [[ts[0]]])
+  if (ts.length > 1) ok(!(await pide(ts)).includes(ts[0]), 'preguntas: la que no recibe queda fuera')
+  await como(U.otro, `update comercios set recibe_preguntas=true where id=$1`, [ts[0]]).catch(() => {})
+  ok(!(await db.query(`select recibe_preguntas r from comercios where id=$1`, [ts[0]])).rows[0].r, 'preguntas: solo su dueño lo cambia')
+  await db.query(`insert into comercios(owner_id,nombre,categoria,subcategoria,colonia_id,pasaje,casa,estado_aprobacion) select owner_id,'Prueba '||g,categoria,subcategoria,colonia_id,coalesce(pasaje,'1'),coalesce(casa,'1'),'activo' from comercios, generate_series(1,20) g where id=$1`, [ts[0]])
+  const mas = (await db.query(`select id from comercios where nombre like 'Prueba %'`)).rows.map((x) => x.id)
+  ok((await pide(mas)).length === 20, 'preguntas: sin máximo de tiendas')
+  await db.query(`delete from comercios where id = any($1)`, [mas])
+  await db.exec(leer('../revertir/049_revertir.sql')); await db.exec(leer('../migraciones/049_recibe_preguntas.sql')); await db.exec(leer('../migraciones/049_recibe_preguntas.sql')); ok(true, 'preguntas: se puede deshacer y volver a poner')
 }

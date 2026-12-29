@@ -132,7 +132,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
         )}
         <NegociosLejanos lejanos={lejanos} onAbierto={(c) => abrirPerfil(c.id)} />
         {!negociosBuscados.length && !lejanos.length && <Vacio icono={Search} titulo={`No encontramos “${q}”`} texto="Preguntale a las tiendas cercanas: a veces lo tienen y no lo han subido." />}
-        {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
+        {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} catalogo={catalogo} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
         {comercioAbierto && <HojaTienda comercio={comercioAbierto} catalogo={catalogo} ranking={ranking} cercanas={cercanas} onAgregar={intentar} abrirCarrito={abrirCarrito} onCerrar={() => setAbiertoId(null)} />}
         {modal}
       </section>

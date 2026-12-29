@@ -108,7 +108,7 @@ export function BarraVarios({ campo, texto, onTexto, elegidos, onElegidos, onBus
           </button>}
         </div>
       )}
-      {preguntar != null && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => { setPreguntar(null); onTexto('') }} />}
+      {preguntar != null && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} catalogo={catalogo} onCerrar={() => setPreguntar(null)} onEnviada={() => { setPreguntar(null); onTexto('') }} />}
     </div>
   )
 }
@@ -160,7 +160,7 @@ export function ResultadoVarios({ elegidos, onElegidos, catalogo, abrirCarrito, 
       })}
       {c.nadie.length > 0 && cercanas.length > 0 && <button type="button" onClick={() => setPreguntar(true)} className="min-h-[52px] w-full rounded-2xl bg-maiz-100 px-4 py-3 text-left text-base text-amber-950">Nadie tiene publicado <b>{c.nadie.map((x) => x.texto).join(', ')}</b>. <span className="font-bold underline">Preguntar a las tiendas</span></button>}
       {c.nadie.length === 0 && cercanas.length > 0 && <Boton variante="contorno" className="w-full" onClick={() => setPreguntar(true)}><MessageCircleQuestion className="h-5 w-5" /> Preguntar algo a las tiendas</Boton>}
-      {preguntar && <PreguntarHoja textoInicial={c.nadie.length ? `¿Tenés ${c.nadie.map((x) => x.texto).join(', ')}?` : ''} cercanas={cercanas} onCerrar={() => setPreguntar(false)} onEnviada={() => setPreguntar(false)} />}
+      {preguntar && <PreguntarHoja textoInicial={c.nadie.length ? `¿Tenés ${c.nadie.map((x) => x.texto).join(', ')}?` : ''} cercanas={cercanas} catalogo={catalogo} onCerrar={() => setPreguntar(false)} onEnviada={() => setPreguntar(false)} />}
       {guardar && <GuardarLista items={elegidos} onCerrar={() => setGuardar(false)} />}
       {otra && (
         <Hoja abierta onCerrar={() => setOtra(null)} titulo="¿Empezar otro pedido?" pie={<div className="grid grid-cols-2 gap-2"><Boton variante="contorno" onClick={() => setOtra(null)}>Mantener</Boton><Boton onClick={() => pedir(otra, true)}>Vaciar y pedir</Boton></div>}>

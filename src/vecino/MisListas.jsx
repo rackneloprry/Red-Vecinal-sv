@@ -101,7 +101,7 @@ export default function MisListas() {
       </main>
 
       {nueva && <NuevaLista onCerrar={() => setNueva(false)} onCreada={(l) => { setNueva(false); listas.recargar(); setAbiertaId(l.id) }} />}
-      {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
+      {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} catalogo={catalogo} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
       <Confirmar abierta={Boolean(borrar)} titulo="¿Borrar esta lista?" texto={`Se borra “${borrar?.nombre}”.`} textoOk="Borrar" peligro
         onCancelar={() => setBorrar(null)} onOk={async () => { try { await q(supabase.from('listas_compra').delete().eq('id', borrar.id)); setAbiertaId(null); setBorrar(null); listas.recargar() } catch (e) { avisar(mensajeError(e), 'error') } }} />
       <Hoja abierta={Boolean(otroCarrito)} onCerrar={() => setOtroCarrito(null)} titulo="¿Empezar otro pedido?"

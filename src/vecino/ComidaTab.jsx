@@ -56,7 +56,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking, subInicial }) {
       {busqueda.trim().length >= 3 && <NegociosLejanos lejanos={lejanos} />}
       <AvisosColonia />
       <RecomendarNegocio />
-      {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
+      {preguntar && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} catalogo={catalogo} onCerrar={() => setPreguntar(null)} onEnviada={() => setPreguntar(null)} />}
       {modal}
     </section>
   )

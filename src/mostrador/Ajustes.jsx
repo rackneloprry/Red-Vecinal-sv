@@ -59,6 +59,12 @@ export default function Ajustes({ comercio, onActualizar }) {
           <EditorHorario valor={f.horario_semana} onChange={set('horario_semana')} />
         </div>
         <TelefonoPublico comercio={comercio} onActualizar={onActualizar} />
+        {comercio.categoria === 'comida' && (
+          <div className="rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
+            <Interruptor id="recibe-preguntas" activo={comercio.recibe_preguntas !== false} onChange={(v) => onActualizar({ recibe_preguntas: v })} etiqueta="Recibir preguntas de los vecinos" />
+            <p className="mt-2 text-sm text-stone-600">{comercio.recibe_preguntas !== false ? 'Te pueden preguntar si tenés un producto.' : 'No te llegan preguntas nuevas.'}</p>
+          </div>
+        )}
         {!oficio && <>
         <Campo etiqueta="Teléfono para pedidos grandes (opcional)" ayuda="Si lo ponés, lo ven los vecinos."><input className={inputClase} inputMode="tel" value={f.telefono_mayoreo ?? ''} onChange={set('telefono_mayoreo')} maxLength={20} placeholder="7XXX-XXXX" /></Campo>
         <Campo etiqueta="Sobre pedidos grandes y encargos (opcional)"><input className={inputClase} value={f.nota_mayoreo ?? ''} onChange={set('nota_mayoreo')} maxLength={200} placeholder="Ej.: más de 100 tortillas, con un día de anticipación" /></Campo>
