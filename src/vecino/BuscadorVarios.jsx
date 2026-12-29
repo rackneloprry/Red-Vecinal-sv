@@ -4,11 +4,11 @@
  * ("Cena", "Pupusas") para repetirlos otro día. Las listas son las mismas de "Mis listas".
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ListChecks, ListPlus, Minus, Plus, Search, ShoppingBag, Store, X } from 'lucide-react'
+import { Check, ListChecks, ListPlus, MessageCircleQuestion, Minus, Plus, Search, ShoppingBag, Store, X } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, mensajeError } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
-import { comparar, juntar, productosCerca, sugerir } from '../lib/compras.js'
+import { comoPregunta, comparar, esPregunta, juntar, productosCerca, sugerir } from '../lib/compras.js'
 import { ordenarParaAhora, renglonesDeFrase } from '../lib/entender.js'
 import { normalizar, usd } from '../lib/formato.js'
 import { Boton, EstadoTienda, Hoja, Vacio, cx, inputClase } from '../components/ui.jsx'
@@ -41,7 +41,12 @@ export function BarraVarios({ campo, texto, onTexto, elegidos, onElegidos, onBus
     return n.length < 2 ? [] : (catalogo?.comercios ?? []).filter((c) => c.estado_aprobacion === 'activo' && normalizar(c.nombre).split(/\s+/).some((w) => w.startsWith(n))).slice(0, 3)
   }, [t, catalogo])
   const misListas = (listas.data ?? []).filter((l) => l.items.length && (!t || normalizar(l.nombre).startsWith(normalizar(t)))).slice(0, 4)
-  const exacto = opciones.some((o) => o.clave === normalizar(t))
+  const [preguntar, setPreguntar] = useState(null)
+  // "Alguien tiene pollo?" → se puede preguntar tal cual, o agregar solo "pollo"
+  const pregunta = esPregunta(t)
+  const nuevos = t ? renglonesDeFrase(t.replace(/[¿?]/g, ' ')) : []
+  const agregable = pregunta ? (!/^(alguien|quien|quienes|tienen|tenes|tiene|tendran|tendra|venden|vende|hay|habra)\s/.test(normalizar(t.replace(/[¿?]/g, '').trim())) ? '' : nuevos.map((x) => x.texto).join(', ')) : t
+  const exacto = opciones.some((o) => o.clave === normalizar(agregable))
 
   useEffect(() => {
     if (!abierto) return undefined
@@ -79,8 +84,9 @@ export function BarraVarios({ campo, texto, onTexto, elegidos, onElegidos, onBus
         </div>
       </form>
       {elegidos.length > 0 && !buscado && <button type="button" onMouseDown={quedarse} onClick={() => buscar()} className="mt-2 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-maiz-400 text-lg font-black text-stone-900 active:scale-[.99]"><Search className="h-5 w-5" /> Buscar {cuantos(elegidos.length)}</button>}
-      {abierto && (opciones.length > 0 || t || misListas.length > 0) && (
-        <div id="sugerencias" className="absolute inset-x-0 top-full z-20 mt-2 max-h-[46dvh] overflow-y-auto overscroll-contain rounded-2xl bg-white py-1.5 text-stone-900 shadow-2xl ring-1 ring-stone-200">
+      {abierto && (opciones.length > 0 || t || misListas.length > 0 || cercanas.length > 0) && (
+        <div id="sugerencias" className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl bg-white text-stone-900 shadow-2xl ring-1 ring-stone-200">
+         <div className="max-h-[38dvh] overflow-y-auto overscroll-contain py-1.5">
           {misListas.map((l) => (
             <button key={l.id} type="button" onMouseDown={quedarse} onClick={() => { const items = juntar(elegidos, l.items); onElegidos(items); onTexto(''); buscar(items) }} className={fila}>
               <ListChecks className="h-5 w-5 shrink-0 text-maiz-700" /><span className="min-w-0 flex-1"><span className="block truncate text-base font-bold">{l.nombre}</span><span className="block truncate text-sm text-stone-500">{l.items.map((x) => x.texto).join(', ')}</span></span><span className="shrink-0 text-sm font-bold text-vecinal-700">Usar lista</span>
@@ -94,9 +100,15 @@ export function BarraVarios({ campo, texto, onTexto, elegidos, onElegidos, onBus
           {negocios.map((c) => (
             <button key={c.id} type="button" onClick={() => { setAbierto(false); onNegocio(c) }} className={fila}><Store className="h-5 w-5 shrink-0 text-sky-700" /><span className="min-w-0 flex-1 truncate text-base font-bold">{c.nombre}</span><span className="shrink-0 text-sm text-stone-500">Negocio</span></button>
           ))}
-          {t && !exacto && <button type="button" onMouseDown={quedarse} onClick={() => { const r = renglonesDeFrase(t); sumar(r.length ? r : [{ texto: t, cantidad: 1 }]) }} className={fila}><Plus className="h-5 w-5 shrink-0 text-stone-500" /><span className="min-w-0 flex-1 truncate text-base">Agregar “{t}”</span></button>}
+          {agregable && !exacto && <button type="button" onMouseDown={quedarse} onClick={() => sumar(nuevos.length ? nuevos : [{ texto: t, cantidad: 1 }])} className={fila}><Plus className="h-5 w-5 shrink-0 text-stone-500" /><span className="min-w-0 flex-1 truncate text-base">Agregar “{agregable}”</span></button>}
+         </div>
+          {/* Siempre a la vista, aunque haya muchas sugerencias */}
+          {cercanas.length > 0 && <button type="button" onClick={() => { setAbierto(false); campo.current?.blur(); setPreguntar(comoPregunta(t)) }} className={cx(fila, 'border-t border-stone-200 text-vecinal-700')}>
+            <MessageCircleQuestion className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1 truncate text-base font-bold">{t ? `Preguntar “${comoPregunta(t)}”` : 'Preguntar a las tiendas'}</span>
+          </button>}
         </div>
       )}
+      {preguntar != null && <PreguntarHoja textoInicial={preguntar} cercanas={cercanas} onCerrar={() => setPreguntar(null)} onEnviada={() => { setPreguntar(null); onTexto('') }} />}
     </div>
   )
 }
@@ -147,7 +159,8 @@ export function ResultadoVarios({ elegidos, onElegidos, catalogo, abrirCarrito, 
         )
       })}
       {c.nadie.length > 0 && cercanas.length > 0 && <button type="button" onClick={() => setPreguntar(true)} className="min-h-[52px] w-full rounded-2xl bg-maiz-100 px-4 py-3 text-left text-base text-amber-950">Nadie tiene publicado <b>{c.nadie.map((x) => x.texto).join(', ')}</b>. <span className="font-bold underline">Preguntar a las tiendas</span></button>}
-      {preguntar && <PreguntarHoja textoInicial={`¿Tenés ${c.nadie.map((x) => x.texto).join(', ')}?`} cercanas={cercanas} onCerrar={() => setPreguntar(false)} onEnviada={() => setPreguntar(false)} />}
+      {c.nadie.length === 0 && cercanas.length > 0 && <Boton variante="contorno" className="w-full" onClick={() => setPreguntar(true)}><MessageCircleQuestion className="h-5 w-5" /> Preguntar algo a las tiendas</Boton>}
+      {preguntar && <PreguntarHoja textoInicial={c.nadie.length ? `¿Tenés ${c.nadie.map((x) => x.texto).join(', ')}?` : ''} cercanas={cercanas} onCerrar={() => setPreguntar(false)} onEnviada={() => setPreguntar(false)} />}
       {guardar && <GuardarLista items={elegidos} onCerrar={() => setGuardar(false)} />}
       {otra && (
         <Hoja abierta onCerrar={() => setOtra(null)} titulo="¿Empezar otro pedido?" pie={<div className="grid grid-cols-2 gap-2"><Boton variante="contorno" onClick={() => setOtra(null)}>Mantener</Boton><Boton onClick={() => pedir(otra, true)}>Vaciar y pedir</Boton></div>}>

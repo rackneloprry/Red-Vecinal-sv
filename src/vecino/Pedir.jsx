@@ -347,8 +347,8 @@ export function ProductosEncontrados({ busqueda, catalogo, tiendas, onPreguntar,
         </ul>
       ) : <p className="mt-1 text-sm text-stone-600">Ninguna tienda cercana lo tiene publicado. Puede que lo tengan y no lo hayan subido.</p>}
       {tiendas.length > 0 && (
-        <button type="button" onClick={onPreguntar} className="mt-1 flex items-center gap-1.5 text-xs font-bold text-vecinal-700">
-          <MessageCircleQuestion className="h-4 w-4" /> Preguntar a las tiendas cercanas
+        <button type="button" onClick={onPreguntar} className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-3 text-base font-bold text-vecinal-700 ring-1 ring-vecinal-400">
+          <MessageCircleQuestion className="h-5 w-5" /> Preguntar a las tiendas cercanas
         </button>
       )}
     </div>

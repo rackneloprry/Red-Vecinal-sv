@@ -24,6 +24,7 @@ import Disponible from './Disponible.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
 import { TarjetaInvitar } from '../components/InvitarVecinos.jsx'
+import { comoPregunta } from '../lib/compras.js'
 import { MisPreguntas, PreguntarHoja, ProductosEncontrados, useTiendasCercanas } from './Pedir.jsx'
 import { useAgregarConConfirmacion } from './VecinoApp.jsx'
 import { useProximidad } from './useProximidad.js'
@@ -122,7 +123,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
   if (q.length >= 2) {
     return (
       <section className="space-y-4">
-        <ProductosEncontrados busqueda={busqueda} catalogo={catalogo} tiendas={cercanas} onAgregar={intentar} onPreguntar={() => setPreguntar(`¿Tenés ${q}?`)} />
+        <ProductosEncontrados busqueda={busqueda} catalogo={catalogo} tiendas={cercanas} onAgregar={intentar} onPreguntar={() => setPreguntar(comoPregunta(q))} />
         {negociosBuscados.length > 0 && (
           <div>
             <h2 className="mb-2.5 px-1 text-xl font-black">Negocios</h2>

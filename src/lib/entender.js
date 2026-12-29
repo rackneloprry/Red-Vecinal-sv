@@ -12,6 +12,7 @@ import { normalizar } from './formato.js'
 const RELLENO = new Set(`hola buenas buenos buen dia dias tarde tardes noche noches que tal como esta estan saludos
   quiero quisiera queria deme dame deme me da regala regaleme regalame vendame vendeme porfa porfavor favor por
   necesito ocupo busco buscaba andaba tiene tienen tenes tendra tendran hay habra venden vende
+  alguien quien quienes
   y e o de del la el los las un una unos unas uno al con para mi me se le lo su sus tambien mas
   gracias please ok bueno entonces ahi si no`.split(/\s+/).filter(Boolean))
 

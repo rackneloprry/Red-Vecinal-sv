@@ -78,3 +78,13 @@ export function sugerir(texto, productos, n = 6) {
     return { p, s }
   }).filter((x) => x.s >= 0.75).sort((a, b) => b.s - a.s || b.p.tiendas - a.p.tiendas || a.p.texto.localeCompare(b.p.texto)).slice(0, n).map((x) => x.p)
 }
+
+/** "Alguien tiene pollo?" es una pregunta; "pollo" es un producto. */
+export const esPregunta = (t) => /[¿?]/.test(t) || /^(alguien|quien|quienes|tienen|tenes|tiene|tendran|tendra|venden|vende|hay|habra|donde|cuanto|cuanta|cuantos|a que|a como|hasta que|que)\s/.test(normalizar(t.trim()))
+
+/** Lo escrito, listo para preguntarlo a las tiendas. */
+export function comoPregunta(t) {
+  const x = t.replace(/[¿?]/g, '').trim()
+  if (!x) return ''
+  return esPregunta(t) ? `¿${x.charAt(0).toUpperCase()}${x.slice(1)}?` : `¿Tenés ${x}?`
+}

@@ -10,6 +10,7 @@ import TarjetaComercio from './TarjetaComercio.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
 import NegociosLejanos, { useNegociosLejanos } from './NegociosLejanos.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
+import { comoPregunta } from '../lib/compras.js'
 import { PreguntarHoja, useTiendasCercanas, ProductosEncontrados } from './Pedir.jsx'
 import { buscarEn } from '../lib/entender.js'
 import { Chips, Vacio, Interruptor } from '../components/ui.jsx'
@@ -43,7 +44,7 @@ export default function ComidaTab({ catalogo, busqueda, ranking, subInicial }) {
 
   return (
     <section className="space-y-3">
-      {busqueda.trim().length >= 2 && <ProductosEncontrados busqueda={busqueda} catalogo={catalogo} tiendas={cercanas} onAgregar={intentar} onPreguntar={() => setPreguntar(`¿Tenés ${busqueda.trim()}?`)} />}
+      {busqueda.trim().length >= 2 && <ProductosEncontrados busqueda={busqueda} catalogo={catalogo} tiendas={cercanas} onAgregar={intentar} onPreguntar={() => setPreguntar(comoPregunta(busqueda))} />}
       <Chips opciones={filtros.opciones} valor={sub} onChange={setSub} />
       <Interruptor id="gratis" activo={soloGratis} onChange={setSoloGratis} etiqueta={<span className="flex items-center gap-1"><Gift className="h-4 w-4 text-fuchsia-600" /> Solo con envío gratis</span>} />
       <AvisoRespaldo visible={respaldo} que="negocios de esta categoría" />
