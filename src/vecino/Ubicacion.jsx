@@ -6,7 +6,8 @@
  * Se guarda { colonia_id, pasaje, casa, lat, lng, referencia, nombre, telefono }.
  */
 import { lazy, Suspense, useState } from 'react'
-import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Flame, Croissant, ShoppingBag, Bike, Check, LogIn , Compass } from 'lucide-react'
+import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Croissant, ShoppingBag, Bike, Check, LogIn , Compass } from 'lucide-react'
+import { Pupusa } from '../components/IconosComida.jsx'
 import { Link } from 'react-router-dom'
 import { useUsarMiUbicacion, BotonMiUbicacion } from './MiUbicacion.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
@@ -199,7 +200,7 @@ export default function Bienvenida() {
         </header>
 
         <div className="mx-5 flex items-center justify-center gap-4 rounded-[22px] bg-maiz-100 py-7" aria-hidden="true">
-          {marca(Flame, 'bg-orange-100', 'text-comal-600')}
+          {marca(Pupusa, 'bg-orange-100', 'text-comal-600')}
           {marca(Croissant, 'bg-maiz-200', 'text-maiz-700')}
           {marca(Store, 'bg-vecinal-100', 'text-vecinal-700')}
         </div>
