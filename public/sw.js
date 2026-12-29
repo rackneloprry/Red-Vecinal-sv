@@ -2,7 +2,7 @@
  * Estrategia: network-first para navegación (siempre datos frescos si hay señal),
  * cache-first para assets estáticos (JS/CSS/íconos) para que la app abra rápido
  * aunque la señal del barrio esté débil. */
-const CACHE = 'red-vecinal-sv-v3' // v3: avisos con la app cerrada
+const CACHE = 'red-vecinal-sv-v4' // v4: las llamadas suenan siempre
 const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon-48.png', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -46,8 +46,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
       // Si la app está abierta y a la vista, ella misma suena: no se repite el aviso
-      if (ventanas.some((v) => v.visibilityState === 'visible' && v.focused)) return undefined
-      return self.registration.showNotification(titulo, {
+      // (una llamada avisa siempre: la app a veces no puede sonar hasta que la persona la toca)
+      if (!d.llamada && ventanas.some((v) => v.visibilityState === 'visible' && v.focused)) return undefined
+      const opciones = {
         body: d.cuerpo || '',
         icon: './icon-192.png',
         badge: './favicon-48.png',
@@ -55,11 +56,23 @@ self.addEventListener('push', (event) => {
         renotify: Boolean(d.etiqueta),
         vibrate: d.llamada ? [600, 300, 600, 300, 600, 300, 600, 300, 600] : [200, 100, 200],
         requireInteraction: Boolean(d.llamada),
-        data: { url: d.url || './' },
-      })
+        data: { url: d.url || './', llamada: Boolean(d.llamada) },
+      }
+      return self.registration.showNotification(titulo, opciones).then(() => (d.llamada && d.etiqueta ? repetirLlamada(titulo, opciones) : undefined))
     }),
   )
 })
+
+// Una llamada vuelve a sonar cada 6 segundos mientras su aviso siga ahí: se quita al contestar,
+// al rechazar o al deslizarlo, y si cuelgan lo reemplaza "Llamada perdida"
+async function repetirLlamada(titulo, opciones) {
+  for (let i = 0; i < 4; i++) {
+    await new Promise((r) => { setTimeout(r, 6000) })
+    const siguen = await self.registration.getNotifications({ tag: opciones.tag })
+    if (!siguen.some((n) => n.data?.llamada)) return
+    await self.registration.showNotification(titulo, opciones)
+  }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

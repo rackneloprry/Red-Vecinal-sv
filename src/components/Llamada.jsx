@@ -4,12 +4,15 @@ import { Ear, Mic, MicOff, Phone, PhoneOff, Volume2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, q, rpc } from '../lib/supabase.js'
 import { pedirAutorizacion } from '../lib/autorizacion.js'
-import { desbloquearAudio, sonarTimbre } from '../lib/alertas.js'
+import { desbloquearAudio, sonarLlamada } from '../lib/alertas.js'
 import { abrirMicrofono, alLlamar, cambiarSalida, conectar, llamarPorApp, ofrecer, puedeLlamar, responder, salidas } from '../lib/llamada.js'
 import { cx } from './ui.jsx'
 
 const SUENA_MS = 45000
 const reloj = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+/** Ya contestó, rechazó o dejó de sonar: el aviso del teléfono se quita y deja de repetirse. */
+const quitarAviso = (id) => navigator.serviceWorker?.getRegistration().then((r) => r?.getNotifications({ tag: `llamada-${id}` })).then((l) => l?.forEach((n) => n.close())).catch(() => {})
 
 export function BotonLlamar({ tipo, refId, comercioId, nombre, className, contorno, texto = 'Llamar por la app', onLlamar }) {
   if (!puedeLlamar()) return null
@@ -145,14 +148,22 @@ export default function Llamadas() {
   // Durante la llamada también se pregunta cada 3 s, por si el aviso en vivo no llegó
   const activa = Boolean(ll)
   useEffect(() => { if (!activa) return undefined; const t = setInterval(revisar, 3000); return () => clearInterval(t) }, [activa, revisar])
-  // El sonido necesita que la persona haya tocado la pantalla alguna vez
-  useEffect(() => { const h = () => { desbloquearAudio() }; document.addEventListener('pointerdown', h, { once: true }); return () => document.removeEventListener('pointerdown', h) }, [])
-  const fase = ll?.fase
+  // El teléfono apaga el sonido al dejar la app en segundo plano: el primer toque después de volver lo prepara otra vez
   useEffect(() => {
-    if (fase === 'entrante') { const s = () => { sonarTimbre(3); navigator.vibrate?.([600, 300, 600]) }; s(); const t = setInterval(s, 2500); return () => clearInterval(t) }
+    let listo = false
+    const tocar = () => { if (!listo) { listo = true; desbloquearAudio().catch(() => { listo = false }) } }
+    const volver = () => { if (document.visibilityState === 'visible') listo = false }
+    document.addEventListener('pointerdown', tocar)
+    document.addEventListener('visibilitychange', volver)
+    return () => { document.removeEventListener('pointerdown', tocar); document.removeEventListener('visibilitychange', volver) }
+  }, [])
+  const fase = ll?.fase
+  const idLlamada = ll?.id
+  useEffect(() => {
+    if (fase === 'entrante') { const s = () => { sonarLlamada(); navigator.vibrate?.([600, 300, 600]) }; s(); const t = setInterval(s, 2500); return () => { clearInterval(t); for (const ms of [0, 2000, 6000, 12000]) setTimeout(() => quitarAviso(idLlamada), ms) } } // varias veces: el aviso puede llegar después de contestar
     if (fase === 'hablando') { const i = Date.now(); const t = setInterval(() => setSeg(Math.floor((Date.now() - i) / 1000)), 1000); return () => clearInterval(t) }
     return undefined
-  }, [fase])
+  }, [fase, idLlamada])
 
   // Ya hablando se sabe si el teléfono tiene altavoz y auricular para elegir. Empieza en altavoz.
   const verSalidas = useCallback(async () => {

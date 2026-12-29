@@ -22,6 +22,20 @@ export async function desbloquearAudio() {
   return true
 }
 
+/**
+ * Timbre de una llamada: suena aunque la persona no haya tocado la pantalla todavía. La app instalada
+ * lo permite; en el navegador puede que no, y ahí suena el aviso del teléfono (sw.js).
+ */
+export async function sonarLlamada() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC) return
+    ctx = ctx ?? new AC()
+    if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => { setTimeout(r, 1000) })])
+    if (ctx.state === 'running') sonarTimbre(3)
+  } catch { /* sin sonido: queda el aviso del teléfono */ }
+}
+
 /** Timbre de dos tonos, fuerte y fácil de reconocer en un local ruidoso. */
 export function sonarTimbre(veces = 2) {
   if (!ctx) return
