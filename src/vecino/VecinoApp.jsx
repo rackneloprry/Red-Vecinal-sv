@@ -2,7 +2,7 @@
  * Vista principal del vecino: encabezado con dirección, búsqueda, interruptor
  * de vecindarios cercanos, 4 pestañas, carrito flotante y acceso a "Mis pedidos".
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Route, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic, Compass, Menu } from 'lucide-react'
 import Inicio, { ATAJOS, HojaTienda } from './Inicio.jsx'
@@ -24,10 +24,6 @@ import MenuLateral from './MenuLateral.jsx'
 import Campana from '../components/Campana.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
 import ComidaTab from './ComidaTab.jsx'
-import ServiciosTab from './ServiciosTab.jsx'
-import GarajeTab from './GarajeTab.jsx'
-import RutasTab from './RutasTab.jsx'
-import Checkout from './Checkout.jsx'
 import { FiadoProvider } from './Fiado.jsx'
 import { useCatalogo } from '../hooks/useCatalogo.js'
 import { useAvisoRespuestas } from './Pedir.jsx'
@@ -36,6 +32,13 @@ import { hoySV } from '../lib/agendaDias.js'
 import { juntar } from '../lib/compras.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { BarraVarios, ResultadoVarios } from './BuscadorVarios.jsx'
+
+// Se descargan aparte: el inicio abre más rápido con datos móviles
+const SECCIONES = { servicios: () => import('./ServiciosTab.jsx'), garaje: () => import('./GarajeTab.jsx'), rutas: () => import('./RutasTab.jsx'), pagar: () => import('./Checkout.jsx') }
+const ServiciosTab = lazy(SECCIONES.servicios)
+const GarajeTab = lazy(SECCIONES.garaje)
+const RutasTab = lazy(SECCIONES.rutas)
+const Checkout = lazy(SECCIONES.pagar)
 
 const PESTANAS = [
   { id: 'comida', nombre: 'Comida', largo: 'Comida y Diario', icono: UtensilsCrossed },
@@ -88,7 +91,7 @@ function CarritoFlotante({ catalogo, onAbrir }) {
 }
 
 export default function VecinoApp() {
-  const { ubicacion, setUbicacion, visita, setVisita, zona, coloniaPorId, cargarColonias, sesion, avisar, errorSesion, perfilNegocio, abrirPerfil } = useApp()
+  const { ubicacion, setUbicacion, visita, setVisita, zona, coloniaPorId, cargarColonias, sesion, avisar, errorSesion, perfilNegocio, abrirPerfil, carrito } = useApp()
   const { id: idRuta } = useParams()
   const [tiendaId, setTiendaId] = useState(null)
   const [otroLugar, setOtroLugar] = useState(false) // hoja "Otro lugar"
@@ -106,7 +109,9 @@ export default function VecinoApp() {
   useBotonAtras(buscado, () => setBuscado(false))
   const [editando, setEditando] = useState(false)
   const [checkout, setCheckout] = useState(false)
-  const catalogo = useCatalogo()
+  const catalogo = useCatalogo([perfilNegocio, tiendaId])
+  // Ya con el inicio a la vista, se trae lo demás para que abra al instante
+  useEffect(() => { const t = setTimeout(() => Object.values(SECCIONES).forEach((f) => f().catch(() => {})), 4000); return () => clearTimeout(t) }, [])
   const ranking = useRanking()
   const uid = sesion?.user?.id
   const mi = useUsarMiUbicacion()
@@ -247,14 +252,14 @@ export default function VecinoApp() {
       <main className="px-4 pb-40 pt-5">
         {errorSesion && <div className="mb-3"><ErrorCaja error={errorSesion} /></div>}
         {catalogo.error && <ErrorCaja error={catalogo.error} onReintentar={catalogo.recargar} />}
-        {catalogo.cargando && !catalogo.data ? <Cargando /> : (
-          <>
+        {catalogo.cargando || !catalogo.data ? !catalogo.error && <Cargando /> : (
+          <Suspense fallback={<Cargando />}>
             {vista === 'inicio' && (buscado && elegidos.length > 0 ? <ResultadoVarios elegidos={elegidos} onElegidos={setElegidos} catalogo={catalogo.data} abrirCarrito={props.abrirCarrito} onOtro={irABuscar} /> : <Inicio {...props} busqueda={sugiriendo ? '' : busqueda} onIr={ir} />)}
             {vista === 'comida' && <ComidaTab key={`c-${subInicial}`} {...props} subInicial={subInicial} />}
             {vista === 'servicios' && <ServiciosTab key={`s-${subInicial}`} {...props} subInicial={subInicial} />}
             {vista === 'garaje' && <GarajeTab busqueda={busqueda} />}
             {vista === 'rutas' && <RutasTab busqueda={busqueda} />}
-          </>
+          </Suspense>
         )}
       </main>
 
@@ -302,9 +307,9 @@ export default function VecinoApp() {
       {perfil}
       {tiendaC && <HojaTienda comercio={tiendaC} catalogo={catalogo.data} ranking={ranking} cercanas={cercanas} onAgregar={intentar} abrirCarrito={() => { setTiendaId(null); setCheckout(true) }} onCerrar={() => setTiendaId(null)} />}
       {modalAgregar}
-      {checkout && catalogo.data && (
-        <Checkout catalogo={catalogo.data} onCerrar={() => setCheckout(false)}
-          onCreado={(pedido) => { setElegidos([]); setCheckout(false); navigate(`/mis-pedidos?nuevo=${pedido.id}`) }} />
+      {checkout && catalogo.data && (!carrito.comercio_id || catalogo.listo(carrito.comercio_id)) && (
+        <Suspense fallback={null}><Checkout catalogo={catalogo.data} onCerrar={() => setCheckout(false)}
+          onCreado={(pedido) => { setElegidos([]); setCheckout(false); navigate(`/mis-pedidos?nuevo=${pedido.id}`) }} /></Suspense>
       )}
     </div>
     </FiadoProvider>

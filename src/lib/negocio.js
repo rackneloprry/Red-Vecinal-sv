@@ -51,6 +51,14 @@ export const MAX_METROS_ENVIO = 5000
 /** Hasta dónde se muestran negocios de otras colonias como "cercanos". */
 export const MAX_METROS_CERCA = 4000
 
+/** ¿Ese negocio se muestra a quien está en `mia`? Su zona, los vecindarios de al lado y los que quedan a menos de 4 km. */
+export function estaCerca(colonias, mia, delNegocio) {
+  const a = anilloEntre(colonias, mia, delNegocio)
+  if (a !== 'inter') return a === 'local'
+  const m = colonias?.[mia]
+  return (m?.vecinas ?? []).includes(delNegocio) || (metrosColonias(m, colonias?.[delNegocio]) ?? Infinity) <= MAX_METROS_CERCA
+}
+
 /** Minutos para tener el pedido listo en el local. */
 export function etaRecoger(comercio) {
   return (

@@ -11,7 +11,9 @@ await db.exec(schema); console.log('✔ schema')
 await db.exec(schema); console.log('✔ schema re-ejecutado')
 await db.exec(`grant usage on schema public, auth, storage to anon, authenticated;
  grant all on all tables in schema public to anon, authenticated; grant execute on all functions in schema auth to anon, authenticated;
- grant all on all tables in schema storage to authenticated;`)
+ grant all on all tables in schema storage to authenticated;
+ -- Aquí las mismas personas hacen decenas de pedidos seguidos: el tope (053) se prueba al final
+ alter table pedidos disable trigger aa_tope_pedidos; alter table citas disable trigger aa_tope_citas;`)
 
 const U = { admin: '00000000-0000-0000-0000-00000000000a', dueno: '00000000-0000-0000-0000-00000000000d', cli: '00000000-0000-0000-0000-00000000000c',
   rep: '00000000-0000-0000-0000-00000000000e', otro: '00000000-0000-0000-0000-00000000000f' }
@@ -423,7 +425,7 @@ const limp = (await uno(U.admin, 'select limpiar_datos_demo() r')).r
 const quedan = (await db.query(`select (select count(*)::int from comercios where es_demo) c, (select count(*)::int from pedidos where comercio_id=$1) p,
   (select count(*)::int from comercios where id=$2) real, (select count(*)::int from colonias) col, (select count(*)::int from subcategorias) s`, [demo, com])).rows[0]
 console.log(quedan.c === 0 && quedan.p === 0 && quedan.real === 1 && quedan.col === 4 && quedan.s === 87 ? '✔' : '✘', 'limpiar demo: borra negocios demo y sus pedidos (aun de vecinos reales), deja lo real:', JSON.stringify(limp))
-await db.exec(schema); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
+await db.exec(schema); await db.exec('alter table pedidos disable trigger aa_tope_pedidos; alter table citas disable trigger aa_tope_citas'); console.log('✔ schema re-ejecutado con datos (migración segura):', (await db.query('select count(*)::int n from movimientos_fiado')).rows[0].n, 'movimientos intactos,', (await db.query('select count(*)::int n from avisos')).rows[0].n, 'avisos intactos,', (await db.query(`select valor::text v from config_red`)).rows[0].v, '= interruptor conservado')
 console.log('✔ realtime tablas:', (await db.query(`select count(*)::int n from pg_publication_tables where pubname='supabase_realtime'`)).rows[0].n)
 
 // ---------- seed_demo.sql y limpiar_demo.sql (como en el SQL Editor) ----------
@@ -480,7 +482,7 @@ console.log(sug.fuente === 'vecino' && !sug.servicio && sug.busqueda.includes('s
 await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false)`)
 await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria) values ($1, 'Tienda Pinos', '7000-0000', $2, 'Calle 1', 'tienda')`, [U.dueno, sug.id])
 console.log((await db.query('select servicio from colonias where id=$1', [sug.id])).rows[0].servicio ? '✔' : '✘', 'al registrar un negocio, su colonia pasa a "con servicio"')
-await db.exec(schema)
+await db.exec(schema); await db.exec('alter table pedidos disable trigger aa_tope_pedidos; alter table citas disable trigger aa_tope_citas')
 console.log((await db.query(`select count(*)::int n from colonias`)).rows[0].n > 5000 ? '✔' : '✘', 'schema re-ejecutado: colonias del país intactas')
 
 // ── 012 · Rubros: peluches y "otro" con las palabras del dueño ──
@@ -491,7 +493,7 @@ const otro = (await db.query(`insert into comercios (owner_id, nombre, telefono,
 console.log(otro.rubro_texto === 'Velas aromáticas' ? '✔' : '✘', '"otro": se guarda lo que escribió el dueño')
 let mal = false; try { await db.query(`insert into comercios (owner_id, nombre, telefono, colonia_id, pasaje, subcategoria, rubro_texto) values ($1, 'X', '7000-0003', 'c10-1', 'P', 'otros-productos', 'x')`, [U.dueno]) } catch { mal = true }
 console.log(mal ? '✔' : '✘', 'rubro_texto muy corto se rechaza')
-await db.exec(schema)
+await db.exec(schema); await db.exec('alter table pedidos disable trigger aa_tope_pedidos; alter table citas disable trigger aa_tope_citas')
 console.log((await db.query(`select count(*)::int n from subcategorias where slug in ('peluches-juguetes','otros-productos','otros-servicios')`)).rows[0].n === 3 ? '✔' : '✘', 'schema re-ejecutado: rubros nuevos intactos')
 
 // ── 014 · Reportar un problema ──
@@ -536,7 +538,7 @@ const invitados = Object.fromEntries((await como(U.dueno, `select tipo, total fr
 console.log(invitados.cliente === 1 && invitados.proveedor === 0 && invitados.repartidor === 1 && invitados.comercio === 0 ? '✔' : '✘', 'el dueño ve cuántos llegaron (proveedor sin cuenta no cuenta):', JSON.stringify(invitados))
 await falla('otro no ve los invitados de un negocio ajeno', U.rep, `select * from mis_invitados($1)`, [comInv.id])
 await falla('nadie inserta invitaciones a mano', U.rep, `insert into invitaciones_aceptadas (comercio_id, perfil_id, tipo) values ($1, $2, 'cliente')`, [comInv.id, U.rep])
-await db.exec(schema)
+await db.exec(schema); await db.exec('alter table pedidos disable trigger aa_tope_pedidos; alter table citas disable trigger aa_tope_citas')
 console.log((await db.query(`select codigo_invitacion from comercios where id = $1`, [comInv.id])).rows[0].codigo_invitacion === comInv.codigo_invitacion ? '✔' : '✘', 'schema re-ejecutado: el código no cambia')
 
 // ── 017 · Invitar a registrar su negocio; crédito por negocio; nuevos vs ya usuarios ──
@@ -1625,4 +1627,46 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await como(UV1, `select escribir_resena($1, 2, 'Otra cosa')`, [com]); ok((await uno(U.dueno, `select apelar_resena($1,'competencia') id`, [mala.id])).id, 'apelar: si la cambian, se puede apelar otra vez')
   await falla('contar compras ajenas', UV1, `select veces_atendido($1,$2)`, [com, UV2])
   await db.exec(leer('../revertir/052_revertir.sql')); await db.exec(leer('../migraciones/052_apelar_resenas.sql')); await db.exec(leer('../migraciones/052_apelar_resenas.sql')); ok(true, 'apelar: se puede deshacer y volver a poner')
+
+  // 053: seguridad
+  // Más arriba se deshizo y repuso la 046: se vuelve a poner la 053 encima, como en producción
+  await db.exec(leer('../migraciones/053_seguridad.sql'))
+  const banco = async (u, c = com) => (await uno(u, `select datos_transferencia_de($1) d`, [c])).d
+  await como(U.dueno, `update comercios set acepta_transferencia=true, datos_transferencia=' Banco X 123 ' where id=$1`, [com])
+  ok((await db.query(`select datos_transferencia d from comercios where id=$1`, [com])).rows[0].d === null, 'banco: ya no queda en el catálogo')
+  ok(await banco(U.cli) === 'Banco X 123', 'banco: lo ve quien va a pagar')
+  await como(U.dueno, `update comercios set descripcion='otra' where id=$1`, [com]); ok(await banco(U.dueno) === 'Banco X 123', 'banco: guardar otra cosa no lo borra')
+  await falla('leer la tabla de datos bancarios', U.dueno, `select datos_transferencia from comercios_privado`)
+  ok((await como(U.dueno, `select telefono from comercios_privado`)).rows.length >= 1, 'banco: el teléfono privado se sigue leyendo')
+  await como(U.dueno, `update comercios set acepta_transferencia=false where id=$1`, [com])
+  ok(await banco(U.cli) === null && await banco(U.dueno) === 'Banco X 123', 'banco: sin transferencias solo lo ve el dueño')
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false)`); ok((await db.query(`select datos_transferencia_de($1) d`, [com])).rows[0].d === null, 'banco: sin sesión, nada')
+  ok((await db.query(`select has_function_privilege('anon','public.datos_transferencia_de(uuid)','execute') a, has_function_privilege('authenticated','public.limpiar_visitas(int)','execute') b`)).rows[0].b === false, 'limpieza: nadie la llama por la app')
+  await como(U.dueno, `update comercios set acepta_transferencia=true, datos_transferencia='' where id=$1`, [com]); ok(await banco(U.dueno) === null, 'banco: el dueño lo puede borrar')
+
+  const nuevo = async (n, dias = 0) => { const id = `00000000-0000-0000-0053-0000000000${n}`; await db.query(`insert into auth.users(id,is_anonymous,created_at) values ($1,true,now()-make_interval(days=>$2))`, [id, dias]); return id }
+  const T = await nuevo('01'), otroCom = (await db.query(`select id from comercios where id<>$1 limit 1`, [com])).rows[0].id
+  const meter = (c, estado) => db.query(`insert into pedidos(comercio_id,cliente_id,colonia_id,pasaje,casa,tipo_entrega,momento,codigo_retiro,anillo,quien_reparte,subtotal,total,metodo_pago,estado) values ($1,$2,'c10-1','p','1','retiro','asap','ABCD','local','cliente_retira',1,1,'efectivo',$3)`, [c, T, estado])
+  const tope = async (f) => { try { await f(); return '' } catch (e) { return e.message } }
+  for (let i = 0; i < 4; i++) await meter(com, 'recibido')
+  ok(/4 pedidos/.test(await tope(() => meter(com, 'recibido'))), 'tope: 4 pedidos sin responder en el mismo negocio')
+  await db.query(`update pedidos set estado='preparando' where cliente_id=$1`, [T])
+  for (let i = 0; i < 6; i++) await meter(otroCom, 'entregado')
+  ok(/muchos pedidos/.test(await tope(() => meter(com, 'recibido'))), 'tope: 10 pedidos por hora')
+  await db.query(`update pedidos set created_at=now()-interval '2 hours' where cliente_id=$1`, [T]); ok(await tope(() => meter(com, 'recibido')) === '', 'tope: a la hora se libera')
+
+  await db.query(`insert into storage.objects(bucket_id,name) values ('imagenes-red',$1)`, [`${U.dueno}/logos/z.webp`])
+  ok((await como(U.cli, `select count(*)::int n from storage.objects where bucket_id='imagenes-red' and name not like $1`, [`${U.cli}/%`])).rows[0].n === 0, 'fotos: nadie lista las de otros')
+  ok((await como(U.dueno, `select count(*)::int n from storage.objects where bucket_id='imagenes-red'`)).rows[0].n >= 1, 'fotos: cada quien ve las suyas')
+
+  const vieja = await nuevo('02', 90), joven = await nuevo('03', 20), conLista = await nuevo('04', 90), activa = await nuevo('05', 90), conFoto = await nuevo('06', 90)
+  await db.query(`insert into listas_compra(owner_id,nombre) values ($1,'x')`, [conLista]); await db.query(`insert into auth.sessions(user_id) values ($1)`, [activa]); await db.query(`insert into storage.objects(bucket_id,name) values ('imagenes-red',$1)`, [`${conFoto}/a.webp`])
+  await db.query(`update pedidos set created_at=now()-interval '99 days' where cliente_id=$1`, [T]); await db.query(`update auth.users set created_at=now()-interval '99 days' where id=$1`, [T])
+  await db.query(`select limpiar_visitas()`)
+  const quedan = (await db.query(`select id from auth.users where id = any($1)`, [[T, vieja, joven, conLista, activa, conFoto]])).rows.map((x) => x.id)
+  ok(!quedan.includes(vieja) && quedan.length === 5, 'limpieza: solo se va la vacía y sin uso')
+
+  await como(U.dueno, `update comercios set datos_transferencia='Banco Y' where id=$1`, [com])
+  await db.exec(leer('../revertir/053_revertir.sql')); ok((await db.query(`select datos_transferencia d from comercios where id=$1`, [com])).rows[0].d === 'Banco Y', '053: al deshacer, los datos vuelven')
+  await db.exec(leer('../migraciones/053_seguridad.sql')); await db.exec(leer('../migraciones/053_seguridad.sql')); ok(await banco(U.dueno) === 'Banco Y', '053: se puede deshacer y volver a poner')
 }

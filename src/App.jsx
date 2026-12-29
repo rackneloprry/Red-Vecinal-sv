@@ -25,9 +25,9 @@ import { POLITICA_DESDE } from './legal/datos.js'
 import { supabaseConfigurado } from './lib/supabase.js'
 import { Aviso } from './components/ui.jsx'
 import VecinoApp from './vecino/VecinoApp.jsx'
-import MisPedidos from './vecino/MisPedidos.jsx'
 
 // Los modos de trabajo se cargan aparte: el vecino no descarga código que no usa
+const MisPedidos = lazy(() => import('./vecino/MisPedidos.jsx'))
 const Notificaciones = lazy(() => import('./cuenta/Notificaciones.jsx'))
 const Cuenta = lazy(() => import('./cuenta/Cuenta.jsx'))
 const EnlaceEmpleo = lazy(() => import('./cuenta/Empleo.jsx').then((m) => ({ default: m.EnlaceEmpleo })))

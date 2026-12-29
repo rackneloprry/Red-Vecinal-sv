@@ -2,10 +2,11 @@
  * Ajustes del negocio: datos, ETA base, entregas, envío gratis (con candado
  * solo-local) y métodos de pago.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Save, Lock } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { flujoDe } from '../lib/negocio.js'
+import { datosDeTransferencia } from '../lib/transferencia.js'
 import TelefonoPublico from '../components/TelefonoPublico.jsx'
 import { Boton, Campo, inputClase, Interruptor, SubirFoto, cx } from '../components/ui.jsx'
 import { EditorHorario } from './PerfilDueno.jsx'
@@ -17,14 +18,21 @@ function Seccion({ titulo, children }) {
 export default function Ajustes({ comercio, onActualizar }) {
   const { avisar, taxonomia } = useApp()
   const oficio = flujoDe(taxonomia, comercio) === 'cotizacion_servicio' // no reparte, no hace fila ni da fiado
-  const [f, setF] = useState(() => ({ ...comercio, envio_gratis_minimo: comercio.envio_gratis_minimo ?? '' }))
+  const [f, setF] = useState(() => ({ ...comercio, envio_gratis_minimo: comercio.envio_gratis_minimo ?? '', datos_transferencia: null })) // null = todavía no llegan
   const [guardando, setGuardando] = useState(false)
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }))
+
+  // Los datos bancarios no vienen con el negocio: se piden aparte
+  useEffect(() => {
+    let vigente = true
+    datosDeTransferencia(comercio.id).then((d) => vigente && setF((x) => (x.datos_transferencia == null ? { ...x, datos_transferencia: d } : x))).catch(() => {})
+    return () => { vigente = false }
+  }, [comercio.id])
 
   const guardar = async () => {
     if (!oficio && !f.acepta_domicilio && !f.acepta_retiro) return avisar('Activá al menos domicilio o retiro', 'error')
     if (!f.acepta_efectivo && !f.acepta_transferencia) return avisar('Activá al menos un método de pago', 'error')
-    if (f.acepta_transferencia && !String(f.datos_transferencia ?? '').trim()) return avisar('Escribí los datos de tu cuenta para transferencias', 'error')
+    if (f.acepta_transferencia && (f.datos_transferencia != null || !comercio.acepta_transferencia) && !String(f.datos_transferencia ?? '').trim()) return avisar('Escribí los datos de tu cuenta para transferencias', 'error')
     setGuardando(true)
     const minimo = String(f.envio_gratis_minimo).trim() === '' ? null : Number(String(f.envio_gratis_minimo).replace(',', '.'))
     const ok = await onActualizar({
@@ -32,7 +40,7 @@ export default function Ajustes({ comercio, onActualizar }) {
       tiempo_base_min: Math.max(0, parseInt(f.tiempo_base_min, 10) || 0), min_por_pedido: Math.max(0, Number(f.min_por_pedido) || 0),
       acepta_domicilio: f.acepta_domicilio, acepta_retiro: f.acepta_retiro, tiene_reparto_propio: f.tiene_reparto_propio,
       envio_gratis_siempre: f.envio_gratis_siempre, envio_gratis_minimo: minimo && minimo > 0 ? minimo : null, envio_gratis_solo_local: f.envio_gratis_solo_local,
-      acepta_efectivo: f.acepta_efectivo, acepta_transferencia: f.acepta_transferencia, datos_transferencia: f.datos_transferencia || null,
+      acepta_efectivo: f.acepta_efectivo, acepta_transferencia: f.acepta_transferencia, ...(f.datos_transferencia != null && { datos_transferencia: f.datos_transferencia.trim() }), // vacío = borrarlos
       acepta_fiado: f.acepta_fiado,
       lo_especial: (f.lo_especial ?? '').trim() || null, horario_semana: f.horario_semana ?? null,
       telefono_mayoreo: (f.telefono_mayoreo ?? '').trim() || null, nota_mayoreo: (f.nota_mayoreo ?? '').trim() || null,

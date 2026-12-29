@@ -16,7 +16,7 @@ export default {
         comal: { 400: '#f97316', 500: '#ea580c', 600: '#c2410c' },
       },
       fontFamily: {
-        redonda: ['Nunito', '"Segoe UI"', 'Roboto', 'system-ui', 'sans-serif'],
+        redonda: ['"Nunito Variable"', '"Segoe UI"', 'Roboto', 'system-ui', 'sans-serif'],
         sans: ['"Segoe UI"', 'Roboto', 'system-ui', '-apple-system', 'Helvetica Neue', 'Arial', 'sans-serif'],
       },
       boxShadow: {

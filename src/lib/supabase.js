@@ -16,6 +16,16 @@ export const supabase = supabaseConfigurado
     })
   : null
 
+/** Supabase entrega como máximo 1,000 filas por consulta: pide las que falten, página por página. */
+export async function todas(consulta, tamano = 1000) {
+  const filas = []
+  for (let desde = 0; ; desde += tamano) {
+    const parte = await q(consulta().range(desde, desde + tamano - 1))
+    filas.push(...parte)
+    if (parte.length < tamano) return filas
+  }
+}
+
 /** Ejecuta una consulta de Supabase y lanza un Error legible si falla. */
 export async function q(promesa) {
   const { data, error } = await promesa

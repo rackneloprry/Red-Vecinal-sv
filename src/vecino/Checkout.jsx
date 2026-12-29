@@ -13,6 +13,8 @@ import { direccionCompleta, usd, hoyLocal, localAIso, direccionTexto, centavos }
 import { FormUbicacion } from './Ubicacion.jsx'
 import { calcularEnvio, etaRecoger, MIN_REPARTO, NIVEL_FILA, opcionesPagaCon, disponibleFiado, flujoDe } from '../lib/negocio.js'
 import { useFiado } from './Fiado.jsx'
+import { datosDeTransferencia } from '../lib/transferencia.js'
+import { useConsulta } from '../hooks/useConsulta.js'
 import { copiarTexto } from '../lib/alertas.js'
 import { Hoja, Boton, ErrorCaja, Campo, inputClase, EtiquetaProximidad, cx } from '../components/ui.jsx'
 
@@ -58,6 +60,7 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
   const cuentaFiado = cuentaReal && comercio?.acepta_fiado && cuentas[comercio.id]?.estado === 'activo' ? cuentas[comercio.id] : null
   const metodos = [comercio?.acepta_efectivo && 'efectivo', comercio?.acepta_transferencia && 'transferencia', cuentaFiado && 'fiado'].filter(Boolean)
   const [metodo, setMetodo] = useState(metodos[0] ?? 'efectivo')
+  const cuenta = useConsulta(() => datosDeTransferencia(comercio.id), [comercio?.id], { activo: Boolean(comercio) && metodo === 'transferencia' })
   const [pagaCon, setPagaCon] = useState(null)
   const [pagaOtro, setPagaOtro] = useState('')
   const [comprobante, setComprobante] = useState(null)
@@ -258,10 +261,11 @@ export default function Checkout({ catalogo, onCerrar, onCreado }) {
             <div className="mt-3 space-y-2">
               <div className="rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
                 <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Transferí {usd(total)} a</p>
-                <p className="mt-1 whitespace-pre-line text-sm font-semibold text-stone-800">{comercio.datos_transferencia || 'El negocio no registró sus datos de cuenta.'}</p>
-                {comercio.datos_transferencia && (
+                <p className="mt-1 whitespace-pre-line text-sm font-semibold text-stone-800">{cuenta.data || (cuenta.error ? 'No se pudieron cargar los datos de la cuenta.' : cuenta.data == null ? 'Cargando…' : 'El negocio no registró sus datos de cuenta.')}</p>
+                {cuenta.error && <button type="button" onClick={cuenta.recargar} className="mt-1 min-h-[44px] text-sm font-bold text-vecinal-700 underline">Probar otra vez</button>}
+                {cuenta.data && (
                   <button type="button" className="mt-2 flex items-center gap-1 text-xs font-semibold text-vecinal-700"
-                    onClick={async () => avisar((await copiarTexto(comercio.datos_transferencia)) ? 'Datos copiados' : 'No se pudo copiar', 'ok')}>
+                    onClick={async () => avisar((await copiarTexto(cuenta.data)) ? 'Datos copiados' : 'No se pudo copiar', 'ok')}>
                     <Copy className="h-3.5 w-3.5" /> Copiar datos
                   </button>
                 )}

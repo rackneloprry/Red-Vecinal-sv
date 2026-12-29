@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Store, Users, Route, ClipboardList, ShoppingCart, Check, Pause, Play, Copy, Download, Bike, Truck, Megaphone, X, Power, IdCard, ClipboardList as Censar, LifeBuoy, HandCoins } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { supabase, q, rpc } from '../lib/supabase.js'
+import { todas, supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta, useReloj } from '../hooks/useConsulta.js'
 import { usd, haceCuanto, hora, hoyLocal, fechaHora, normalizar, DIAS_CORTOS } from '../lib/formato.js'
 import { LogoNegocio, NombreRubro } from '../components/Negocio.jsx'
@@ -32,7 +32,7 @@ function Comercios() {
   const [elegido, setFiltro] = useState(null)
   const [buscar, setBuscar] = useState('')
   const [ficha, setFicha] = useState(null)
-  const lista = useConsulta(() => q(supabase.from('comercios').select('*, comercios_privado(telefono)').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'comercios' }] })
+  const lista = useConsulta(() => todas(() => supabase.from('comercios').select('*, comercios_privado(telefono)').order('created_at', { ascending: false }).order('id')), [], { tablas: [{ tabla: 'comercios' }] })
   const cambiar = async (c, estado) => { try { await rpc('admin_estado_comercio', { p_comercio: c.id, p_estado: estado }); avisar(`${c.nombre}: ${estado}`); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
   const cuantos = (e) => (lista.data ?? []).filter((c) => c.estado_aprobacion === e).length
   // Sin nada por aprobar se abre en los activos, no en una lista vacía

@@ -28,15 +28,15 @@ async function hacerCartel(nombre, enlace) {
   x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height)
   x.fillStyle = '#047857'; x.fillRect(0, 0, c.width, 230)
   x.fillStyle = '#ffffff'; x.textAlign = 'center'
-  x.font = 'bold 64px Nunito, Arial, sans-serif'; x.fillText('Pedí desde tu teléfono', 540, 110)
-  x.font = '44px Nunito, Arial, sans-serif'; x.fillText('Red Vecinal', 540, 180)
-  x.fillStyle = '#1c1917'; x.font = 'bold 72px Nunito, Arial, sans-serif'
+  x.font = 'bold 64px "Nunito Variable", Arial, sans-serif'; x.fillText('Pedí desde tu teléfono', 540, 110)
+  x.font = '44px "Nunito Variable", Arial, sans-serif'; x.fillText('Red Vecinal', 540, 180)
+  x.fillStyle = '#1c1917'; x.font = 'bold 72px "Nunito Variable", Arial, sans-serif'
   const t = nombre.length > 24 ? `${nombre.slice(0, 23)}…` : nombre
   x.fillText(t, 540, 340)
   const img = new Image(); img.src = qr
   await new Promise((r) => { img.onload = r })
   x.drawImage(img, 190, 400, 700, 700)
-  x.fillStyle = '#44403c'; x.font = '46px Nunito, Arial, sans-serif'
+  x.fillStyle = '#44403c'; x.font = '46px "Nunito Variable", Arial, sans-serif'
   x.fillText('Abrí la cámara y apuntá al código', 540, 1210)
   x.fillText('Mirá lo que hay, pedí y te lo llevan', 540, 1275)
   x.fillText('o pasás a traerlo.', 540, 1340)

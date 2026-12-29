@@ -4,7 +4,7 @@
  */
 import { useMisNegociosEstado } from '../hooks/useMisNegocios.js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { supabase, q } from '../lib/supabase.js'
+import { todas, supabase, q } from '../lib/supabase.js'
 import { leerPref, guardarPref } from '../lib/prefs.js'
 import { anilloEntre } from '../lib/negocio.js'
 import { completarPendiente, estaAutorizado } from '../lib/autorizacion.js'
@@ -93,7 +93,7 @@ export function AppProvider({ children }) {
           })
         const [cols, cats, subs, s] = await Promise.all([
           // Solo los vecindarios con negocios en la Red; las demás del país se buscan cuando hacen falta
-          q(supabase.from('colonias').select(SELECT_COLONIA).eq('servicio', true).order('orden')),
+          todas(() => supabase.from('colonias').select(SELECT_COLONIA).eq('servicio', true).order('orden').order('id')),
           q(supabase.from('categorias').select('*').eq('activa', true).order('orden')),
           q(supabase.from('subcategorias').select('*').eq('activa', true).order('orden')),
           sesionLista.then(async (ses) => { if (ses) await cargarPerfil(ses.user.id); return ses }),

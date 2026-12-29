@@ -8,6 +8,8 @@
  *   { tablas: [{ tabla: 'pedidos', filtro: `comercio_id=eq.${id}` }], onCambio }
  * )
  *
+ * importa(payload, data): false = ese cambio no afecta lo que se ve y no se vuelve a descargar.
+ *
  * guardarComo: 'catalogo' → lo último que llegó se guarda en el teléfono y se muestra al
  * instante en la próxima visita, mientras llega lo nuevo (la app abre rápido con datos móviles).
  */
@@ -25,13 +27,17 @@ function guardar(clave, data) {
 
 let contadorCanales = 0
 
-export function useConsulta(fn, deps, { tablas = [], activo = true, onCambio, guardarComo = null } = {}) {
+export function useConsulta(fn, deps, { tablas = [], activo = true, onCambio, importa, guardarComo = null } = {}) {
   const [data, setData] = useState(() => leerGuardado(guardarComo))
   const [cargando, setCargando] = useState(() => leerGuardado(guardarComo) == null)
   const guardarRef = useRef(guardarComo)
   guardarRef.current = guardarComo
   const hayDatos = useRef(false)
   hayDatos.current = data != null
+  const dataRef = useRef(data)
+  dataRef.current = data
+  const importaRef = useRef(importa)
+  importaRef.current = importa
   const [error, setError] = useState(null)
   const fnRef = useRef(fn)
   fnRef.current = fn
@@ -66,6 +72,7 @@ export function useConsulta(fn, deps, { tablas = [], activo = true, onCambio, gu
     for (const t of tablas) {
       canal.on('postgres_changes', { event: '*', schema: 'public', table: t.tabla, ...(t.filtro ? { filter: t.filtro } : {}) }, (payload) => {
         onCambioRef.current?.(payload)
+        if (importaRef.current && !importaRef.current(payload, dataRef.current)) return
         clearTimeout(temporizador)
         temporizador = setTimeout(recargar, 250) // agrupa ráfagas de cambios
       })
