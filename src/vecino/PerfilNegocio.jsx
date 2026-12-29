@@ -110,7 +110,7 @@ function Resenas({ comercio }) {
       ) : (
         <p className="rounded-xl bg-stone-100 p-3 text-sm text-stone-700">Para dejar tu opinión, <Link to="/cuenta" className="font-bold text-vecinal-700 underline">entrá con tu cuenta de Google</Link>.</p>
       ))}
-      {!publicos && lista !== null && (
+      {!publicos && lista !== null && (comercio.num_resenas > 0 || !comercio.es_demo) && (
         <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">
           {comercio.num_resenas > 0 ? `${comercio.num_resenas === 1 ? 'Una persona calificó' : `${comercio.num_resenas} personas calificaron`} este negocio. ` : 'Todavía nadie ha calificado este negocio. '}
           Los comentarios los revisa el equipo de Red Vecinal.
@@ -140,14 +140,14 @@ function Resenas({ comercio }) {
   )
 }
 
-/** Solo en negocios de ejemplo. Cada reseña dice que es de ejemplo, también si se comparte una captura. */
-function ResenasDeEjemplo({ comercio }) {
+/** Solo en negocios de ejemplo y hasta que llegue la primera reseña de verdad. Cada reseña dice que es de ejemplo, también si se comparte una captura. */
+function ResenasDeEjemplo({ comercio, conTitulo }) {
   const d = resenasDemo(comercio)
   if (!d) return null
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-2"><h3 className="text-xl font-black">Reseñas</h3><Valoracion comercio={comercio} grande /></div>
-      <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">Este negocio es de ejemplo. Estas reseñas no son de personas reales.</p>
+      {conTitulo && <div className="flex items-center justify-between gap-2"><h3 className="text-xl font-black">Reseñas</h3><Valoracion comercio={comercio} grande /></div>}
+      <p className="rounded-xl bg-stone-50 p-3 text-base text-stone-600 ring-1 ring-stone-200">Este negocio es de ejemplo. Estas reseñas no son de personas reales: desaparecen con la primera de verdad.</p>
       <ul className="space-y-3">
         {d.lista.map((r) => (
           <li key={r.id} className="rounded-2xl bg-white p-3 ring-1 ring-stone-200">
@@ -318,8 +318,8 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
           </div>
         )}
         <button type="button" onClick={compartir} className="flex w-full items-center justify-center gap-2 py-2 text-base font-bold text-vecinal-700"><Share2 className="h-5 w-5" /> Compartir este negocio</button>
-        {comercio.es_demo && <ResenasDeEjemplo comercio={comercio} />}
-        {resenasActivas && !comercio.es_demo && <Resenas comercio={comercio} />}
+        {resenasActivas && <Resenas comercio={comercio} />}
+        {comercio.es_demo && !comercio.num_resenas && <ResenasDeEjemplo comercio={comercio} conTitulo={!resenasActivas} />}
       </div>
       {contactar && <Contactar comercio={comercio} onCerrar={() => setContactar(false)} />}
       {verServicios && <HojaServicios comercio={comercio} productos={productos} onCerrar={() => setVerServicios(false)} />}
