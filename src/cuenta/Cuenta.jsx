@@ -28,6 +28,7 @@ import { AvisoEmpleo } from './Empleo.jsx'
 import { TarjetaInvitar } from '../components/InvitarVecinos.jsx'
 import Apariencia from '../components/Apariencia.jsx'
 import { TarjetaInstalar } from '../components/InstalarApp.jsx'
+import { tieneHistorial } from '../lib/invitado.js'
 import { leerInvitacion } from '../lib/invitacion.js'
 
 function IconoGoogle() {
@@ -35,7 +36,8 @@ function IconoGoogle() {
 }
 
 function Acceso() {
-  const { esAnonimo, avisar } = useApp()
+  const { esAnonimo, avisar, sesion } = useApp()
+  const [entrando, setEntrando] = useState(false)
   const [modo, setModo] = useState('entrar')
   const [email, setEmail] = useState('')
   const [clave, setClave] = useState('')
@@ -55,13 +57,16 @@ function Acceso() {
     window.history.replaceState(null, '', window.location.pathname)
     if (['identity_already_exists', 'email_exists', 'user_already_exists'].includes(codigo) || /already linked|already exists|already been registered/i.test(desc || '')) {
       // Ese Google o ese correo ya tienen cuenta en la Red: entrar directo a esa cuenta (Supabase une el Google con el correo)
+      setEntrando(true); avisar('Ese Google ya tiene cuenta. Elegilo otra vez para entrar')
       supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: volver } })
       return
     }
     setError(/exchange external code|server_error/i.test(desc || '')
       ? 'No se pudo completar el acceso con Google. Probá de nuevo en un momento o entrá con tu correo.'
       : `No se pudo entrar con Google${desc ? `: ${desc}` : '.'}`)
-  }, [volver])
+  }, [volver, avisar])
+  // Si vuelve atrás desde Google sin elegir, el botón queda listo otra vez
+  useEffect(() => { const h = () => setEntrando(false); window.addEventListener('pageshow', h); return () => window.removeEventListener('pageshow', h) }, [])
 
   const enviar = async (e) => {
     e.preventDefault()
@@ -96,21 +101,20 @@ function Acceso() {
 
   const google = async () => {
     if (!(await pedirAutorizacion())) return
-    setError(null)
+    setError(null); setEntrando(true)
     const opciones = { provider: 'google', options: { redirectTo: volver } }
-    // Con sesión de invitado se intenta vincular (conserva historial); si el proyecto no lo permite, entra normal
-    const r = esAnonimo ? await supabase.auth.linkIdentity(opciones) : await supabase.auth.signInWithOAuth(opciones)
-    if (r.error) {
-      const r2 = await supabase.auth.signInWithOAuth(opciones)
-      if (r2.error) setError(mensajeError(r2.error))
-    }
+    // Un invitado con pedidos, citas o listas se une a su Google (los conserva); si no tiene nada, entra directo
+    const unir = esAnonimo && await tieneHistorial(sesion.user.id)
+    let r = unir ? await supabase.auth.linkIdentity(opciones) : await supabase.auth.signInWithOAuth(opciones)
+    if (r.error && unir) r = await supabase.auth.signInWithOAuth(opciones)
+    if (r.error) { setError(mensajeError(r.error)); setEntrando(false) } // si no hay error, el navegador ya va camino a Google
   }
 
   if (enviado) return <div className="rounded-2xl bg-vecinal-50 p-4 text-sm text-vecinal-900 ring-1 ring-vecinal-200"><Mail className="mb-2 h-6 w-6" />{enviado}</div>
 
   return (
     <div className="space-y-4">
-      <Boton variante="contorno" tamano="lg" className="w-full" onClick={google}><IconoGoogle /> Continuar con Google</Boton>
+      <Boton variante="contorno" tamano="lg" className="w-full" cargando={entrando} onClick={google}><IconoGoogle /> Continuar con Google</Boton>
       <div className="flex items-center gap-3 text-xs text-stone-400"><span className="h-px flex-1 bg-stone-200" />o con tu correo<span className="h-px flex-1 bg-stone-200" /></div>
       <Segmentado valor={modo} onChange={setModo} opciones={[{ id: 'entrar', nombre: 'Entrar' }, { id: 'crear', nombre: 'Crear cuenta' }, { id: 'olvide', nombre: 'Olvidé mi clave' }]} />
       <form onSubmit={enviar} className="space-y-3">
