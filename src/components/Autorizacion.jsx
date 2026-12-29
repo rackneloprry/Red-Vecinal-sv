@@ -32,13 +32,14 @@ export function PedirAutorizacion() {
     try { await guardarAutorizacion(); cerrar(true) } catch (e) { avisar(e.message, 'error') } finally { setGuardando(false) }
   }
   return (
-    <Hoja abierta encima onCerrar={() => cerrar(false)} titulo="Protección de datos personales"
+    <Hoja abierta encima onCerrar={() => cerrar(false)} titulo="Antes de continuar"
       pie={<div className="grid grid-cols-2 gap-2">
         <Boton variante="contorno" onClick={() => cerrar(false)}>Ahora no</Boton>
         <Boton disabled={!marcada} cargando={guardando} onClick={aceptar}>Aceptar y continuar</Boton>
       </div>}>
-      <Casilla marcada={marcada} onChange={setMarcada}>Otorgo mi consentimiento para el tratamiento de mis datos personales, incluida su transferencia internacional a proveedores tecnológicos, de conformidad con la <Politica />.</Casilla>
-      <p className="mt-3 text-sm text-stone-600">Al continuar, acepta las <a href="/terminos" target="_blank" rel="noreferrer" className="font-semibold text-vecinal-700 underline">Condiciones del Servicio</a>.</p>
+      <p className="mb-4 text-base leading-snug text-stone-700">Red Vecinal necesita algunos datos, como tu nombre, teléfono y dirección, para que funcionen tus pedidos, citas y mensajes.</p>
+      <Casilla marcada={marcada} onChange={setMarcada}>Acepto que Red Vecinal use mis datos y los guarde con proveedores fuera del país, como explica la <Politica />.</Casilla>
+      <p className="mt-3 text-sm text-stone-600">Este permiso se puede retirar cuando quieras desde Mi cuenta. Al continuar, también aceptas las <a href="/terminos" target="_blank" rel="noreferrer" className="font-semibold text-vecinal-700 underline">Condiciones del Servicio</a>.</p>
     </Hoja>
   )
 }
