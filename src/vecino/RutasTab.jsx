@@ -2,6 +2,7 @@
  * Pestaña 4: Vendedores ambulantes. Ambulantes verificados con horario, paradas, aval y
  * "Solicitar parada en mi pasaje" (el ambulante lo recibe en vivo).
  */
+import Reportar from '../components/Reportar.jsx'
 import { useMemo, useState } from 'react'
 import { Route, ShieldCheck, Clock, MapPin, BellRing, CalendarDays, Radio, CheckCircle2 } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
@@ -105,6 +106,7 @@ export default function RutasTab({ busqueda }) {
         <Boton variante={e === 'ahora' || e === 'horario' ? 'primario' : 'contorno'} className="mt-3 w-full" disabled={Boolean(sol)} onClick={() => setSolicitar(r)}>
           <BellRing className="h-4 w-4" /> {sol ? 'Solicitud enviada' : 'Solicitar parada en mi pasaje'}
         </Boton>
+        {r.owner_id !== uid && <Reportar tabla="rutas_ambulantes" refId={r.id} className="-mb-2 mt-1" />}
       </article>
     )
   }

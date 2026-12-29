@@ -323,7 +323,7 @@ function Anuncios() {
 }
 
 export default function AdminApp() {
-  const [vista, setVista] = useState(() => (new URLSearchParams(window.location.search).get('ver') === 'apeladas' ? 'resenas' : 'comercios'))
+  const [vista, setVista] = useState(() => ({ apeladas: 'resenas', contenido: 'contenido' })[new URLSearchParams(window.location.search).get('ver')] ?? 'comercios')
   const VISTAS = [
     { id: 'inteligencia', n: 'Inteligencia', i: BarChart3 }, { id: 'comercios', n: 'Comercios', i: Store }, { id: 'personas', n: 'Personas', i: Users }, { id: 'rutas', n: 'Ambulantes', i: Route },
     { id: 'identidad', n: 'Identidad', i: IdCard }, { id: 'censo', n: 'Censo', i: Censar },

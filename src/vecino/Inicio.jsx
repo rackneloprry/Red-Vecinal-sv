@@ -23,6 +23,7 @@ import { esInmueble, flujoDe } from '../lib/negocio.js'
 import { ProximaCita } from './MisCitas.jsx'
 import Disponible from './Disponible.jsx'
 import AvisosColonia from './AvisosColonia.jsx'
+import Reportar from '../components/Reportar.jsx'
 import RecomendarNegocio from './RecomendarNegocio.jsx'
 import { TarjetaInvitar } from '../components/InvitarVecinos.jsx'
 import { comoPregunta } from '../lib/compras.js'
@@ -233,12 +234,13 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
 
 /** La tienda abierta en una hoja, con su tarjeta completa (productos, preguntar, fiado). */
 export function HojaTienda({ comercio, catalogo, ranking, cercanas, onAgregar, abrirCarrito, onCerrar }) {
-  const { anillo, carrito } = useApp()
+  const { anillo, carrito, sesion } = useApp()
   const enCarrito = carrito.comercio_id === comercio.id ? carrito.items.reduce((s, i) => s + i.cantidad, 0) : 0
   return (
     <Hoja abierta onCerrar={onCerrar} titulo={comercio.nombre}
       pie={enCarrito > 0 ? <button type="button" onClick={() => { onCerrar(); abrirCarrito() }} className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-vecinal-700 text-lg font-black text-white"><ShoppingBag className="h-5 w-5" /> Ver mi pedido ({enCarrito})</button> : null}>
       {esInmueble(comercio) ? <TarjetaAlquiler comercio={{ ...comercio, anillo: anillo(comercio.colonia_id) }} productos={catalogo.porComercio[comercio.id] ?? []} /> : <TarjetaComercio comercio={{ ...comercio, anillo: anillo(comercio.colonia_id) }} productos={catalogo.porComercio[comercio.id] ?? []} ranking={ranking} cercanas={cercanas} onAgregar={onAgregar} />}
+      {comercio.owner_id !== sesion?.user?.id && <Reportar opciones={[{ tabla: 'comercios', refId: comercio.id, nombre: 'El negocio' }, ...(catalogo.porComercio[comercio.id] ?? []).map((p) => ({ tabla: 'productos_servicios', refId: p.id, nombre: p.nombre }))]} />}
     </Hoja>
   )
 }

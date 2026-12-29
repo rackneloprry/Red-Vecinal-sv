@@ -84,6 +84,12 @@ export default function AgendaOficio({ comercio, onActualizar }) {
           <Interruptor id="recibe-llamadas" activo={comercio.recibe_llamadas !== false} onChange={(v) => onActualizar({ recibe_llamadas: v })} etiqueta="Recibir llamadas por la app" />
           <p className="text-sm text-stone-600">Suena con la app abierta. Si está cerrada, te llega un aviso. Nadie ve tu número.</p>
         </div>
+        {comercio.recibe_fotos != null && (
+          <div className="rounded-2xl bg-stone-50 p-3 ring-1 ring-stone-200">
+            <Interruptor id="recibe-fotos" activo={comercio.recibe_fotos !== false} onChange={(v) => onActualizar({ recibe_fotos: v })} etiqueta="Recibir fotos en el chat" />
+            <p className="mt-2 text-sm text-stone-600">{comercio.recibe_fotos !== false ? 'Los vecinos te pueden mandar fotos cuando ya hay un pedido o un trabajo.' : 'Los vecinos solo te escriben o mandan notas de voz.'}</p>
+          </div>
+        )}
         <Boton className="w-full" cargando={guardando} onClick={guardarDatos}><Save className="h-4 w-4" /> Guardar</Boton>
       </div>
 

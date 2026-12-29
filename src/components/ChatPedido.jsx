@@ -10,6 +10,8 @@ import { supabase, q, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { hora } from '../lib/formato.js'
 import { sonarTimbre } from '../lib/alertas.js'
+import { BotonFoto, FotoMensaje } from './FotoChat.jsx'
+import Reportar from './Reportar.jsx'
 import { Hoja, Cargando, ErrorCaja, inputClase, cx } from './ui.jsx'
 
 const RAPIDAS = {
@@ -246,6 +248,7 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
         ))}
       </div>
       <form onSubmit={enviar} className="flex gap-2">
+        {miRol !== 'coordinador' && <BotonFoto tabla="chat_pedido" refId={pedido.id} rol={rol ?? null} disabled={enviando} onEnviada={msgs.recargar} />}
         <input className={inputClase} placeholder="Escribí un mensaje…" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} />
         {texto.trim() ? (
           <button type="submit" disabled={enviando} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-vecinal-700 text-white disabled:opacity-50" aria-label="Enviar"><Send className="h-5 w-5" /></button>
@@ -279,7 +282,7 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
               <div key={m.id} className={cx('flex', mio ? 'justify-end' : 'justify-start')}>
                 <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-[15px]', mio ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
                   {!mio && <p className="text-[11px] font-semibold text-vecinal-700">{m.autor || QUIEN[m.rol]} · {QUIEN[m.rol]}</p>}
-                  {m.audio_path ? <NotaDeVoz m={m} mio={mio} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
+                  {m.foto_path ? <FotoMensaje m={m} mio={m.autor_id === uid} tabla="chat_pedido" refId={pedido.id} onCambio={msgs.recargar} /> : m.audio_path ? <NotaDeVoz m={m} mio={mio} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
                   <p className={cx('mt-0.5 text-right text-[10px]', mio ? 'text-vecinal-100' : 'text-stone-400')}>{hora(m.created_at)}</p>
                 </div>
               </div>
@@ -288,6 +291,7 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
           <div ref={fin} />
         </div>
       )}
+      {miRol !== 'coordinador' && msgs.data?.some((m) => m.autor_id !== uid) && <Reportar texto="Reportar este chat" tabla="chat_pedido" refId={pedido.id} />}
     </Hoja>
   )
 }

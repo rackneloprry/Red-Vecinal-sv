@@ -1698,4 +1698,55 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   await como(U.admin, `update comercios set descripcion='campaña contra la marihuana' where id=$1`, [com]); ok(true, 'palabras: el coordinador sí puede')
   await como(U.admin, `select admin_palabra('crack',null)`); await db.exec(leer('../migraciones/054_contenido_prohibido.sql')); ok((await pal('crack')).palabra === null, 'palabras: al repetir la migración se respeta tu lista')
   await db.exec(leer('../revertir/054_revertir.sql')); await prod('marihuana'); await db.exec(leer('../migraciones/054_contenido_prohibido.sql')); ok(true, '054: se puede deshacer y volver a poner')
+
+  {
+  // 055: reportar y fotos en el chat. Más arriba se repuso la 054: la 055 va encima
+  await db.exec(leer('../migraciones/055_reportar_y_fotos.sql'))
+  const V = []; for (let i = 1; i <= 5; i++) { const id = `00000000-0000-0000-0055-00000000000${i}`; await db.query(`insert into auth.users(id,email,is_anonymous) values ($1,$2,false)`, [id, `r${i}@x.sv`]); V.push(id) }
+  const rep = (u, t, r, m = 'ilegal', d = null, msg = null) => uno(u, `select reportar_contenido($1,$2,$3,$4,$5) id`, [t, r, m, d, msg]).then((x) => x.id)
+  const activoP = async (id) => (await db.query(`select activo from productos_servicios where id=$1`, [id])).rows[0].activo
+  const pr = await prod('Plantas medicinales')
+  await rep(V[0], 'productos_servicios', pr.id); await falla('reportar dos veces lo mismo', V[0], `select reportar_contenido('productos_servicios',$1,'ilegal')`, [pr.id])
+  await falla('reportar lo propio', U.dueno, `select reportar_contenido('productos_servicios',$1,'ilegal')`, [pr.id]); await falla('motivo "otro" sin explicar', V[1], `select reportar_contenido('productos_servicios',$1,'otro')`, [pr.id]); await falla('reportar una tabla cualquiera', V[1], `select reportar_contenido('perfiles',$1,'ilegal')`, [pr.id])
+  await rep(U.cli, 'productos_servicios', pr.id); await rep(U.otro, 'productos_servicios', pr.id); await rep(V[1], 'productos_servicios', pr.id)
+  ok(await activoP(pr.id) === true, 'reportar: los invitados avisan pero no ocultan (2 cuentas + 2 invitados)')
+  const fid = await rep(V[2], 'productos_servicios', pr.id, 'estafa'); ok(await activoP(pr.id) === false, 'reportar: con 3 cuentas se oculta')
+  await falla('volver a mostrar lo reportado', U.dueno, `update productos_servicios set activo=true where id=$1`, [pr.id])
+  let ad = (await cola()).find((x) => x.id === fid); ok(ad.oculto && ad.reportes.length === 5 && ad.autor_id === U.dueno && !JSON.stringify(ad).includes(V[0]), 'reportar: el coordinador ve motivos, no quién reportó')
+  await falla('leer los reportes', U.dueno, `select * from reportes_contenido`)
+  await como(U.admin, `select admin_resolver_contenido($1,true)`, [fid]); ok(await activoP(pr.id) === true, 'reportar: "Está bien" la vuelve a mostrar')
+  await rep(V[3], 'productos_servicios', pr.id); ok(await activoP(pr.id) === true && (await cola()).find((x) => x.ref === pr.id).reportes.length === 1, 'reportar: los reportes ya vistos no se suman')
+  for (const u of V.slice(0, 4)) await rep(u, 'comercios', com, 'estafa'); ok((await db.query(`select estado_aprobacion e from comercios where id=$1`, [com])).rows[0].e === 'activo', 'reportar: un negocio nunca se pausa solo')
+  const gar = (await uno(V[4], `insert into venta_garaje(vendedor_alias,titulo,categoria,precio,colonia_id) values ('Vecino','Frascos','otros',3,'c10-1') returning id`)).id
+  for (const u of V.slice(0, 3)) await rep(u, 'venta_garaje', gar); ok((await db.query(`select estado from venta_garaje where id=$1`, [gar])).rows[0].estado === 'pausado', 'reportar: garaje se oculta')
+  await falla('reactivar garaje reportado', V[4], `update venta_garaje set estado='activo' where id=$1`, [gar])
+
+  // Chat y fotos, en un pedido nuevo entre una cuenta y el negocio
+  const ped = (await db.query(`insert into pedidos(comercio_id,cliente_id,cliente_nombre,colonia_id,pasaje,casa,tipo_entrega,momento,codigo_retiro,anillo,quien_reparte,subtotal,total,metodo_pago,estado) values ($1,$2,'Ana','c10-1','p','1','retiro','asap','ABCD','local','cliente_retira',1,1,'efectivo','preparando') returning id`, [com, V[0]])).rows[0].id
+  const subir = async (u, n = 'a1') => { const r = `${u}/chat/${n}.webp`; await como(u, `insert into storage.objects(bucket_id,name) values ('solicitudes',$1)`, [r]); return r }
+  const veFoto = async (u, r) => (await como(u, `select puede_ver_foto_solicitud($1) v`, [r])).rows[0].v === true
+  const f1 = await subir(V[0]); const m1 = (await uno(V[0], `select enviar_foto_chat('chat_pedido',$1,$2,'cliente') id`, [ped, f1])).id
+  ok((await db.query(`select texto, foto_path from mensajes_pedido where id=$1`, [m1])).rows[0].foto_path === f1, 'fotos: se manda en el chat del pedido')
+  ok(await veFoto(U.dueno, f1) && await veFoto(V[0], f1) && !(await veFoto(V[1], f1)) && !(await veFoto(U.admin, f1)), 'fotos: solo la ven los del chat (el coordinador tampoco)')
+  await falla('mandar la foto de otro', U.dueno, `select enviar_foto_chat('chat_pedido',$1,$2)`, [ped, f1]); await falla('foto en chat ajeno', V[1], `select enviar_foto_chat('chat_pedido',$1,$2)`, [ped, await subir(V[1])])
+  await falla('foto en una pregunta', V[0], `select enviar_foto_chat('chat_consulta',$1,$2)`, [ped, f1]); await falla('invitado manda foto', U.cli, `select enviar_foto_chat('chat_pedido',$1,$2)`, [ped, `${U.cli}/chat/a.webp`])
+  await como(U.dueno, `update comercios set recibe_fotos=false where id=$1`, [com]); await falla('negocio que no recibe fotos', V[0], `select enviar_foto_chat('chat_pedido',$1,$2)`, [ped, await subir(V[0], 'a2')]); await como(U.dueno, `update comercios set recibe_fotos=true where id=$1`, [com])
+  await falla('reportar un chat ajeno', V[1], `select reportar_contenido('chat_pedido',$1,'acoso')`, [ped])
+  const cid = await rep(U.dueno, 'chat_pedido', ped, 'sexual', null, m1); ad = (await cola()).find((x) => x.id === cid)
+  ok(ad.foto === f1 && ad.autor_id === V[0] && ad.mensajes.length === 1 && await veFoto(U.admin, f1) && !(await veFoto(U.dueno, f1)), 'fotos: reportada, deja de verse y la revisa el coordinador')
+  await falla('mandar otra después del reporte', V[0], `select enviar_foto_chat('chat_pedido',$1,$2)`, [ped, `${V[0]}/chat/a2.webp`]); ok((await uno(V[0], `select enviar_mensaje_pedido($1,'Hola') r`, [ped])).r, 'fotos: sigue pudiendo escribir')
+  ok(!(await db.query(`select fotos_chat_por_borrar() r`)).rows[0].r.includes(f1), 'fotos: la reportada se conserva mientras se revisa')
+  await falla('quitar sin ser coordinador', U.dueno, `select admin_resolver_contenido($1,false)`, [cid]); await como(U.admin, `select admin_resolver_contenido($1,false)`, [cid])
+  ok((await db.query(`select fotos_chat_por_borrar() r`)).rows[0].r.includes(f1) && (await db.query(`select 1 from fotos_bloqueadas where de_id=$1 and para_id is null`, [V[0]])).rows.length === 1, 'fotos: confirmado, se borra y ya no manda a nadie')
+  await db.query(`select fotos_chat_borradas($1)`, [[f1]]); ok((await db.query(`select foto_path, texto from mensajes_pedido where id=$1`, [m1])).rows[0].foto_path === null, 'fotos: borrada del mensaje')
+  await db.query(`insert into storage.objects(bucket_id,name,created_at) values ('solicitudes',$1,now()-interval '3 days')`, [`${V[1]}/chat/suelta.webp`]); const pb = (await db.query(`select fotos_chat_por_borrar() r`)).rows[0].r; ok(pb.includes(`${V[1]}/chat/suelta.webp`) && !pb.some((x) => !x.includes('/chat/')), 'fotos: las sueltas se borran; las de solicitudes no')
+  const f2 = await subir(U.dueno, 'd1'); await uno(U.dueno, `select enviar_foto_chat('chat_pedido',$1,$2,'comercio') id`, [ped, f2]); await db.query(`update pedidos set estado='entregado', entregado_at=now()-interval '20 days' where id=$1`, [ped]); const v20 = (await db.query(`select fotos_chat_por_borrar() r`)).rows[0].r.includes(f2); await db.query(`update pedidos set entregado_at=now()-interval '31 days' where id=$1`, [ped]); ok(!v20 && (await db.query(`select fotos_chat_por_borrar() r`)).rows[0].r.includes(f2), 'fotos: vencen a los 30 días de terminado')
+  ok((await db.query(`select has_function_privilege('authenticated','public.fotos_chat_borradas(text[])','execute') a, has_function_privilege('authenticated','public.chat_copia(text,text)','execute') b`)).rows.every((x) => !x.a && !x.b), 'fotos: borrar y copiar chats no se llama desde la app')
+
+  // Suspender
+  await falla('suspender sin permiso', U.dueno, `select admin_suspender($1)`, [V[4]]); await falla('suspender a un coordinador', U.admin, `select admin_suspender($1)`, [U.admin]); await como(U.admin, `select admin_suspender($1)`, [V[4]])
+  await falla('publicar suspendido', V[4], `insert into venta_garaje(vendedor_alias,titulo,categoria,precio,colonia_id) values ('Vecino','Silla','otros',3,'c10-1')`); await como(V[4], `update perfiles set estado='activo' where id=$1`, [V[4]]).catch(() => {}); ok((await db.query(`select estado from perfiles where id=$1`, [V[4]])).rows[0].estado === 'pausado' && !(await cola()).some((x) => x.autor_id === V[4]), 'suspender: queda pausada y sin pendientes')
+  for (let i = 0; i < 9; i++) await db.query(`insert into reportes_contenido(tabla,ref,reportado_por,motivo,con_cuenta) values ('comercios',$1,$2,'ilegal',true)`, [`00000000-0000-0000-0000-00000000010${i}`, V[3]]); await falla('más de 10 reportes al día', V[3], `select reportar_contenido('comercios',$1,'ilegal')`, [com])
+  await db.exec(leer('../revertir/055_revertir.sql')); ok((await cola()).length >= 0, '055: se puede deshacer'); await db.exec(leer('../migraciones/055_reportar_y_fotos.sql')); await db.exec(leer('../migraciones/055_reportar_y_fotos.sql')); ok(true, '055: y volver a poner')
+  }
 }

@@ -8,6 +8,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { hora } from '../lib/formato.js'
+import Reportar from '../components/Reportar.jsx'
 import { Hoja, Cargando, ErrorCaja, inputClase, cx } from '../components/ui.jsx'
 
 export default function ChatGaraje({ articulo, compradorId, onCerrar }) {
@@ -75,6 +76,7 @@ export default function ChatGaraje({ articulo, compradorId, onCerrar }) {
           <div ref={fin} />
         </div>
       )}
+      {msgs.data?.some((m) => m.remitente_id !== uid) && <Reportar texto="Reportar este chat" tabla="chat_garaje" refId={`${articulo.id}:${compradorId}`} />}
     </Hoja>
   )
 }

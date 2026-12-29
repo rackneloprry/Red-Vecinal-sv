@@ -10,6 +10,14 @@ Deno.serve(async () => {
     const r = await db.storage.from('identidad').remove(fotos.slice(i, i + 100))
     if (r.error) return new Response('error', { status: 500 }) // se reintenta mañana
   }
+  // Fotos de los chats: 30 días después de terminado el trato (migración 055)
+  const { data: deChat } = await db.rpc('fotos_chat_por_borrar')
+  for (let i = 0; i < (deChat ?? []).length; i += 100) {
+    const lote = deChat.slice(i, i + 100)
+    const r = await db.storage.from('solicitudes').remove(lote)
+    if (r.error) break // se reintenta mañana
+    await db.rpc('fotos_chat_borradas', { p_rutas: lote })
+  }
   const { error: e2 } = await db.rpc('identidad_vencer')
   return new Response(e2 ? 'error' : 'ok', { status: e2 ? 500 : 200 })
 })

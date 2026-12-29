@@ -116,6 +116,7 @@ begin
   insert into contenido_por_revisar (tabla, ref, autor_id, texto) values ('foto', p_url, auth.uid(), 'Foto que el filtro no pudo revisar') on conflict (tabla, ref) do nothing;
 end $$;
 
+drop function if exists public.admin_contenido(); -- la 055 le agrega columnas
 create or replace function public.admin_contenido()
 returns table (id uuid, tabla text, ref text, palabra text, texto text, created_at timestamptz, autor text, autor_id uuid)
 language plpgsql stable security definer set search_path = public as $$

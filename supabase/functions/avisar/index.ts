@@ -283,6 +283,26 @@ Deno.serve(async (req) => {
       if (quitada) n += await mandar([a.resenas.autor_id], { titulo: 'Quitamos tu reseña', cuerpo: CORTO, detalle: `${eq.nombre} · Podés corregirla`, url: `/negocio/${a.comercio_id}`, etiqueta: `resena-${a.resena_id}` })
       return json({ enviados: n })
     }
+    // Reportes (055). A la persona reportada nunca se le dice quién reportó.
+    if (cuerpo.tipo === 'reporte') {
+      const { data: c } = await db.from('contenido_por_revisar').select('*').eq('id', cuerpo.id).maybeSingle()
+      if (!c || c.estado !== 'pendiente') return json({ enviados: 0 })
+      const { data: rs } = await db.from('reportes_contenido').select('motivo, reportado_por').eq('tabla', c.tabla).eq('ref', c.ref).eq('visto', false).order('created_at', { ascending: false })
+      const mio = rs?.find((r) => r.reportado_por === uid)
+      if (!mio || !(await primeraVez(`rep:${c.id}:${uid}:${c.foto ?? ''}`))) return json({ enviados: 0 })
+      const DONDE: Record<string, string> = { productos_servicios: 'Producto', comercios: 'Negocio', venta_garaje: 'Venta de garaje', trabajos: 'Trabajo', rutas_ambulantes: 'Vendedor ambulante' }
+      const MOTIVO: Record<string, string> = { ilegal: 'algo ilegal', sexual: 'contenido sexual', estafa: 'estafa', acoso: 'acoso', otro: 'otra cosa' }
+      const { data: ad } = await db.from('perfiles').select('id').eq('rol', 'admin').eq('estado', 'activo')
+      let n = await mandar((ad ?? []).map((x) => x.id), { titulo: '🚩 Nuevo reporte', cuerpo: CORTO, detalle: `${DONDE[c.tabla] ?? (c.foto ? 'Foto en un chat' : 'Chat')} · ${MOTIVO[mio.motivo]}`, url: '/admin?ver=contenido', etiqueta: `reporte-${c.id}` })
+      if (c.oculto && (await primeraVez(`oculto:${c.id}`))) n += await mandar([c.autor_id], { titulo: 'Tu publicación está en revisión', cuerpo: CORTO, detalle: 'Varias personas la reportaron. No se ve hasta que la revisemos.', url: '/notificaciones', etiqueta: `revision-${c.id}` })
+      return json({ enviados: n })
+    }
+    if (cuerpo.tipo === 'contenido') {
+      const { data: yo } = await db.from('perfiles').select('rol, estado').eq('id', uid).maybeSingle()
+      const { data: c } = await db.from('contenido_por_revisar').select('*').eq('id', cuerpo.id).maybeSingle()
+      if (yo?.rol !== 'admin' || yo.estado !== 'activo' || c?.estado !== 'quitado' || !(await primeraVez(`quitado:${c.id}`))) return json({ enviados: 0 })
+      return json({ enviados: await mandar([c.autor_id], { titulo: 'Quitamos tu publicación', cuerpo: CORTO, detalle: 'No cumple las Condiciones de Red Vecinal. Si es un error, escribinos desde “Reportar un problema”.', url: '/notificaciones', etiqueta: `revision-${c.id}` }) })
+    }
     // Trabajos que publica un vecino (040)
     if (cuerpo.tipo === 'trabajo') {
       const { data: t } = await db.from('trabajos').select('*').eq('id', cuerpo.id).single()

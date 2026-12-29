@@ -13,6 +13,7 @@ import ChatGaraje from './ChatGaraje.jsx'
 import PublicarGaraje from './PublicarGaraje.jsx'
 import { CATEGORIAS_GARAJE } from '../lib/negocio.js'
 import { usd, haceCuanto } from '../lib/formato.js'
+import Reportar from '../components/Reportar.jsx'
 import { Chips, Vacio, Boton, Hoja, EtiquetaProximidad, Interruptor, Cargando, ErrorCaja, Segmentado, cx } from '../components/ui.jsx'
 
 function Precio({ a, grande }) {
@@ -168,6 +169,7 @@ export default function GarajeTab({ busqueda }) {
               <ShieldCheck className="h-5 w-5 shrink-0 text-vecinal-600" />
               <span><b>{detalle.vendedor_alias}</b> · Residente con cuenta verificada. <EtiquetaProximidad anillo={detalle.anillo} coloniaId={detalle.colonia_id} conEnvio={false} /></span>
             </div>
+            {detalle.vendedor_id !== uid && <Reportar tabla="venta_garaje" refId={detalle.id} />}
           </div>
         )}
       </Hoja>

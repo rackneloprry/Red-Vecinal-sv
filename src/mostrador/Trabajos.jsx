@@ -11,6 +11,7 @@ import MePiden, { sinLeer } from './MePiden.jsx'
 import { esAlquiler } from '../lib/negocio.js'
 import { hoySV } from '../lib/agendaDias.js'
 import { Preguntas, sinLeerDe, usePreguntas } from '../components/Preguntas.jsx'
+import Reportar from '../components/Reportar.jsx'
 import ChatTrabajo, { BotonEscribir, PorContestar, textoContactar } from '../components/ChatTrabajo.jsx'
 import { Boton, Campo, Cargando, ErrorCaja, Hoja, Segmentado, Vacio, inputClase, cx } from '../components/ui.jsx'
 
@@ -86,6 +87,7 @@ function Tarjeta({ t, onProponer, onRetirar, onChat }) {
           {mandada ? <Boton variante="contorno" onClick={onRetirar}>Ya no puedo</Boton> : <Boton variante="contorno" onClick={() => onProponer('visita')}>Ir a ver</Boton>}
         </div>
       )}
+      {t.estado === 'abierto' && <Reportar tabla="trabajos" refId={t.id} className="-mb-2" />}
     </article>
   )
 }

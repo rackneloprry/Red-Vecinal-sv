@@ -43,7 +43,7 @@ export function Privacidad() {
       <H>2. Categorías de datos objeto de tratamiento</H>
       <L>
         <li><b>Datos identificativos y de contacto:</b> nombre, correo electrónico, teléfono, dirección e imagen de perfil.</li>
-        <li><b>Datos transaccionales:</b> pedidos, reservas, créditos otorgados por comercios, comunicaciones, notas de voz y reportes.</li>
+        <li><b>Datos transaccionales:</b> pedidos, reservas, créditos otorgados por comercios, comunicaciones, notas de voz, fotografías y reportes.</li>
         <li><b>Datos de verificación:</b> Documento Único de Identidad (DUI) y fotografía de comercios, repartidores y proveedores, previo consentimiento expreso.</li>
         <li><b>Datos técnicos y de navegación:</b> dirección IP, navegador, zona aproximada, procedencia de la visita y ubicación indicada por el usuario.</li>
       </L>
@@ -70,7 +70,8 @@ export function Privacidad() {
         <li><b>Datos de la cuenta:</b> durante la vigencia de la cuenta.</li>
         <li><b>Imágenes de verificación:</b> 90 días.</li>
         <li><b>Nombre y número de DUI verificados:</b> hasta 12 meses posteriores al cierre de la cuenta.</li>
-        <li><b>Datos vinculados a reclamaciones o denuncias:</b> hasta su resolución.</li>
+        <li><b>Fotografías enviadas en los chats:</b> hasta 30 días posteriores a la finalización del pedido o servicio.</li>
+        <li><b>Datos vinculados a reclamaciones o denuncias:</b> hasta su resolución. Cuando un usuario reporta una conversación, el equipo de Red Vecinal accede a sus últimos mensajes con el único fin de resolver el reporte.</li>
         <li><b>Pedidos finalizados:</b> se conservan de forma disociada tras el cierre de la cuenta.</li>
       </L>
 

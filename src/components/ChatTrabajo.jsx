@@ -8,6 +8,8 @@ import { hora } from '../lib/formato.js'
 import Llamar from './Llamar.jsx'
 import { BotonLlamar } from './Llamada.jsx'
 import { NotaDeVoz, useGrabadora } from './ChatPedido.jsx'
+import { BotonFoto, FotoMensaje } from './FotoChat.jsx'
+import Reportar from './Reportar.jsx'
 import { Hoja, Cargando, ErrorCaja, inputClase, cx } from './ui.jsx'
 
 const RAPIDAS = {
@@ -52,6 +54,8 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
   const c = tipo === 'consulta' ? deConsulta(trabajo) : comercioId ? deTrabajo(trabajo, comercioId) : deDias(trabajo)
   const { avisar, sesion } = useApp()
   const uid = sesion?.user?.id
+  const tablaRep = `chat_${tipo}`
+  const refRep = comercioId ? `${trabajo.id}:${comercioId}` : trabajo.id
   const [texto, setTexto] = useState('')
   const [enviando, setEnviando] = useState(false)
   const fin = useRef(null)
@@ -87,6 +91,7 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
       <div>
         <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1">{RAPIDAS[rol].map((r) => <button key={r} type="button" disabled={enviando} onClick={() => mandar(r)} className="min-h-[36px] shrink-0 rounded-full bg-sky-50 px-3 text-sm font-semibold text-sky-900 ring-1 ring-sky-200 disabled:opacity-50">{r}</button>)}</div>
         <form onSubmit={enviar} className="flex gap-2">
+          {tipo !== 'consulta' && <BotonFoto tabla={tablaRep} refId={refRep} disabled={enviando} onEnviada={msgs.recargar} />}
           <input className={inputClase} placeholder="Escribí un mensaje…" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} />
           {texto.trim() ? <button type="submit" disabled={enviando} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-vecinal-700 text-white disabled:opacity-50" aria-label="Enviar"><Send className="h-5 w-5" /></button>
             : <button type="button" disabled={enviando} onClick={grab.empezar} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white disabled:opacity-50" aria-label="Grabar nota de voz"><Mic className="h-5 w-5" /></button>}
@@ -103,7 +108,7 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
           {msgs.data?.map((m) => (
             <div key={m.id} className={cx('flex', m.rol === rol ? 'justify-end' : 'justify-start')}>
               <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-base', m.rol === rol ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
-                {m.audio_path ? <NotaDeVoz m={m} mio={m.rol === rol} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
+                {m.foto_path ? <FotoMensaje m={m} mio={m.autor_id === uid} tabla={tablaRep} refId={refRep} onCambio={msgs.recargar} /> : m.audio_path ? <NotaDeVoz m={m} mio={m.rol === rol} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
                 <p className={cx('mt-0.5 text-right text-xs', m.rol === rol ? 'text-vecinal-100' : 'text-stone-500')}>{hora(m.created_at)}</p>
               </div>
             </div>
@@ -111,6 +116,7 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
           <div ref={fin} />
         </div>
       )}
+      {msgs.data?.some((m) => m.rol !== rol) && <Reportar texto="Reportar este chat" tabla={tablaRep} refId={refRep} />}
     </Hoja>
   )
 }

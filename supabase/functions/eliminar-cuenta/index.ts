@@ -40,11 +40,11 @@ Deno.serve(async (req) => {
       if (!fot?.length) break
       await db.storage.from('imagenes-red').remove(fot.map((x) => `${uid}/trabajos/${x.name}`))
     }
-    // Fotos que mandó al pedir días a un oficio
-    for (let i = 0; i < 20; i++) {
-      const { data: fot } = await db.storage.from('solicitudes').list(`${uid}/dias`, { limit: 100 })
+    // Fotos que mandó al pedir días a un oficio y en los chats
+    for (const carpeta of ['dias', 'chat']) for (let i = 0; i < 20; i++) {
+      const { data: fot } = await db.storage.from('solicitudes').list(`${uid}/${carpeta}`, { limit: 100 })
       if (!fot?.length) break
-      await db.storage.from('solicitudes').remove(fot.map((x) => `${uid}/dias/${x.name}`))
+      await db.storage.from('solicitudes').remove(fot.map((x) => `${uid}/${carpeta}/${x.name}`))
     }
     // Notas de voz que mandó en los chats
     for (const tabla of ['mensajes_pedido', 'mensajes_trabajo', 'mensajes_dias', 'mensajes_consulta']) {

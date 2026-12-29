@@ -13,6 +13,7 @@ import { estadoHorario, rangoTexto } from '../lib/horario.js'
 import { DIAS, haceCuanto, enlaceMapa, usd } from '../lib/formato.js'
 import { enlaceWhatsApp, soloDigitos, textoDias } from '../lib/agendaDias.js'
 import { nombreRubro, esInmueble, flujoDe } from '../lib/negocio.js'
+import Reportar from '../components/Reportar.jsx'
 import PedirDias, { CalendarioDias, useAgenda } from '../components/PedirDias.jsx'
 import { Contactar } from '../components/Preguntas.jsx'
 import { Hoja, Boton, Cargando, Confirmar, ErrorCaja, InsigniaDemo, cx } from '../components/ui.jsx'
@@ -320,6 +321,7 @@ export default function PerfilNegocio({ comercio, productos = [], onPedir, onCer
         <button type="button" onClick={compartir} className="flex w-full items-center justify-center gap-2 py-2 text-base font-bold text-vecinal-700"><Share2 className="h-5 w-5" /> Compartir este negocio</button>
         {resenasActivas && <Resenas comercio={comercio} />}
         {comercio.es_demo && !comercio.num_resenas && <ResenasDeEjemplo comercio={comercio} conTitulo={!resenasActivas} />}
+        {!esMio && <Reportar texto="Reportar" opciones={[{ tabla: 'comercios', refId: comercio.id, nombre: 'El negocio' }, ...productos.map((p) => ({ tabla: 'productos_servicios', refId: p.id, nombre: p.nombre }))]} />}
       </div>
       {contactar && <Contactar comercio={comercio} onCerrar={() => setContactar(false)} />}
       {verServicios && <HojaServicios comercio={comercio} productos={productos} onCerrar={() => setVerServicios(false)} />}
