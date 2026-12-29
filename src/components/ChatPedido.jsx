@@ -11,7 +11,7 @@ import { useConsulta } from '../hooks/useConsulta.js'
 import { hora } from '../lib/formato.js'
 import { sonarTimbre } from '../lib/alertas.js'
 import { BotonFoto, FotoMensaje } from './FotoChat.jsx'
-import Reportar from './Reportar.jsx'
+import { AccionesChat, ConOpciones, MensajeBorrado, esBorrado, marcaEditado } from './OpcionesChat.jsx'
 import { Hoja, Cargando, ErrorCaja, inputClase, cx } from './ui.jsx'
 
 const RAPIDAS = {
@@ -259,19 +259,22 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
     </div>
   )
 
-  return (
-    <Hoja abierta onCerrar={onCerrar} titulo={titulo || 'Chat del pedido'} encima pie={pie}>
-      {activo && tels.data?.some((t) => t.quien !== miRol) && (
-        <div className="mb-3 flex flex-wrap gap-2">
-          {tels.data.filter((t) => t.quien !== miRol).map((t) => (
-            <a key={t.quien} href={`tel:${t.telefono.replace(/[^\d+]/g, '')}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-bold text-vecinal-800 ring-1 ring-vecinal-200">
-              <Phone className="h-4 w-4" />Llamar {t.quien === 'cliente' ? `a ${t.nombre}` : t.quien === 'repartidor' ? 'al repartidor' : 'al negocio'}
+  const otros = activo ? (tels.data ?? []).filter((t) => t.quien !== miRol) : []
+  const acciones = (
+    <AccionesChat tabla="chat_pedido" refId={pedido.id} conReporte={miRol !== 'coordinador' && msgs.data?.some((m) => m.autor_id !== uid)}
+      llamar={otros.length ? () => (
+        <div className="space-y-2">
+          {otros.map((t) => (
+            <a key={t.quien} href={`tel:${t.telefono.replace(/[^\d+]/g, '')}`} className="flex min-h-[56px] items-center gap-3 rounded-2xl bg-white px-4 text-base font-bold text-vecinal-800 ring-1 ring-vecinal-300">
+              <Phone className="h-5 w-5" /> Llamar {t.quien === 'cliente' ? `a ${t.nombre}` : t.quien === 'repartidor' ? 'al repartidor' : 'al negocio'}
             </a>
           ))}
         </div>
-      )}
-      <p className="mb-3 text-center text-xs text-stone-500">El número solo se muestra si tocás Llamar. Este chat se cierra 2 horas después de entregar el pedido.</p>
+      ) : null} />
+  )
+  return (
+    <Hoja abierta onCerrar={onCerrar} titulo={titulo || 'Chat del pedido'} acciones={acciones} encima pie={pie}>
+      <p className="mb-3 text-center text-xs text-stone-500">Este chat se cierra 2 horas después de entregar el pedido.</p>
       <ErrorCaja error={msgs.error} onReintentar={msgs.recargar} />
       {msgs.cargando && !msgs.data ? <Cargando /> : (
         <div className="space-y-2">
@@ -280,18 +283,17 @@ export default function ChatPedido({ pedido, onCerrar, titulo, rol }) {
             const mio = rol ? m.rol === rol : m.autor_id === uid
             return (
               <div key={m.id} className={cx('flex', mio ? 'justify-end' : 'justify-start')}>
-                <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-[15px]', mio ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
+                <ConOpciones m={m} mio={m.autor_id === uid && mio} tabla="chat_pedido" onCambio={msgs.recargar}><div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-[15px]', mio ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
                   {!mio && <p className="text-[11px] font-semibold text-vecinal-700">{m.autor || QUIEN[m.rol]} · {QUIEN[m.rol]}</p>}
-                  {m.foto_path ? <FotoMensaje m={m} mio={m.autor_id === uid} tabla="chat_pedido" refId={pedido.id} onCambio={msgs.recargar} /> : m.audio_path ? <NotaDeVoz m={m} mio={mio} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
-                  <p className={cx('mt-0.5 text-right text-[10px]', mio ? 'text-vecinal-100' : 'text-stone-400')}>{hora(m.created_at)}</p>
-                </div>
+                  {esBorrado(m) ? <MensajeBorrado mio={mio} /> : m.foto_path ? <FotoMensaje m={m} mio={m.autor_id === uid} tabla="chat_pedido" refId={pedido.id} onCambio={msgs.recargar} /> : m.audio_path ? <NotaDeVoz m={m} mio={mio} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
+                  <p className={cx('mt-0.5 text-right text-[10px]', mio ? 'text-vecinal-100' : 'text-stone-400')}>{marcaEditado(m)}{hora(m.created_at)}</p>
+                </div></ConOpciones>
               </div>
             )
           })}
           <div ref={fin} />
         </div>
       )}
-      {miRol !== 'coordinador' && msgs.data?.some((m) => m.autor_id !== uid) && <Reportar texto="Reportar este chat" tabla="chat_pedido" refId={pedido.id} />}
     </Hoja>
   )
 }

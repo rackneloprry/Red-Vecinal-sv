@@ -1755,4 +1755,34 @@ await falla('un vecino no ve otras ventas', VEC, `select admin_otras_ventas(30)`
   const cuantas = async (u) => (await db.query(`select count(*)::int n from notificaciones where perfil_id=$1 and etiqueta='x1'`, [u])).rows[0].n
   await como(U.cli, `delete from notificaciones where etiqueta='x1'`); ok(await cuantas(U.cli) === 0 && await cuantas(U.dueno) === 1, 'notificaciones: cada quien borra solo las suyas')
   await db.exec(leer('../revertir/056_revertir.sql')); await falla('borrar tras deshacer', U.dueno, `delete from notificaciones`); await db.exec(leer('../migraciones/056_borrar_notificaciones.sql')); await db.exec(leer('../migraciones/056_borrar_notificaciones.sql')); ok(true, '056: se puede deshacer y volver a poner')
+
+  // 057: editar y borrar mensajes. Más arriba se repuso la 055: la 057 va encima
+  await db.exec(leer('../migraciones/057_editar_borrar_mensajes.sql'))
+  {
+    const A = '00000000-0000-0000-0055-000000000002', B = '00000000-0000-0000-0055-000000000003'
+    const pe = (await db.query(`insert into pedidos(comercio_id,cliente_id,cliente_nombre,colonia_id,pasaje,casa,tipo_entrega,momento,codigo_retiro,anillo,quien_reparte,subtotal,total,metodo_pago,estado) values ($1,$2,'Ana','c10-1','p','1','retiro','asap','ABCD','local','cliente_retira',1,1,'efectivo','preparando') returning id`, [com, A])).rows[0].id
+    const manda = async (u, t, a = null) => (await como(u, `select * from enviar_mensaje_pedido($1,$2,$3,3)`, [pe, t, a])).rows[0].id
+    const ver = async (id) => (await db.query(`select * from mensajes_pedido where id=$1`, [id])).rows[0]
+    const camb = (u, id, t = null, tb = 'chat_pedido') => como(u, `select cambiar_mensaje($1,$2,$3)`, [tb, id, t])
+    const a = await manda(A, 'Traigame dos'); await db.query(`select guardar_notificacion($1, $2)`, [[U.dueno], JSON.stringify({ titulo: 'Ana', cuerpo: 'Traigame dos', etiqueta: 'chat-z', url: '/' })])
+    await camb(A, a, 'Tráigame tres'); let f = await ver(a); ok(f.texto === 'Tráigame tres' && f.editado_at, 'mensajes: se edita y queda marcado')
+    ok((await db.query(`select cuerpo from notificaciones where etiqueta='chat-z'`)).rows[0].cuerpo === 'Tráigame tres', 'mensajes: el aviso guardado también cambia')
+    await falla('editar el mensaje de otro', U.dueno, `select cambiar_mensaje('chat_pedido',$1,'x')`, [a]); await falla('borrar el mensaje de otro', B, `select cambiar_mensaje('chat_pedido',$1)`, [a]); await falla('editar poniendo droga', A, `select cambiar_mensaje('chat_pedido',$1,'vendo marihuana')`, [a]); await falla('editar a vacío', A, `select cambiar_mensaje('chat_pedido',$1,'  ')`, [a])
+    await db.query(`update mensajes_pedido set created_at=now()-interval '20 minutes' where id=$1`, [a]); await falla('editar después de 15 minutos', A, `select cambiar_mensaje('chat_pedido',$1,'otra cosa')`, [a])
+    await camb(A, a); f = await ver(a); ok(f.texto === 'Mensaje borrado' && f.borrado_at, 'mensajes: se borra aunque hayan pasado'); await falla('borrar dos veces', A, `select cambiar_mensaje('chat_pedido',$1)`, [a])
+    const v = await manda(A, null, `${pe}/voz.webm`); await falla('editar una nota de voz', A, `select cambiar_mensaje('chat_pedido',$1,'x')`, [v]); await camb(A, v); f = await ver(v); ok(f.audio_path === null && f.texto === 'Mensaje borrado', 'mensajes: se borra la nota de voz')
+    const ft = `${A}/chat/mala.webp`; await como(A, `insert into storage.objects(bucket_id,name) values ('solicitudes',$1)`, [ft]); const mf = (await uno(A, `select enviar_foto_chat('chat_pedido',$1,$2,'cliente') id`, [pe, ft])).id; await camb(A, mf)
+    const vf = async (u) => (await como(u, `select puede_ver_foto_solicitud($1) v`, [ft])).rows[0].v; ok((await ver(mf)).foto_path === null && !(await vf(U.dueno)) && !(await vf(U.admin)), 'mensajes: la foto borrada ya no la ve nadie más')
+    await db.query(`update storage.objects set created_at=now()-interval '3 days' where name=$1`, [ft]); const pb = async () => (await db.query(`select fotos_chat_por_borrar() r`)).rows[0].r; ok(!(await pb()).includes(ft), 'mensajes: la foto borrada espera 7 días')
+    await falla('leer las copias', U.dueno, `select * from mensajes_borrados`)
+    const rid = (await uno(U.dueno, `select reportar_contenido('chat_pedido',$1,'acoso') id`, [pe])).id, c = (await como(U.admin, `select * from admin_contenido()`)).rows.find((x) => x.id === rid)
+    ok(c.foto === ft && c.mensajes.some((x) => x.texto.includes('Borrado: Tráigame tres')) && c.mensajes.some((x) => x.texto.includes('Antes de editar: Traigame dos')) && await vf(U.admin), 'mensajes: si lo reportan, el coordinador ve lo que borró')
+    await como(U.admin, `select admin_resolver_contenido($1,true)`, [rid]); await db.query(`update mensajes_borrados set created_at=now()-interval '8 days'`); ok((await db.query(`select audios_borrados_por_vencer() r`)).rows[0].r.includes(`${pe}/voz.webm`) && (await pb()).includes(ft), 'mensajes: a los 7 días se va todo'); await db.query(`select mensajes_borrados_vencer()`); ok((await db.query(`select count(*)::int n from mensajes_borrados`)).rows[0].n === 0, 'mensajes: y su copia también')
+    // Garaje
+    const g = (await db.query(`insert into venta_garaje(vendedor_id,vendedor_alias,titulo,categoria,precio,colonia_id) values ($1,'Beto','Mesa','otros',3,'c10-1') returning id`, [B])).rows[0].id
+    await db.exec(`revoke update, delete on mensajes_garaje from authenticated; grant update (leido) on mensajes_garaje to authenticated`)
+    const mg = (await como(A, `insert into mensajes_garaje(articulo_id,comprador_id,remitente_id,remitente_alias,texto) values ($1,$2,$2,'Ana','¿Está?') returning id`, [g, A])).rows[0].id
+    await falla('cambiarle el mensaje al otro en garaje', B, `update mensajes_garaje set texto='otra cosa' where id=$1`, [mg]); await como(B, `update mensajes_garaje set leido=true where id=$1`, [mg]); await camb(A, mg, '¿Todavía está?', 'chat_garaje'); f = (await db.query(`select * from mensajes_garaje where id=$1`, [mg])).rows[0]; ok(f.leido && f.texto === '¿Todavía está?', 'garaje: marcar leído y editar lo propio'); await camb(A, mg, null, 'chat_garaje'); ok((await db.query(`select texto from mensajes_garaje where id=$1`, [mg])).rows[0].texto === 'Mensaje borrado', 'garaje: borrar')
+    await db.exec(leer('../revertir/057_revertir.sql')); await db.exec(leer('../migraciones/057_editar_borrar_mensajes.sql')); await db.exec(leer('../migraciones/057_editar_borrar_mensajes.sql')); ok(true, '057: se puede deshacer y volver a poner')
+  }
 }

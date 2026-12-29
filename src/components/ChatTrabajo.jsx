@@ -7,9 +7,10 @@ import { useConsulta } from '../hooks/useConsulta.js'
 import { hora } from '../lib/formato.js'
 import Llamar from './Llamar.jsx'
 import { BotonLlamar } from './Llamada.jsx'
+import { puedeLlamar } from '../lib/llamada.js'
 import { NotaDeVoz, useGrabadora } from './ChatPedido.jsx'
 import { BotonFoto, FotoMensaje } from './FotoChat.jsx'
-import Reportar from './Reportar.jsx'
+import { AccionesChat, ConOpciones, MensajeBorrado, esBorrado, marcaEditado } from './OpcionesChat.jsx'
 import { Hoja, Cargando, ErrorCaja, inputClase, cx } from './ui.jsx'
 
 const RAPIDAS = {
@@ -80,8 +81,19 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
     },
   })
   const enviar = async (e) => { e.preventDefault(); if (texto.trim() && await mandar(texto.trim())) setTexto('') }
+  const otro = { tipo, refId: trabajo.id, comercioId: comercioId ?? trabajo.comercio_id }
+  const porApp = llamadas && puedeLlamar()
+  const acciones = (
+    <AccionesChat tabla={tablaRep} refId={refRep} conReporte={msgs.data?.some((m) => m.rol !== rol)}
+      llamar={porApp || telefono || tipo !== 'consulta' ? (cerrar) => (
+        <>
+          {porApp && <><BotonLlamar className="mb-1 min-h-[56px]" {...otro} nombre={titulo} onLlamar={cerrar} /><p className="mb-4 text-center text-sm text-stone-600">Gratis con internet. Nadie ve tu número.</p></>}
+          <Llamar {...otro} rol={rol} telefono={telefono} quien={titulo} />
+        </>
+      ) : null} />
+  )
   return (
-    <Hoja abierta encima onCerrar={onCerrar} titulo={titulo} pie={espera ? <p className="py-1 text-center text-[15px] font-semibold text-stone-700">{espera}</p> : grab.grabando ? (
+    <Hoja abierta encima onCerrar={onCerrar} titulo={titulo} acciones={acciones} pie={espera ? <p className="py-1 text-center text-[15px] font-semibold text-stone-700">{espera}</p> : grab.grabando ? (
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => grab.parar(true)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700" aria-label="Descartar nota de voz"><Trash2 className="h-5 w-5" /></button>
         <p className="flex flex-1 items-center gap-2 rounded-xl bg-red-50 px-3 py-3 font-bold text-red-700 ring-1 ring-red-200"><span className="h-3 w-3 animate-pulse rounded-full bg-red-600" />Grabando… 0:{String(grab.seg).padStart(2, '0')}</p>
@@ -98,8 +110,7 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
         </form>
       </div>
     )}>
-      {llamadas && <BotonLlamar className="mb-3" tipo={tipo} refId={trabajo.id} comercioId={comercioId ?? trabajo.comercio_id} nombre={titulo} />}
-      <Llamar tipo={tipo} refId={trabajo.id} comercioId={comercioId ?? trabajo.comercio_id} rol={rol} telefono={telefono} quien={titulo} />
+      <Llamar {...otro} rol={rol} quien={titulo} soloPedido />
       {trabajo.descripcion && <p className="mb-3 line-clamp-2 rounded-xl bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-stone-200">{trabajo.descripcion}</p>}
       <ErrorCaja error={msgs.error} onReintentar={msgs.recargar} />
       {msgs.cargando && !msgs.data ? <Cargando /> : (
@@ -107,16 +118,15 @@ export default function ChatTrabajo({ trabajo, comercioId, rol, titulo, telefono
           {msgs.data?.length === 0 && <p className="py-6 text-center text-[15px] text-stone-600">Tocá una pregunta, escribí o mandá una nota de voz.</p>}
           {msgs.data?.map((m) => (
             <div key={m.id} className={cx('flex', m.rol === rol ? 'justify-end' : 'justify-start')}>
-              <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-base', m.rol === rol ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
-                {m.foto_path ? <FotoMensaje m={m} mio={m.autor_id === uid} tabla={tablaRep} refId={refRep} onCambio={msgs.recargar} /> : m.audio_path ? <NotaDeVoz m={m} mio={m.rol === rol} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
-                <p className={cx('mt-0.5 text-right text-xs', m.rol === rol ? 'text-vecinal-100' : 'text-stone-500')}>{hora(m.created_at)}</p>
-              </div>
+              <ConOpciones m={m} mio={m.autor_id === uid && m.rol === rol} tabla={tablaRep} onCambio={msgs.recargar}><div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-base', m.rol === rol ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
+                {esBorrado(m) ? <MensajeBorrado mio={m.rol === rol} /> : m.foto_path ? <FotoMensaje m={m} mio={m.autor_id === uid} tabla={tablaRep} refId={refRep} onCambio={msgs.recargar} /> : m.audio_path ? <NotaDeVoz m={m} mio={m.rol === rol} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
+                <p className={cx('mt-0.5 text-right text-xs', m.rol === rol ? 'text-vecinal-100' : 'text-stone-500')}>{marcaEditado(m)}{hora(m.created_at)}</p>
+              </div></ConOpciones>
             </div>
           ))}
           <div ref={fin} />
         </div>
       )}
-      {msgs.data?.some((m) => m.rol !== rol) && <Reportar texto="Reportar este chat" tabla={tablaRep} refId={refRep} />}
     </Hoja>
   )
 }

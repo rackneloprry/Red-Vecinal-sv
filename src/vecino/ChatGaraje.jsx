@@ -8,7 +8,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { hora } from '../lib/formato.js'
-import Reportar from '../components/Reportar.jsx'
+import { AccionesChat, ConOpciones, MensajeBorrado, esBorrado, marcaEditado } from '../components/OpcionesChat.jsx'
 import { Hoja, Cargando, ErrorCaja, inputClase, cx } from '../components/ui.jsx'
 
 export default function ChatGaraje({ articulo, compradorId, onCerrar }) {
@@ -51,7 +51,7 @@ export default function ChatGaraje({ articulo, compradorId, onCerrar }) {
   }
 
   return (
-    <Hoja abierta onCerrar={onCerrar} titulo={articulo.titulo}
+    <Hoja abierta onCerrar={onCerrar} titulo={articulo.titulo} acciones={<AccionesChat tabla="chat_garaje" refId={`${articulo.id}:${compradorId}`} conReporte={msgs.data?.some((m) => m.remitente_id !== uid)} />}
       pie={<form onSubmit={enviar} className="flex gap-2">
         <input className={inputClase} placeholder={soyVendedor ? 'Responder al vecino…' : '¿Todavía está disponible?'} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={600} />
         <button type="submit" disabled={enviando || !texto.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-vecinal-700 text-white disabled:opacity-50" aria-label="Enviar"><Send className="h-5 w-5" /></button>
@@ -65,18 +65,17 @@ export default function ChatGaraje({ articulo, compradorId, onCerrar }) {
             const mio = m.remitente_id === uid
             return (
               <div key={m.id} className={cx('flex', mio ? 'justify-end' : 'justify-start')}>
-                <div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-sm', mio ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
+                <ConOpciones m={m} mio={mio} tabla="chat_garaje" onCambio={msgs.recargar}><div className={cx('max-w-[80%] rounded-2xl px-3 py-2 text-sm', mio ? 'rounded-br-md bg-vecinal-700 text-white' : 'rounded-bl-md bg-stone-100 text-stone-800')}>
                   {!mio && <p className="text-[11px] font-semibold text-vecinal-700">{m.remitente_alias}</p>}
-                  <p className="whitespace-pre-wrap break-words">{m.texto}</p>
-                  <p className={cx('mt-0.5 text-right text-[10px]', mio ? 'text-vecinal-100' : 'text-stone-400')}>{hora(m.created_at)}</p>
-                </div>
+                  {esBorrado(m) ? <MensajeBorrado mio={mio} /> : <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
+                  <p className={cx('mt-0.5 text-right text-[10px]', mio ? 'text-vecinal-100' : 'text-stone-400')}>{marcaEditado(m)}{hora(m.created_at)}</p>
+                </div></ConOpciones>
               </div>
             )
           })}
           <div ref={fin} />
         </div>
       )}
-      {msgs.data?.some((m) => m.remitente_id !== uid) && <Reportar texto="Reportar este chat" tabla="chat_garaje" refId={`${articulo.id}:${compradorId}`} />}
     </Hoja>
   )
 }

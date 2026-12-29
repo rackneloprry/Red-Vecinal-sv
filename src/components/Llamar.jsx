@@ -2,6 +2,7 @@
  * Llamar al número, desde el chat (migración 045). La llamada dentro de la app está en Llamada.jsx.
  *   · El vecino llama al oficio si su teléfono es público.
  *   · El oficio no ve el número del vecino: lo pide, y el vecino autoriza solo a ese negocio.
+ * Las opciones van en la hoja del teléfono; con soloPedido, en el chat solo sale la pregunta de si autoriza.
  */
 import { useState } from 'react'
 import { Phone, ShieldCheck } from 'lucide-react'
@@ -13,7 +14,7 @@ import { Boton } from './ui.jsx'
 
 const Marcar = ({ tel }) => <a href={`tel:${soloTel(tel)}`} className="mb-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-white font-bold text-vecinal-800 ring-1 ring-vecinal-300"><Phone className="h-5 w-5" /> Llamar a su teléfono</a>
 
-export default function Llamar({ tipo, refId, comercioId, rol, telefono, quien }) {
+export default function Llamar({ tipo, refId, comercioId, rol, telefono, quien, soloPedido = false }) {
   const { avisar } = useApp()
   const [ocupado, setOcupado] = useState(false)
   const args = { p_tipo: tipo, p_ref: refId, p_comercio: comercioId }
@@ -25,6 +26,7 @@ export default function Llamar({ tipo, refId, comercioId, rol, telefono, quien }
   const estado = d.data?.permiso?.estado
   const hacer = async (fn, texto) => { setOcupado(true); try { await fn(); avisar(texto) } catch (e) { avisar(e.message, 'error') } finally { setOcupado(false); d.recargar() } }
   const autorizar = (si) => hacer(() => rpc('autorizar_telefono', { ...args, p_si: si }), si ? 'Listo, ya puede llamarte' : 'Listo, no ve tu número')
+  if (soloPedido && (rol !== 'cliente' || estado !== 'pedido')) return null
   if (!conPermiso) return rol === 'cliente' && telefono ? <Marcar tel={telefono} /> : null
   if (!d.data) return null
   if (rol === 'comercio') {
@@ -34,7 +36,7 @@ export default function Llamar({ tipo, refId, comercioId, rol, telefono, quien }
   }
   return (
     <>
-      {telefono && <Marcar tel={telefono} />}
+      {telefono && !soloPedido && <Marcar tel={telefono} />}
       {estado === 'pedido' && (
         <div className="mb-3 rounded-xl bg-maiz-50 p-3 ring-1 ring-maiz-200">
           <p className="flex items-start gap-2 text-base font-bold text-stone-900"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" /> {quien} pide tu número para llamarte</p>

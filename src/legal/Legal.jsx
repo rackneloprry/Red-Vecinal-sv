@@ -71,6 +71,7 @@ export function Privacidad() {
         <li><b>Imágenes de verificación:</b> 90 días.</li>
         <li><b>Nombre y número de DUI verificados:</b> hasta 12 meses posteriores al cierre de la cuenta.</li>
         <li><b>Fotografías enviadas en los chats:</b> hasta 30 días posteriores a la finalización del pedido o servicio.</li>
+        <li><b>Mensajes eliminados o editados por su autor:</b> 7 días, con el único fin de atender posibles reportes.</li>
         <li><b>Datos vinculados a reclamaciones o denuncias:</b> hasta su resolución. Cuando un usuario reporta una conversación, el equipo de Red Vecinal accede a sus últimos mensajes con el único fin de resolver el reporte.</li>
         <li><b>Pedidos finalizados:</b> se conservan de forma disociada tras el cierre de la cuenta.</li>
       </L>

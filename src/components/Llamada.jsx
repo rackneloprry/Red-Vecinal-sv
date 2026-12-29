@@ -11,10 +11,10 @@ import { cx } from './ui.jsx'
 const SUENA_MS = 45000
 const reloj = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-export function BotonLlamar({ tipo, refId, comercioId, nombre, className, contorno, texto = 'Llamar por la app' }) {
+export function BotonLlamar({ tipo, refId, comercioId, nombre, className, contorno, texto = 'Llamar por la app', onLlamar }) {
   if (!puedeLlamar()) return null
   return (
-    <button type="button" onClick={() => llamarPorApp({ tipo, ref: refId, comercioId, nombre })}
+    <button type="button" onClick={() => { onLlamar?.(); llamarPorApp({ tipo, ref: refId, comercioId, nombre }) }}
       className={cx('flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-3 text-base font-bold active:scale-[.98]', contorno ? 'bg-white text-vecinal-800 ring-1 ring-vecinal-300' : 'bg-vecinal-700 text-white', className)}><Phone className="h-5 w-5" /> {texto}</button>
   )
 }

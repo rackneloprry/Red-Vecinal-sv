@@ -81,7 +81,7 @@ export function Interruptor({ activo, onChange, etiqueta, id, claro = false, dis
 }
 
 /** Hoja inferior estilo app nativa (modal centrado en escritorio). */
-export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-md', encima = false }) {
+export function Hoja({ abierta, onCerrar, titulo, acciones, children, pie, ancho = 'max-w-md', encima = false }) {
   useBotonAtras(abierta, onCerrar) // "atrás" del teléfono cierra la hoja en vez de salir de la app
   useEffect(() => {
     if (!abierta) return undefined
@@ -99,7 +99,8 @@ export function Hoja({ abierta, onCerrar, titulo, children, pie, ancho = 'max-w-
       <div className={cx('relative flex max-h-[94dvh] w-full animate-slide-up flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl', ancho)}>
         <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-5 pb-3 pt-4">
           <div className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-stone-300 sm:hidden" />
-          <h2 className="text-lg font-bold text-stone-900">{titulo}</h2>
+          <h2 className={cx('text-lg font-bold text-stone-900', acciones && 'min-w-0 flex-1 truncate')}>{titulo}</h2>
+          {acciones}
           {onCerrar && (
             <button type="button" onClick={onCerrar} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="Cerrar"><X className="h-5 w-5" /></button>
           )}

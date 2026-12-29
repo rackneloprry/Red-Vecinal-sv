@@ -18,6 +18,10 @@ Deno.serve(async () => {
     if (r.error) break // se reintenta mañana
     await db.rpc('fotos_chat_borradas', { p_rutas: lote })
   }
+  // Notas de voz de mensajes borrados hace más de 7 días, y la copia de esos mensajes (057)
+  const { data: voz } = await db.rpc('audios_borrados_por_vencer')
+  const r2 = voz?.length ? await db.storage.from('audios').remove(voz) : null
+  if (!r2?.error) await db.rpc('mensajes_borrados_vencer')
   const { error: e2 } = await db.rpc('identidad_vencer')
   return new Response(e2 ? 'error' : 'ok', { status: e2 ? 500 : 200 })
 })
