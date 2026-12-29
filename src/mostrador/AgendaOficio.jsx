@@ -10,6 +10,7 @@ import { useApp } from '../context/AppContext.jsx'
 import { supabase, q } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { diasDeAgenda, hoySV, sumarDias, DIAS_CORTOS, DIAS_LARGOS, diaSemana, fechaCorta } from '../lib/agendaDias.js'
+import { PasarMes } from '../components/PedirDias.jsx'
 import TelefonoPublico from '../components/TelefonoPublico.jsx'
 import { Boton, Hoja, Campo, Cargando, ErrorCaja, Interruptor, cx, inputClase } from '../components/ui.jsx'
 
@@ -17,13 +18,14 @@ export default function AgendaOficio({ comercio, onActualizar }) {
   const { avisar } = useApp()
   const desde = hoySV()
   const marcas = useConsulta(() => q(supabase.from('agenda_oficios').select('*').eq('comercio_id', comercio.id)
-    .gte('fecha', desde).lte('fecha', sumarDias(desde, 60)).order('fecha')), [comercio.id, desde],
+    .gte('fecha', desde).lte('fecha', sumarDias(desde, 90)).order('fecha')), [comercio.id, desde],
   { tablas: [{ tabla: 'agenda_oficios', filtro: `comercio_id=eq.${comercio.id}` }] })
   const [dia, setDia] = useState(null)
   const [datos, setDatos] = useState({ tarifa: comercio.tarifa_referencia ?? '', dias: comercio.dias_laborales ?? [1, 2, 3, 4, 5, 6] })
   const [guardando, setGuardando] = useState(false)
 
-  const dias = diasDeAgenda({ ...comercio, dias_laborales: datos.dias }, marcas.data ?? [], 42, desde)
+  const [pagina, setPagina] = useState(0)
+  const dias = diasDeAgenda({ ...comercio, dias_laborales: datos.dias }, marcas.data ?? [], 90, desde).slice(pagina * 30, pagina * 30 + 30)
   const primero = diaSemana(dias[0].fecha)
   const ocupados = dias.filter((d) => d.estado === 'ocupado').length
 
@@ -42,20 +44,21 @@ export default function AgendaOficio({ comercio, onActualizar }) {
         {marcas.error && <ErrorCaja error={marcas.error} onReintentar={marcas.recargar} />}
         {marcas.cargando && !marcas.data ? <Cargando /> : (
           <>
-            <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-stone-400">{DIAS_CORTOS.map((d) => <span key={d}>{d}</span>)}</div>
+            <div className="mt-2"><PasarMes dias={dias} pagina={pagina} paginas={3} onChange={setPagina} /></div>
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-stone-400">{DIAS_CORTOS.map((d) => <span key={d}>{d}</span>)}</div>
             <div className="mt-1 grid grid-cols-7 gap-1">
               {Array.from({ length: primero }, (_, i) => <span key={`v${i}`} />)}
               {dias.map((d, i) => (
                 <button key={d.fecha} type="button" onClick={() => setDia(d)}
                   className={cx('relative flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-bold',
                     d.estado === 'libre' ? 'bg-vecinal-100 text-vecinal-900' : d.estado === 'ocupado' ? 'bg-red-100 text-red-700' : 'bg-stone-100 text-stone-400',
-                    i === 0 && 'ring-2 ring-stone-900')}>
+                    i === 0 && pagina === 0 && 'ring-2 ring-stone-900')}>
                   {Number(d.fecha.slice(8))}
                   {d.nota && <Lock className="absolute right-0.5 top-0.5 h-2.5 w-2.5" />}
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-xs text-stone-500">{ocupados} día{ocupados === 1 ? '' : 's'} ocupado{ocupados === 1 ? '' : 's'} en las próximas 6 semanas.</p>
+            <p className="mt-2 text-xs text-stone-500">{ocupados} día{ocupados === 1 ? '' : 's'} ocupado{ocupados === 1 ? '' : 's'} en estos 30 días.</p>
           </>
         )}
       </div>

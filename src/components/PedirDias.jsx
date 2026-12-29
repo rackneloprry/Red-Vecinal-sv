@@ -4,7 +4,7 @@
  *     o el oficio propone otros (rol negocio).
  */
 import { useRef, useState } from 'react'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase, rpc } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -16,15 +16,30 @@ import { Boton, Campo, Cargando, ErrorCaja, Hoja, inputClase, cx } from './ui.js
 import { SubirFotos } from './FotosPrivadas.jsx'
 import { FormUbicacion } from '../vecino/Ubicacion.jsx'
 
-const DIAS = 30
-// Si la solicitud ya tiene un día más lejano, el calendario llega hasta ese día
-const alcance = (s) => Math.min(60, Math.max(DIAS, ...[...(s?.dias ?? []), ...(s?.prop_dias ?? [])].map((f) => Math.round((new Date(`${f}T12:00:00Z`) - new Date(`${hoySV()}T12:00:00Z`)) / 864e5) + 1)))
+const DIAS = 90 // tres meses, de 30 en 30
+
+/** Pasa de 30 en 30 días: "‹ 28 dic – 26 ene  Siguiente mes ›" */
+export function PasarMes({ dias, pagina, paginas, onChange }) {
+  const dia = (f) => `${Number(f.slice(8))} ${MESES[Number(f.slice(5, 7)) - 1].slice(0, 3)}`
+  const boton = 'flex min-h-[44px] items-center gap-0.5 rounded-xl px-2 text-[15px] font-bold text-vecinal-700 disabled:opacity-30'
+  return (
+    <div className="mb-1 flex items-center justify-between gap-1">
+      <button type="button" className={cx(boton, 'w-11 justify-center')} disabled={pagina === 0} onClick={() => onChange(pagina - 1)} aria-label="Mes anterior"><ChevronLeft className="h-6 w-6" /></button>
+      <p className="text-base font-bold text-stone-900" aria-live="polite">{dia(dias[0].fecha)} – {dia(dias[dias.length - 1].fecha)}</p>
+      <button type="button" className={boton} disabled={pagina === paginas - 1} onClick={() => onChange(pagina + 1)} aria-label="Siguiente mes">Siguiente <ChevronRight className="h-6 w-6" /></button>
+    </div>
+  )
+}
 
 /**
  * Tocar un día lo marca o lo desmarca. Deslizar de lado marca (o desmarca, según el primer día) los
  * días de ESA fila por donde pasa el dedo, nunca los de otra. Hacia arriba o abajo solo mueve la pantalla.
  */
-export function CalendarioDias({ dias, pedidos, valor, onChange }) {
+export function CalendarioDias({ dias: todos, pedidos, valor, onChange }) {
+  const paginas = Math.ceil(todos.length / 30)
+  // Abre en el mes del primer día marcado
+  const [pagina, setPagina] = useState(() => Math.max(0, Math.floor(todos.findIndex((d) => valor.has(d.fecha)) / 30)))
+  const dias = todos.slice(pagina * 30, pagina * 30 + 30)
   const gesto = useRef(null)
   const recien = useRef(false) // ya se marcó con el dedo: el "clic" que llega después no cuenta (teclado y lector de pantalla sí)
   const libres = new Set(dias.filter((d) => d.estado === 'libre').map((d) => d.fecha))
@@ -65,6 +80,7 @@ export function CalendarioDias({ dias, pedidos, valor, onChange }) {
   const soltar = () => { gesto.current = null; if (recien.current) setTimeout(() => { recien.current = false }, 350) }
   return (
     <div>
+      <PasarMes dias={dias} pagina={pagina} paginas={paginas} onChange={setPagina} />
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-stone-500">{DIAS_CORTOS.map((d) => <span key={d}>{d}</span>)}</div>
       <div className="mt-1 grid touch-pan-y select-none grid-cols-7 gap-1" onPointerDown={bajar} onPointerMove={mover} onPointerUp={levantar} onPointerCancel={soltar}>
         {Array.from({ length: diaSemana(dias[0].fecha) }, (_, i) => <span key={`v${i}`} />)}
@@ -90,15 +106,15 @@ export function CalendarioDias({ dias, pedidos, valor, onChange }) {
   )
 }
 
-/** Agenda de un oficio: los próximos 30 días y cuáles ya pidió alguien */
-export function useAgenda(comercio, suyo, cuantos = DIAS) {
+/** Agenda de un oficio: los próximos tres meses y cuáles ya pidió alguien */
+export function useAgenda(comercio, suyo) {
   const d = useConsulta(async () => {
-    const [marcas, pedidos] = await Promise.all([supabase.rpc('agenda_publica', { p_comercios: [comercio.id], p_dias: cuantos }), supabase.rpc('dias_pedidos', { p_comercio: comercio.id })])
+    const [marcas, pedidos] = await Promise.all([supabase.rpc('agenda_publica', { p_comercios: [comercio.id], p_desde: hoySV(), p_dias: DIAS }), supabase.rpc('dias_pedidos', { p_comercio: comercio.id })])
     if (marcas.error) throw new Error('No se pudieron cargar los días')
     return { marcas: marcas.data ?? [], pedidos: new Set(pedidos.data ?? []) }
-  }, [comercio.id, cuantos])
+  }, [comercio.id])
   // Los días que ya tiene esa misma solicitud no la estorban
-  const dias = diasDeAgenda(comercio, (d.data?.marcas ?? []).filter((m) => !(m.estado === 'ocupado' && suyo?.(m.fecha))), cuantos)
+  const dias = diasDeAgenda(comercio, (d.data?.marcas ?? []).filter((m) => !(m.estado === 'ocupado' && suyo?.(m.fecha))), DIAS)
   return { ...d, dias, pedidos: d.data?.pedidos ?? new Set() }
 }
 
@@ -111,7 +127,7 @@ export default function PedirDias({ comercio, solicitud, rol = 'cliente', descri
   const [paso, setPaso] = useState(inicial.length ? 'confirmar' : 'dias') // dias → confirmar → datos → direccion (solo al pedir por primera vez)
   const [enviando, setEnviando] = useState(false)
   const s = solicitud
-  const d = useAgenda(comercio, (f) => s && (s.prop_dias?.includes(f) || (s.aprobada_at && s.dias.includes(f))), alcance(s))
+  const d = useAgenda(comercio, (f) => s && (s.prop_dias?.includes(f) || (s.aprobada_at && s.dias.includes(f))))
   const dias = d.dias
   const nuevo = !s
   const quien = comercio.nombre.split(' —')[0]

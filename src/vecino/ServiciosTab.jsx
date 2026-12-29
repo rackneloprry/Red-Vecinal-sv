@@ -21,7 +21,7 @@ import { LogoNegocio, NombreRubro, SinPublicar, NombreNegocio } from '../compone
 import { useFiltrosTaxonomia } from './filtros.js'
 import Necesito from './Necesito.jsx'
 import { TarjetaOficio } from './Oficios.jsx'
-import { disponibilidad } from '../lib/agendaDias.js'
+import { disponibilidad, hoySV } from '../lib/agendaDias.js'
 import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
 import { usd } from '../lib/formato.js'
@@ -101,7 +101,7 @@ export default function ServiciosTab({ catalogo, busqueda, subInicial }) {
   const idsOficios = oficios.map((c) => c.id).sort().join()
   const marcas = useConsulta(async () => {
     if (!idsOficios) return []
-    const { data } = await supabase.rpc('agenda_publica', { p_comercios: idsOficios.split(','), p_dias: 30 })
+    const { data } = await supabase.rpc('agenda_publica', { p_comercios: idsOficios.split(','), p_desde: hoySV(), p_dias: 30 })
     return data ?? []
   }, [idsOficios])
   const ordenados = useMemo(() => {
