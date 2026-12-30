@@ -23,13 +23,30 @@ export const Pupusa = (p) => (
   </Icono>
 )
 
-/** Vendedor ambulante: carretón con sombrilla. */
-export const Carreton = (p) => (
-  <Icono {...p}>
-    <path d="M3.500 8.500C4 4.800 7.500 2 12 2s8 2.800 8.500 6.500Z" />
-    <path d="M12 8.500V13" />
-    <path d="M3 13h18v3.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16.500Z" />
-    <circle cx="7.500" cy="20" r="2" />
-    <circle cx="16.500" cy="20" r="2" />
-  </Icono>
+const senora = (
+  <>
+    <path d="M3.500 5h17l-1.400 3.200a1.500 1.500 0 0 1-1.400.900H6.300a1.500 1.500 0 0 1-1.400-.900Z" />
+    <path d="M6 5a2 2 0 0 1 4-.3 2.200 2.200 0 0 1 4 0A2 2 0 0 1 18 5" />
+    <path d="M10 9.300v1.200a2 2 0 0 0 4 0V9.300" />
+    <path d="M12 13.700c-1.800 0-2.500.8-2.900 2.300L8 20h8l-1.100-4c-.4-1.500-1.100-2.300-2.900-2.300Z" />
+    <path d="M10.500 20v2.200M13.500 20v2.200M14.500 14.600l3.300-1.300.7-4" />
+  </>
 )
+const senor = (
+  <>
+    <path d="M.9 5h8.200" />
+    <path fill="currentColor" d="M2.800 5l.4-2.300c.1-.6.500-.9 1-.9h1.600c.5 0 .9.300 1 .9L7.200 5" />
+    <path d="M3 5.300v1.200a2 2 0 0 0 4 0V5.300" />
+    <path d="M5 10.300V15l-2.300 6.800M5 15l2.500 3v3.800M5 11l3.500 2h2" />
+    <path d="M10.500 11.500h11.500v5a1.500 1.500 0 0 1-1.500 1.500h-8.500a1.500 1.500 0 0 1-1.500-1.500Z" />
+    <path d="M11 7.500c.5-2.500 2.600-4.300 5.250-4.300S21 5 21.500 7.500ZM16.250 7.500v4" />
+    <circle cx="16.250" cy="20" r="1.900" />
+  </>
+)
+
+/** Los que pasan: la señora con el canasto en la cabeza (para espacios pequeños). */
+export const Canasto = (p) => <Icono {...p}>{senora}</Icono>
+/** El señor con sombrero y carretón. */
+export const Carreton = (p) => <Icono {...p}>{senor}</Icono>
+/** Los dos juntos: más ancho que alto, para el cuadro del inicio. */
+export const LosQuePasan = (p) => <Icono {...p} viewBox="-.5 0 43 24" strokeWidth={1.7}>{senor}<g transform="translate(21 0)">{senora}</g></Icono>

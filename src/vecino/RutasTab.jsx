@@ -4,7 +4,8 @@
  */
 import Reportar from '../components/Reportar.jsx'
 import { useMemo, useState } from 'react'
-import { Route, ShieldCheck, Clock, MapPin, BellRing, CalendarDays, Radio, CheckCircle2 } from 'lucide-react'
+import { ShieldCheck, Clock, MapPin, BellRing, CalendarDays, Radio, CheckCircle2 } from 'lucide-react'
+import { Carreton } from '../components/IconosPropios.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { pedirAutorizacion } from '../lib/autorizacion.js'
 import { FormUbicacion } from './Ubicacion.jsx'
@@ -75,7 +76,7 @@ export default function RutasTab({ busqueda }) {
     return (
       <article className={cx('rounded-2xl bg-white p-4 shadow-card ring-1', e === 'ahora' ? 'ring-2 ring-vecinal-500' : 'ring-stone-200/70')}>
         <div className="flex gap-3">
-          {r.foto_url ? <img src={r.foto_url} alt="" className="h-12 w-12 rounded-2xl object-cover" /> : <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 ring-1 ring-sky-100"><Route className="h-6 w-6 text-sky-700" /></div>}
+          {r.foto_url ? <img src={r.foto_url} alt="" className="h-12 w-12 rounded-2xl object-cover" /> : <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 ring-1 ring-sky-100"><Carreton className="h-7 w-7 text-sky-700" /></div>}
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <div><h3 className="font-bold leading-tight text-stone-900">{r.nombre}</h3><p className="text-sm text-stone-600">{r.oficio}</p></div>
@@ -120,7 +121,7 @@ export default function RutasTab({ busqueda }) {
       <AvisosColonia />
       <AvisoRespaldo visible={respaldo} que="rutas registradas" />
       <ErrorCaja error={rutas.error} onReintentar={rutas.recargar} />
-      {rutas.cargando && !rutas.data ? <Cargando /> : lista.length === 0 ? <Vacio icono={Route} titulo="Todavía no hay rutas registradas" texto="¿Conocés un zapatero o vendedor de confianza? Invitalo a registrarse desde “Mi cuenta”." /> : (
+      {rutas.cargando && !rutas.data ? <Cargando /> : lista.length === 0 ? <Vacio icono={Carreton} titulo="Todavía no hay rutas registradas" texto="¿Conocés un zapatero o vendedor de confianza? Invitalo a registrarse desde “Mi cuenta”." /> : (
         <>
           {hoy.length > 0 && <div className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wide text-stone-500">Pasan hoy ({hoy.length})</h2>{hoy.map((x) => <Tarjeta key={x.r.id} {...x} />)}</div>}
           {otros.length > 0 && <div className="space-y-3 pt-2"><h2 className="text-sm font-bold uppercase tracking-wide text-stone-500">Otros días</h2>{otros.map((x) => <Tarjeta key={x.r.id} {...x} />)}</div>}

@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, MapPin, UtensilsCrossed, Scissors, Tag, Receipt, UserRound, Info, ShoppingBag, ListChecks, Home, LocateFixed, Loader2, ChevronLeft, Mic, Compass, Menu } from 'lucide-react'
-import { Carreton } from '../components/IconosPropios.jsx'
+import { Canasto } from '../components/IconosPropios.jsx'
 import Inicio, { ATAJOS, HojaTienda } from './Inicio.jsx'
 import PerfilNegocio from './PerfilNegocio.jsx'
 import { useTiendasCercanas } from './Pedir.jsx'
@@ -45,7 +45,7 @@ const PESTANAS = [
   { id: 'comida', nombre: 'Comida', largo: 'Comida y Diario', icono: UtensilsCrossed },
   { id: 'servicios', nombre: 'Servicios', largo: 'Barrio y Servicios', icono: Scissors },
   { id: 'garaje', nombre: 'Garaje', largo: 'Venta de Garaje', icono: Tag },
-  { id: 'rutas', nombre: 'Ambulantes', largo: 'Vendedores ambulantes', icono: Carreton },
+  { id: 'rutas', nombre: 'Ambulantes', largo: 'Vendedores ambulantes', icono: Canasto },
 ]
 
 
