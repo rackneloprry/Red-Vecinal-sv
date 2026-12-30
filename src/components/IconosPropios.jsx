@@ -14,8 +14,7 @@ export const Tortillas = (p) => (
 
 /** Una pupusa en su plato, con las manchitas del comal, para espacios pequeños. */
 export const Pupusa = (p) => (
-  <Icono {...p}>
-    <path d="M9.500 3.500c-1.100 1.400 1.100 2.300 0 3.700M14.500 3.500c-1.100 1.400 1.100 2.300 0 3.700" />
+  <Icono {...p} viewBox="0 3.500 24 24">
     <ellipse cx="12" cy="12" rx="7.500" ry="2.600" />
     <path d="M4.500 12v2.400c0 1.500 3.400 2.700 7.500 2.700s7.500-1.200 7.500-2.700V12" />
     <path d="M1.500 15.500c0 3.400 4.700 6 10.500 6s10.500-2.600 10.500-6" />
@@ -27,7 +26,6 @@ export const PupusasServidas = (p) => (
     {/* Frasco de salsa, atrás: se corta donde lo tapan la pupusa y el curtido */}
     <path fill="#dc2626" stroke="none" d="M21.400 9.500h6v5.200l-3.300 2.400-1.300-1.600-1.400-1.100Z" />
     <path d="M21.100 3.700h6.600M21.900 3.700v1.500c-1.200.6-1.800 1.500-1.800 2.700v6.100M26.900 3.700v1.500c1.200.6 1.800 1.500 1.800 2.700v6.100" />
-    <path d="M10.800 7.400c-1.200 1.500 1.200 2.500 0 4M16.200 7.400c-1.200 1.500 1.200 2.500 0 4" />
     <ellipse cx="13.500" cy="17" rx="9" ry="3.100" />
     <path d="M4.500 17v2.900c0 1.700 4 3.100 9 3.100s9-1.400 9-3.100V17" />
     <path d="M17.300 17.600h1.300M18 15.900h.01" strokeWidth={1.5} />
