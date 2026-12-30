@@ -21,7 +21,7 @@ export const Pupusa = (p) => (
     <path d="M1.500 15.500c0 3.400 4.700 6 10.500 6s10.500-2.600 10.500-6" />
   </Icono>
 )
-/** Las mismas en un plato blanco, con su tazoncito de curtido: más ancho que alto, para cuadros grandes. */
+/** Las mismas en un plato de barro, con su tazoncito de curtido: más ancho que alto, para cuadros grandes. */
 export const PupusasServidas = (p) => (
   <Icono {...p} viewBox="-.7 4.800 40.400 25" strokeWidth={1.8}>
     <path d="M10.800 6.200c-1.200 1.500 1.200 2.500 0 4M16.200 6.200c-1.200 1.500 1.200 2.500 0 4" />
@@ -29,7 +29,7 @@ export const PupusasServidas = (p) => (
     <path d="M4.800 19.800c0 1.700 3.900 3 8.700 3s8.700-1.300 8.700-3" />
     <path fill="#dba400" stroke="none" d="M26.100 17.500c0-2 1.800-2.700 2.700-1.800.8-1.600 2.600-1.600 3.100 0 1-.8 2 0 1.400 1.800Z" />
     <path d="M25.300 18.100h8.900c0 2.900-1.800 4.600-4.450 4.600s-4.450-1.700-4.450-4.600Z" />
-    <path stroke="#fff" d="M2.700 17.600C1.100 18.800.2 20.200.2 21.700c0 3.900 8.600 7 19.300 7s19.300-3.100 19.300-7c0-1.500-.9-2.900-2.500-4.100" />
+    <path className="plato-barro" d="M2.700 17.600C1.100 18.800.2 20.200.2 21.700c0 3.900 8.600 7 19.300 7s19.300-3.100 19.300-7c0-1.500-.9-2.900-2.500-4.100" />
   </Icono>
 )
 
