@@ -107,8 +107,7 @@ function Personas() {
 function Rutas() {
   const { coloniaPorId, avisar } = useApp()
   const lista = useConsulta(() => q(supabase.from('rutas_ambulantes').select('*').order('created_at', { ascending: false })), [], { tablas: [{ tabla: 'rutas_ambulantes' }] })
-  const [aval, setAval] = useState({})
-  const cambiar = async (r, estado) => { try { await rpc('admin_estado_ruta', { p_ruta: r.id, p_estado: estado, p_avalado_por: aval[r.id] ?? null }); avisar('Actualizado'); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
+  const cambiar = async (r, estado) => { try { await rpc('admin_estado_ruta', { p_ruta: r.id, p_estado: estado }); avisar('Actualizado'); lista.recargar() } catch (e) { avisar(e.message, 'error') } }
   return (
     <div className="space-y-3">
       <ErrorCaja error={lista.error} onReintentar={lista.recargar} />
@@ -118,12 +117,8 @@ function Rutas() {
             <div><p className="font-bold">{r.nombre} · {r.oficio}</p><p className="text-xs text-stone-500">{r.colonias.map((c) => coloniaPorId[c]?.corto).join(', ')} · {r.hora_inicio.slice(0, 5)}-{r.hora_fin.slice(0, 5)}</p></div>
             <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADOS_APROB[r.estado_aprobacion])}>{r.estado_aprobacion}</span>
           </div>
-          {r.proveedor_id ? (
-            <p className="mt-2 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-900 ring-1 ring-sky-200">Es la <b>venta a las casas de un proveedor</b>. Se aprueba o pausa junto con el proveedor (pestaña Proveedores); no necesita aval porque verificó su DUI.</p>
-          ) : (
-          <label className="mt-2 block text-xs font-semibold text-stone-600">Avalado por (verificá con quien lo avala)
-            <input className={cx(inputClase, 'mt-1 text-sm')} defaultValue={r.avalado_por} onChange={(e) => setAval((a) => ({ ...a, [r.id]: e.target.value }))} />
-          </label>
+          {r.proveedor_id && (
+            <p className="mt-2 rounded-xl bg-sky-50 p-2.5 text-xs text-sky-900 ring-1 ring-sky-200">Es la <b>venta a las casas de un proveedor</b>. Se aprueba o pausa junto con el proveedor (pestaña Proveedores).</p>
           )}
           {!r.proveedor_id && <div className="mt-3 flex gap-2">
             {r.estado_aprobacion !== 'activo' && <Boton className="flex-1" onClick={() => cambiar(r, 'activo')}><Check className="h-4 w-4" /> Aprobar</Boton>}

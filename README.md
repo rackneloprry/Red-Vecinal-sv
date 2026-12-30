@@ -188,7 +188,7 @@ Para instalarla como app: en Android, Chrome → menú ⋮ → **Instalar app**.
 1. **Coordinador**: crea su cuenta y la convierte en `admin` (paso 3).
 2. **Comercios**: cada dueño entra a *Mi cuenta → Registrar mi negocio*. El coordinador lo aprueba en *Panel → Comercios* y el dueño ve **Modo Mostrador**. Ahí carga productos (con foto, stock, combos), métodos de pago y reglas de envío.
 3. **Repartidores**: *Mi cuenta → Quiero ser repartidor*. El coordinador los aprueba en *Panel → Personas*.
-4. **Ambulantes**: *Mi cuenta → Registrar mi ruta*, indicando quién los avala. El coordinador verifica el aval y aprueba en *Panel → Rutas*.
+4. **Ambulantes**: *Mi cuenta → Registrar mi ruta*. El coordinador revisa y aprueba en *Panel → Rutas*.
 5. **Vecinos**: abren el link, eligen su colonia, pasaje y casa, y piden. No necesitan cuenta, salvo para publicar en Venta de Garaje.
 
 ## Roles y permisos

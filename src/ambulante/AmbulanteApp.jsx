@@ -46,7 +46,7 @@ export default function AmbulanteApp() {
       </header>
       <main className="space-y-3 px-4 py-4 pb-12">
         <ErrorCaja error={rutas.error} onReintentar={rutas.recargar} />
-        {!ruta ? <Vacio icono={MapPin} titulo="Tu ruta aún no está aprobada" texto="Registrala desde Mi cuenta. El coordinador verificará tu aval." /> : (
+        {!ruta ? <Vacio icono={MapPin} titulo="Tu ruta aún no está aprobada" texto="Registrala desde Mi cuenta. El coordinador la revisa y la aprueba." /> : (
           <>
             {rutas.data.length > 1 && (
               <select aria-label="Elegí la ruta" value={ruta.id} onChange={(e) => { setRutaId(e.target.value); guardarPref('ambulante:ruta', e.target.value) }} className={cx(inputClase, 'text-base font-bold')}>

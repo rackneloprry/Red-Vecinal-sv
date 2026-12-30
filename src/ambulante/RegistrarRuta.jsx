@@ -1,6 +1,6 @@
 /**
  * Registro de ruta de ambulante/visitante. Queda pendiente hasta que el
- * coordinador verifique el aval.
+ * coordinador la revise.
  */
 import { useState } from 'react'
 import { Route } from 'lucide-react'
@@ -14,7 +14,7 @@ import { useBorrador, useEstadoBorrador } from '../hooks/useBorrador.js'
 export default function RegistrarRuta({ onCerrar, onListo }) {
   const { sesion, perfil, colonias, avisar } = useApp()
   const borrador = useEstadoBorrador('ruta') // si se sale sin querer, lo llenado no se pierde
-  const [f, setF] = useBorrador('ruta', 'f', { nombre: perfil?.nombre ?? '', oficio: '', descripcion: '', avalado_por: '', hora_inicio: '08:00', hora_fin: '11:00', paradas: '' })
+  const [f, setF] = useBorrador('ruta', 'f', { nombre: perfil?.nombre ?? '', oficio: '', descripcion: '', hora_inicio: '08:00', hora_fin: '11:00', paradas: '' })
   const [cols, setCols] = useBorrador('ruta', 'cols', [])
   const [dias, setDias] = useBorrador('ruta', 'dias', [1, 2, 3, 4, 5, 6])
   const [foto, setFoto] = useBorrador('ruta', 'foto', null)
@@ -22,17 +22,17 @@ export default function RegistrarRuta({ onCerrar, onListo }) {
   const [error, setError] = useState(null)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   const alternar = (lista, setLista, v) => setLista(lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v])
-  const valido = f.nombre.trim().length >= 2 && f.oficio.trim().length >= 3 && f.avalado_por.trim().length >= 3 && cols.length > 0 && dias.length > 0 && f.hora_fin > f.hora_inicio
+  const valido = f.nombre.trim().length >= 2 && f.oficio.trim().length >= 3 && cols.length > 0 && dias.length > 0 && f.hora_fin > f.hora_inicio
 
   const guardar = async () => {
     setGuardando(true); setError(null)
     try {
       await q(supabase.from('rutas_ambulantes').insert({
         owner_id: sesion.user.id, nombre: f.nombre.trim(), oficio: f.oficio.trim(), descripcion: f.descripcion.trim() || null,
-        avalado_por: f.avalado_por.trim(), colonias: cols, dias: [...dias].sort(), hora_inicio: f.hora_inicio, hora_fin: f.hora_fin,
+        avalado_por: '', /* ya no se pide aval; la columna sigue siendo obligatoria en la base */ colonias: cols, dias: [...dias].sort(), hora_inicio: f.hora_inicio, hora_fin: f.hora_fin,
         paradas: f.paradas.split(',').map((p) => p.trim()).filter(Boolean).slice(0, 8), foto_url: foto,
       }))
-      avisar('Ruta enviada. El coordinador confirmará tu aval.')
+      avisar('Ruta enviada. El coordinador la va a revisar.')
       borrador.borrar()
       onListo()
     } catch (e) { setError(e.message) } finally { setGuardando(false) }
@@ -47,9 +47,6 @@ export default function RegistrarRuta({ onCerrar, onListo }) {
           <Campo etiqueta="Tu nombre"><input className={inputClase} value={f.nombre} onChange={set('nombre')} maxLength={60} /></Campo>
           <Campo etiqueta="Oficio"><input className={inputClase} value={f.oficio} onChange={set('oficio')} maxLength={60} placeholder="Ej. Zapatero" /></Campo>
         </div>
-        <Campo etiqueta="¿Quién te avala?" ayuda="Un comercio o vecino de la Red que te conoce. El coordinador lo verifica.">
-          <input className={inputClase} value={f.avalado_por} onChange={set('avalado_por')} maxLength={80} placeholder="Ej. Tienda Don Chepe" />
-        </Campo>
         <div>
           <span className="mb-1 block text-sm font-semibold text-stone-700">Vecindarios que recorrés</span>
           <div className="grid grid-cols-2 gap-2">

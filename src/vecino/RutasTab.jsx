@@ -1,10 +1,10 @@
 /**
- * Pestaña 4: Vendedores ambulantes. Ambulantes verificados con horario, paradas, aval y
+ * Pestaña 4: Vendedores ambulantes. Ambulantes verificados con horario, paradas y
  * "Solicitar parada en mi pasaje" (el ambulante lo recibe en vivo).
  */
 import Reportar from '../components/Reportar.jsx'
 import { useMemo, useState } from 'react'
-import { ShieldCheck, Clock, MapPin, BellRing, CalendarDays, Radio, CheckCircle2 } from 'lucide-react'
+import { Clock, MapPin, BellRing, CalendarDays, Radio, CheckCircle2 } from 'lucide-react'
 import { Carreton } from '../components/IconosPropios.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { pedirAutorizacion } from '../lib/autorizacion.js'
@@ -85,9 +85,6 @@ export default function RutasTab({ busqueda }) {
           </div>
         </div>
         {e === 'ahora' && r.parada_actual && <p className="mt-2 rounded-xl bg-vecinal-50 px-3 py-2 text-sm font-semibold text-vecinal-900">📍 Ahora en: {r.parada_actual}</p>}
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-vecinal-50 px-3 py-2 text-sm text-vecinal-900 ring-1 ring-inset ring-vecinal-200">
-          <ShieldCheck className="h-5 w-5 shrink-0 text-vecinal-600" /><span>Avalado por <b>{r.avalado_por}</b></span>
-        </div>
         {r.descripcion && <p className="mt-2 text-sm text-stone-600">{r.descripcion}</p>}
         <div className="mt-2 space-y-1 text-sm text-stone-700">
           <p className="flex items-center gap-2"><Clock className="h-4 w-4 text-stone-400" />{horaTexto(r.hora_inicio)} - {horaTexto(r.hora_fin)}</p>
@@ -116,7 +113,7 @@ export default function RutasTab({ busqueda }) {
     <section className="space-y-3">
       <div>
         <h1 className="text-xl font-extrabold text-stone-900">Los que pasan</h1>
-        <p className="text-sm text-stone-500">Vendedores ambulantes y oficios que pasan por tu vecindario, avalados por vecinos de confianza.</p>
+        <p className="text-sm text-stone-500">Vendedores ambulantes y oficios que pasan por tu vecindario.</p>
       </div>
       <AvisosColonia />
       <AvisoRespaldo visible={respaldo} que="rutas registradas" />
