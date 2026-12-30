@@ -12,23 +12,16 @@ export const Tortillas = (p) => (
   </Icono>
 )
 
-// Dos pupusas (con tres parecía un pastel) y su vapor
-const pupusas = (
-  <>
-    <path d="M10.500 7.200c-1.200 1.500 1.200 2.500 0 4M16.500 7.200c-1.200 1.500 1.200 2.500 0 4" />
-    <ellipse cx="13" cy="16.500" rx="10" ry="3.100" />
-    <path d="M3 20.900c0 1.800 4.500 3.200 10 3.200s10-1.400 10-3.200" />
-  </>
-)
-
-/** Pupusas con salsa escurrida (para espacios pequeños). */
+/** Dos pupusas en su plato (con tres parecía un pastel), para espacios pequeños. */
 export const Pupusa = (p) => (
-  <Icono {...p} viewBox="1 4 24 24">
-    {pupusas}
-    <path fill="#dc2626" stroke="none" d="M18 16.300c-.2-1-2.500-1.400-5-1.300-3 .1-6.700.6-7 1.800-.2.700.2 1.200.8 1.500v5.700a1.300 1.300 0 0 0 2.600 0v-2.900c0-.8 1.400-.8 1.400 0v.8a1.150 1.150 0 0 0 2.300 0v-2.300c0-.7.6-1 1.500-1.200 1.900-.3 3.600-.9 3.400-1.600Z" />
+  <Icono {...p}>
+    <path d="M9.500 2.500c-1.100 1.400 1.100 2.300 0 3.700M14.500 2.500c-1.100 1.400 1.100 2.300 0 3.700" />
+    <ellipse cx="12" cy="11" rx="7.500" ry="2.500" />
+    <path d="M4.500 14.700c0 1.500 3.400 2.600 7.500 2.600s7.500-1.100 7.500-2.600" />
+    <path d="M1.500 15.500c0 3.400 4.700 6 10.500 6s10.500-2.600 10.500-6" />
   </Icono>
 )
-/** Las mismas en un plato redondo, con la salsa hasta el plato y su tazoncito de curtido: más ancho que alto, para cuadros grandes. */
+/** Las mismas en un plato blanco, con su tazoncito de curtido: más ancho que alto, para cuadros grandes. */
 export const PupusasServidas = (p) => (
   <Icono {...p} viewBox="-.7 4.800 40.400 25" strokeWidth={1.8}>
     <path d="M10.800 6.200c-1.200 1.500 1.200 2.500 0 4M16.200 6.200c-1.200 1.500 1.200 2.500 0 4" />
@@ -36,7 +29,6 @@ export const PupusasServidas = (p) => (
     <path d="M4.800 19.800c0 1.700 3.900 3 8.700 3s8.700-1.300 8.700-3" />
     <path fill="#dba400" stroke="none" d="M26.100 17.500c0-2 1.800-2.700 2.700-1.800.8-1.600 2.600-1.600 3.100 0 1-.8 2 0 1.400 1.800Z" />
     <path d="M25.300 18.100h8.900c0 2.900-1.800 4.600-4.450 4.600s-4.450-1.700-4.450-4.600Z" />
-    <path fill="#dc2626" stroke="none" d="M17.800 15.500c-.2-.9-2.200-1.300-4.400-1.200-2.700.1-5.900.6-6.200 1.700-.2.700.2 1.100.7 1.400v5.600c0 1-2.200 1-2.200 2 0 .7 1.300.9 3.400.9s3.600-.2 3.600-1c0-.9-2.200-.9-2.200-1.900v-2.900c0-.8 1.300-.8 1.300 0v.5a1.100 1.100 0 0 0 2.200 0v-2.300c0-.7.5-1 1.300-1.200 1.500-.3 2.700-.8 2.500-1.600Z" />
     <path stroke="#fff" d="M2.700 17.600C1.100 18.800.2 20.200.2 21.700c0 3.900 8.600 7 19.300 7s19.300-3.100 19.300-7c0-1.500-.9-2.900-2.500-4.100" />
   </Icono>
 )
