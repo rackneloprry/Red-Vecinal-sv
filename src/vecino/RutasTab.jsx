@@ -114,8 +114,8 @@ export default function RutasTab({ busqueda }) {
   return (
     <section className="space-y-3">
       <div>
-        <h1 className="text-xl font-extrabold text-stone-900">Vendedores ambulantes</h1>
-        <p className="text-sm text-stone-500">Oficios y vendedores que pasan por tu vecindario, avalados por vecinos de confianza.</p>
+        <h1 className="text-xl font-extrabold text-stone-900">Los que pasan</h1>
+        <p className="text-sm text-stone-500">Vendedores ambulantes y oficios que pasan por tu vecindario, avalados por vecinos de confianza.</p>
       </div>
       <AvisosColonia />
       <AvisoRespaldo visible={respaldo} que="rutas registradas" />

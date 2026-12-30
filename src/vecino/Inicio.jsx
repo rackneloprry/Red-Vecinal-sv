@@ -46,7 +46,7 @@ export const ATAJOS = [
   { id: 'alquileres', n: 'Alquileres', i: KeyRound, cl: 'bg-sky-100 text-sky-800', vista: 'servicios', sub: 'cat:alquileres' },
   { id: 'fletes', n: 'Fletes y mandados', i: Package, cl: 'bg-orange-100 text-comal-600', vista: 'servicios', sub: 'cat:fletes' },
   { id: 'garaje', n: 'Venta de garaje', i: Tag, cl: 'bg-maiz-100 text-maiz-700', vista: 'garaje' },
-  { id: 'rutas', n: 'Vendedores ambulantes', i: Carreton, cl: 'bg-orange-100 text-comal-600', vista: 'rutas' },
+  { id: 'rutas', n: 'Los que pasan', i: Carreton, cl: 'bg-orange-100 text-comal-600', vista: 'rutas' },
 ]
 
 const abierta = (c) => !['cerrado', 'agotado'].includes(c.estado_tienda)
@@ -165,7 +165,7 @@ export default function Inicio({ catalogo, ranking, busqueda, abrirCarrito, onIr
               ['Comida', enZona.filter((c) => c.categoria === 'comida' && subDe(taxonomia, c)?.categoria?.slug === 'alimentos' && abierta(c)).length, 'abiertas', UtensilsCrossed, 'bg-orange-100', 'text-comal-600', () => onIr('comida')],
               ['Tiendas', enZona.filter((c) => c.categoria === 'comida' && subDe(taxonomia, c)?.categoria?.slug === 'tienda' && abierta(c)).length, 'abiertas', Store, 'bg-vecinal-100', 'text-vecinal-700', () => onIr('comida', 'tienda')],
               ['Servicios', enZona.filter((c) => c.categoria === 'servicios').length, 'disponibles', Scissors, 'bg-sky-100', 'text-sky-700', () => onIr('servicios')],
-              ['Ambulantes', rutasHoy.data ?? 0, (rutasHoy.data ?? 0) === 1 ? 'pasa hoy' : 'pasan hoy', Carreton, 'bg-maiz-100', 'text-maiz-700', () => onIr('rutas')],
+              ['Pasan hoy', rutasHoy.data ?? 0, (rutasHoy.data ?? 0) === 1 ? 'vendedor' : 'vendedores', Carreton, 'bg-maiz-100', 'text-maiz-700', () => onIr('rutas')],
             ].map(([n, cant, que, I, bg, fg, ir]) => (
               <button key={n} type="button" onClick={ir} className={cx('flex min-h-[68px] items-center gap-2.5 rounded-[18px] px-3 py-2.5 text-left', bg)}>
                 <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white', fg)}><I className="h-5 w-5" /></span>

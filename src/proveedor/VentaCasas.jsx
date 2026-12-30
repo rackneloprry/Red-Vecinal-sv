@@ -40,7 +40,7 @@ export function PreguntaVentaCasas({ valor, onCambio }) {
 function CamposCasas({ valor, set }) {
   return (
     <>
-      <p className="text-sm text-amber-950">Los vecinos te van a ver en <b>Vendedores ambulantes</b> y te pueden pedir que pares en su pasaje. Tu nombre, vecindarios y días son los mismos de arriba.</p>
+      <p className="text-sm text-amber-950">Los vecinos te van a ver en <b>Los que pasan</b> y te pueden pedir que pares en su pasaje. Tu nombre, vecindarios y días son los mismos de arriba.</p>
       <Campo etiqueta="¿Qué le vendés a las casas?"><input className={inputClase} value={valor.oficio} onChange={set('oficio')} maxLength={60} placeholder="Lo que ofrecés de casa en casa" /></Campo>
       <div className="grid grid-cols-2 gap-2">
         <Campo etiqueta="Empezás a pasar"><input type="time" className={inputClase} value={valor.hora_inicio} onChange={set('hora_inicio')} /></Campo>
@@ -66,7 +66,7 @@ export function TarjetaVentaCasas({ proveedor }) {
     : { ...casasInicial(proveedor.categoria), si: true })
   const guardar = async () => {
     setGuardando(true); setError(null)
-    try { await guardarCasas(proveedor.id, editar); avisar(r ? 'Cambios guardados' : 'Listo: los vecinos ya te ven en Vendedores ambulantes'); setEditar(null); ruta.recargar() } catch (e) { setError(e.message) } finally { setGuardando(false) }
+    try { await guardarCasas(proveedor.id, editar); avisar(r ? 'Cambios guardados' : 'Listo: los vecinos ya te ven en Los que pasan'); setEditar(null); ruta.recargar() } catch (e) { setError(e.message) } finally { setGuardando(false) }
   }
   const quitar = async () => {
     try { await rpc('ruta_de_proveedor', { p_proveedor: proveedor.id, p_activa: false }); avisar('Quitamos tu venta a las casas'); setEditar(null); ruta.recargar() } catch (e) { avisar(e.message, 'error') }
