@@ -7,7 +7,7 @@
  */
 import { lazy, Suspense, useState } from 'react'
 import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Croissant, ShoppingBag, Bike, Check, LogIn , Compass } from 'lucide-react'
-import { Pupusa } from '../components/IconosComida.jsx'
+import { Pupusa } from '../components/IconosPropios.jsx'
 import { Link } from 'react-router-dom'
 import { useUsarMiUbicacion, BotonMiUbicacion } from './MiUbicacion.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'

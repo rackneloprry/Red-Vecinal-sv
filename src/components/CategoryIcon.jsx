@@ -11,7 +11,7 @@ import {
   PartyPopper, Armchair, Gift, Speaker, Truck, Bike, Bus, Megaphone, PocketKnife, Sprout, Recycle, Tag, PackageOpen, Repeat,
   KeyRound, BedDouble, Warehouse, CarFront, IceCreamCone,
 } from 'lucide-react'
-import { Pupusa, Tortillas } from './IconosComida.jsx'
+import { Pupusa, Tortillas } from './IconosPropios.jsx'
 
 const ICONOS = {
   Utensils, Wheat: Tortillas, Flame: Pupusa, ChefHat, Sandwich, Package, Croissant, Cake, CupSoda, Store, ShoppingBasket, Apple, Egg, Droplets,
