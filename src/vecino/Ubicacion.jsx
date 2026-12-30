@@ -7,7 +7,7 @@
  */
 import { lazy, Suspense, useState } from 'react'
 import { Home, ChevronRight, Search, LocateFixed, MapPin, Store, ChevronDown, Loader2, CheckCircle2, Pencil, Croissant, ShoppingBag, Bike, Check, LogIn , Compass } from 'lucide-react'
-import { Pupusa } from '../components/IconosPropios.jsx'
+import { PupusasServidas } from '../components/IconosPropios.jsx'
 import { Link } from 'react-router-dom'
 import { useUsarMiUbicacion, BotonMiUbicacion } from './MiUbicacion.jsx'
 import BuscadorColonia from '../components/BuscadorColonia.jsx'
@@ -189,7 +189,7 @@ export default function Bienvenida() {
     await cargarColonias([c.id])
     setUbicacion({ colonia_id: c.id, pasaje: '', casa: '' })
   }
-  const marca = (Icono, fondo, color) => <span className={`flex h-16 w-16 items-center justify-center rounded-3xl ${fondo} ${color} shadow-sm`}><Icono className="h-8 w-8" /></span>
+  const marca = (Icono, fondo, color, tam = 'h-8 w-8') => <span className={`flex h-16 w-16 items-center justify-center rounded-3xl ${fondo} ${color} shadow-sm`}><Icono className={tam} /></span>
   return (
     <div className="min-h-dvh bg-crema font-redonda text-stone-900">
       <div className="mx-auto max-w-md pb-10 pt-[env(safe-area-inset-top)]">
@@ -200,7 +200,7 @@ export default function Bienvenida() {
         </header>
 
         <div className="mx-5 flex items-center justify-center gap-4 rounded-[22px] bg-maiz-100 py-7" aria-hidden="true">
-          {marca(Pupusa, 'bg-orange-100', 'text-comal-600')}
+          {marca(PupusasServidas, 'bg-orange-100', 'text-comal-600', 'h-9 w-[46px]')}
           {marca(Croissant, 'bg-maiz-200', 'text-maiz-700')}
           {marca(Store, 'bg-vecinal-100', 'text-vecinal-700')}
         </div>

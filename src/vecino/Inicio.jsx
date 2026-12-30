@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react'
 import { ChevronRight, Footprints, ShoppingBag, Store, Croissant, ChefHat, Scissors, Tag, Search, UtensilsCrossed, KeyRound, Hammer, Sparkles, Package } from 'lucide-react'
-import { Canasto, LosQuePasan, Pupusa, Tortillas } from '../components/IconosPropios.jsx'
+import { Canasto, LosQuePasan, PupusasServidas, Tortillas } from '../components/IconosPropios.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useConsulta } from '../hooks/useConsulta.js'
@@ -37,7 +37,7 @@ import { AvisoInvitacion } from '../components/Invitacion.jsx'
 export const ATAJOS = [
   { id: 'tortillas', n: 'Tortillas', i: Tortillas, cl: 'bg-maiz-100 text-maiz-700', vista: 'comida', sub: 'tortilleria-molino' },
   { id: 'pan', n: 'Pan', i: Croissant, cl: 'bg-maiz-100 text-maiz-700', vista: 'comida', sub: 'pan-de-la-tarde' },
-  { id: 'pupusas', n: 'Pupusas', i: Pupusa, cl: 'bg-orange-100 text-comal-600', vista: 'comida', sub: 'pupuseria' },
+  { id: 'pupusas', n: 'Pupusas', i: PupusasServidas, tam: 'h-10 w-[50px]', cl: 'bg-orange-100 text-comal-600', vista: 'comida', sub: 'pupuseria' },
   { id: 'tienda', n: 'Tienda', i: Store, cl: 'bg-vecinal-100 text-vecinal-700', vista: 'comida', sub: 'tienda' },
   { id: 'casera', n: 'Comida casera', i: ChefHat, cl: 'bg-orange-100 text-comal-600', vista: 'comida', sub: 'comida-casera' },
   { id: 'servicios', n: 'Servicios', i: Scissors, cl: 'bg-vecinal-100 text-vecinal-700', vista: 'servicios' },
